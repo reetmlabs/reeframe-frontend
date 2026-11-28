@@ -5,8 +5,8 @@ import QtQuick
 import QtTest
 import Reeframe
 
-// Coverage for testCase.sites.importDefaultSites(): the sites listed in the
-// installer's defaults file are added on a fresh install, while an invalid
+// Coverage for SiteManager.importDefaultSites(): the first site listed in the
+// installer's defaults file is added on a fresh install, while an invalid
 // file, existing sites, Coordinator mode and an earlier import all leave the
 // site list alone. Each test uses its own SiteManager on the shared database,
 // so the app-wide one and the models that follow it are never touched.
@@ -76,17 +76,23 @@ TestCase {
         compare(testCase.sites.activeSiteName, "This computer");
     }
 
-    function test_addsEverySiteInOrder() {
+    function test_importsOnlyTheFirstSiteInLocalMode() {
         const path = writeDefaults(JSON.stringify({
             sites: [{ name: "First", url: EmptyBackend.url },
-                    { name: "Second", url: EmptyBackend.url.replace("http:", "https:") }]
+                    { name: "Second", url: EmptyBackend.url.replace("http:", "https:") },
+                    { name: "Third", url: "http://127.0.0.1:1" }]
         }));
 
-        compare(testCase.sites.importDefaultSites(path), 2);
-        compare(rows.count, 2);
+        compare(testCase.sites.importDefaultSites(path), 1);
+        compare(testCase.sites.count, 1);
+        compare(rows.count, 1);
         compare(rows.objectAt(0).siteName, "First");
-        compare(rows.objectAt(1).siteName, "Second");
-        compare(rows.objectAt(1).sitePrimaryUrl, EmptyBackend.url.replace("http:", "https:"));
+        compare(rows.objectAt(0).sitePrimaryUrl, EmptyBackend.url);
+    }
+
+    function test_emptySiteListAddsNothing() {
+        compare(testCase.sites.importDefaultSites(writeDefaults("{\"sites\": []}")), 0);
+        compare(testCase.sites.count, 0);
     }
 
     function test_missingFileAddsNothing() {
