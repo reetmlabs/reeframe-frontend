@@ -1,0 +1,6 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Mohammad Armoun
+# SPDX-License-Identifier: Apache-2.0
+#
+# Starts the Reeframe desktop client installed in /opt/reeframe.
+exec /opt/reeframe/bin/reeframe-fe "$@"

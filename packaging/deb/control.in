@@ -1,0 +1,15 @@
+Package: reeframe-frontend
+Version: @VERSION@
+Architecture: amd64
+Maintainer: Mohammad Armoun <mo.armoun@gmail.com>
+Installed-Size: @INSTALLED_SIZE@
+Depends: @DEPENDS@
+Recommends: fonts-dejavu-core, libva2, libva-drm2, libva-x11-2
+Section: video
+Priority: optional
+Homepage: https://github.com/reetmlabs/reeframe-frontend
+Description: Reeframe VMS desktop client
+ Desktop client for the Reeframe video management system: live view,
+ recordings and playback, and pipeline editing.
+ .
+ Bundles its own Qt @QT_VERSION@ runtime in /opt/reeframe.

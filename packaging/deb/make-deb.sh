@@ -1,0 +1,93 @@
+#!/bin/bash
+# SPDX-FileCopyrightText: 2026 Mohammad Armoun
+# SPDX-License-Identifier: Apache-2.0
+#
+# Builds reeframe-frontend_<version>_amd64.deb and SHA256SUMS into <out-dir>
+# from this source tree and the Qt in <qt-dir>. Meant to run in a debian:12
+# container prepared by install-toolchain.sh.
+set -euo pipefail
+
+qt_dir=${1:?usage: make-deb.sh <qt-dir> <out-dir>}
+out_dir=${2:?usage: make-deb.sh <qt-dir> <out-dir>}
+here=$(cd "$(dirname "$0")" && pwd)
+src=$(cd "$here/../.." && pwd)
+qt_version=$(basename "$(dirname "$qt_dir")")
+version=$(sed -n 's/^ *VERSION \([0-9][0-9.]*\)$/\1/p' "$src/CMakeLists.txt" | head -n 1)
+work=$(mktemp -d)
+root=$work/root
+app=$root/opt/reeframe
+deb=reeframe-frontend_${version}_amd64.deb
+
+echo "Building reeframe-frontend $version with Qt $qt_version"
+
+cmake -S "$src" -B "$work/build" -G Ninja \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_PREFIX_PATH="$qt_dir" \
+    -DCMAKE_INSTALL_PREFIX=/opt/reeframe \
+    -DREEFRAME_BUNDLE_QT=ON
+cmake --build "$work/build" --target reeframe-fe -j"$(nproc)"
+DESTDIR=$root cmake --install "$work/build"
+
+# Desktop entry and icons belong in /usr/share so the app menu finds them.
+mkdir -p "$root/usr/share"
+mv "$app/share/applications" "$app/share/icons" "$root/usr/share/"
+rmdir "$app/share"
+sed -i 's/^Exec=.*/Exec=reeframe/' "$root/usr/share/applications/io.reeframe.vms.desktop"
+install -D -m 755 "$here/reeframe" "$root/usr/bin/reeframe"
+
+# The deploy step copies every plugin of each linked module. These are never
+# loaded by the app: QML debugging, EGLFS device integrations, database
+# drivers other than SQLite, and QtTest, which qmlimportscanner finds in tests/.
+rm -rf "$app/plugins/qmltooling" "$app/plugins/egldeviceintegrations" "$app/qml/QtTest"
+find "$app/plugins/sqldrivers" -type f ! -name libqsqlite.so -delete
+rm -f "$app"/lib/libQt6Test.so* "$app"/lib/libQt6QuickTest.so* "$app"/lib/libQt6Egl[Ff][Ss]*.so*
+# The offscreen platform runs the app without a display, for diagnostics and tests.
+install -m 755 "$qt_dir/plugins/platforms/libqoffscreen.so" "$app/plugins/platforms/"
+strip --strip-unneeded "$app/bin/reeframe-fe"
+
+# Licenses: the app's own, Qt's LGPLv3 (with the GPLv3 it builds on), FFmpeg's
+# LGPLv2.1, ICU's, and where to get the matching sources.
+lic=$app/licenses
+mkdir -p "$lic"
+cp "$src/LICENSE" "$lic/Reeframe-LICENSE.txt"
+cp "$src/NOTICE" "$lic/Reeframe-NOTICE.txt"
+cp "$src/THIRD_PARTY_NOTICES.md" "$lic/THIRD_PARTY_NOTICES.md"
+cp "$src/assets/icons/tabler/LICENSE" "$lic/Tabler-Icons-LICENSE.txt"
+cp /usr/share/common-licenses/LGPL-3 "$lic/Qt-LGPL-3.0.txt"
+cp /usr/share/common-licenses/GPL-3 "$lic/Qt-GPL-3.0.txt"
+cp /usr/share/common-licenses/LGPL-2.1 "$lic/FFmpeg-LGPL-2.1.txt"
+cp "$here/licenses/ICU-LICENSE.txt" "$lic/ICU-LICENSE.txt"
+ffmpeg_report=$(python3 "$here/ffmpeg-license.py" "$app/lib")
+sed -e "s/@QT_VERSION@/$qt_version/g" "$here/SOURCES.in" > "$lic/SOURCES.txt"
+printf '%s\n' "$ffmpeg_report" >> "$lic/SOURCES.txt"
+install -D -m 644 "$here/copyright" "$root/usr/share/doc/reeframe-frontend/copyright"
+
+# Depends comes from the ELF files themselves, resolved against Debian 12,
+# plus OpenSSL, which Qt loads at runtime for TLS instead of linking it, and
+# bzip2, which dpkg-shlibdeps skips because its SONAME does not match the file.
+mkdir -p "$work/shlibs/debian"
+printf 'Source: reeframe-frontend\n\nPackage: reeframe-frontend\nArchitecture: amd64\n' \
+    > "$work/shlibs/debian/control"
+mapfile -t elves < <(find "$app" -type f -exec sh -c 'file -b "$1" | grep -q "^ELF"' _ {} \; -print)
+depends=$(cd "$work/shlibs" && dpkg-shlibdeps -O -l"$app/lib" --ignore-missing-info "${elves[@]}" \
+    2>"$work/shlibdeps.log" | sed -n 's/^shlibs:Depends=//p')
+depends="$depends, libbz2-1.0, libssl3"
+installed_size=$(du -sk --exclude=DEBIAN "$root" | cut -f1)
+
+mkdir -p "$root/DEBIAN"
+sed -e "s/@VERSION@/$version/" -e "s/@QT_VERSION@/$qt_version/" \
+    -e "s/@INSTALLED_SIZE@/$installed_size/" -e "s/@DEPENDS@/$depends/" \
+    "$here/control.in" > "$root/DEBIAN/control"
+
+"$here/check-bundle.sh" "$app"
+
+mkdir -p "$out_dir"
+dpkg-deb --root-owner-group -Zxz --build "$root" "$out_dir/$deb"
+(cd "$out_dir" && sha256sum "$deb" > SHA256SUMS)
+
+echo
+cat "$root/DEBIAN/control"
+echo
+echo "$ffmpeg_report"
+ls -l "$out_dir"
+rm -rf "$work"
