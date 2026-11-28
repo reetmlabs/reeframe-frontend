@@ -22,6 +22,8 @@
 #include "RunModel.h"
 #include "SiteManager.h"
 #include "SourceModel.h"
+#include "TestFactory.h"
+#include "TestFiles.h"
 #include "ThumbnailCache.h"
 #include "TileLayoutModel.h"
 #include "VideoSinkRegistry.h"
@@ -59,6 +61,8 @@ void TestSetup::qmlEngineAvailable(QQmlEngine* engine) {
         m_videoSinkRegistry = new VideoSinkRegistry(this);
         m_emptyBackend = new FakeBackendServer(true, this);
         m_rejectingBackend = new FakeBackendServer(false, this);
+        m_testFactory = new TestFactory(m_db, m_coordinatorManager, this);
+        m_testFiles = new TestFiles(this);
 
         QObject::connect(m_siteManager, &SiteManager::activeSiteChanged, this, [this]() {
             m_tileLayoutModel->setActiveSiteId(m_siteManager->activeSiteId());
@@ -85,4 +89,6 @@ void TestSetup::qmlEngineAvailable(QQmlEngine* engine) {
     engine->rootContext()->setContextProperty("VideoSinkRegistry", m_videoSinkRegistry);
     engine->rootContext()->setContextProperty("EmptyBackend", m_emptyBackend);
     engine->rootContext()->setContextProperty("RejectingBackend", m_rejectingBackend);
+    engine->rootContext()->setContextProperty("TestFactory", m_testFactory);
+    engine->rootContext()->setContextProperty("TestFiles", m_testFiles);
 }

@@ -23,6 +23,8 @@ class ExportModel;
 class ThumbnailCache;
 class VideoSinkRegistry;
 class FakeBackendServer;
+class TestFactory;
+class TestFiles;
 
 // Registers the same C++ context properties as src/main.cpp so QML test
 // files can drive the real "Reeframe" module views (App.qml, MatrixView.qml,
@@ -55,4 +57,6 @@ class TestSetup : public QObject {
     VideoSinkRegistry* m_videoSinkRegistry = nullptr;
     FakeBackendServer* m_emptyBackend = nullptr;
     FakeBackendServer* m_rejectingBackend = nullptr;
+    TestFactory* m_testFactory = nullptr;
+    TestFiles* m_testFiles = nullptr;
 };

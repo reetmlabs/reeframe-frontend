@@ -363,6 +363,10 @@ qt_add_executable(reeframe-fe-qmltests
     tests/cpp/TestSetup.cpp
     tests/cpp/FakeBackendServer.h
     tests/cpp/FakeBackendServer.cpp
+    tests/cpp/TestFactory.h
+    tests/cpp/TestFactory.cpp
+    tests/cpp/TestFiles.h
+    tests/cpp/TestFiles.cpp
 )
 
 target_link_libraries(reeframe-fe-qmltests PRIVATE
