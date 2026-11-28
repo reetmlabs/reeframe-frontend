@@ -4,7 +4,7 @@
 cmake_minimum_required(VERSION 3.22)
 
 project(ReeframeFrontend
-    VERSION 0.2.0
+    VERSION 0.3.0
     DESCRIPTION "Reeframe VMS Desktop Client"
     LANGUAGES CXX
 )
