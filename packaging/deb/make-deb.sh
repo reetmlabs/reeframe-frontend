@@ -58,7 +58,23 @@ cp /usr/share/common-licenses/GPL-3 "$lic/Qt-GPL-3.0.txt"
 cp /usr/share/common-licenses/LGPL-2.1 "$lic/FFmpeg-LGPL-2.1.txt"
 cp "$here/licenses/ICU-LICENSE.txt" "$lic/ICU-LICENSE.txt"
 ffmpeg_report=$(python3 "$here/ffmpeg-license.py" "$app/lib")
-sed -e "s/@QT_VERSION@/$qt_version/g" "$here/SOURCES.in" > "$lic/SOURCES.txt"
+
+# The source tarballs in lgpl-sources.txt must be exactly those of the Qt
+# repositories the bundled files come from and of the bundled FFmpeg version.
+ffmpeg_version=$(printf '%s\n' "$ffmpeg_report" | sed -n 's/^FFmpeg version: //p')
+expected=$( (python3 "$here/qt-source-modules.py" "$qt_dir" "$app" |
+    sed "s/\$/-everywhere-src-$qt_version.tar.xz/"; echo "FFmpeg-n$ffmpeg_version.tar.gz") | sort)
+listed=$(grep -v '^#' "$here/lgpl-sources.txt" | awk 'NF { print $2 }' | sort)
+if [ "$expected" != "$listed" ]; then
+    echo "error: lgpl-sources.txt does not match the bundled components"
+    diff <(echo "$expected") <(echo "$listed") || true
+    exit 1
+fi
+release_url=https://github.com/reetmlabs/reeframe-frontend/releases/download/v$version
+assets=$(echo "$listed" | sed "s|^|  $release_url/|")
+awk -v assets="$assets" -v qt="$qt_version" \
+    '{ gsub(/@QT_VERSION@/, qt) } $0 == "@SOURCE_ASSETS@" { print assets; next } { print }' \
+    "$here/SOURCES.in" > "$lic/SOURCES.txt"
 printf '%s\n' "$ffmpeg_report" >> "$lic/SOURCES.txt"
 install -D -m 644 "$here/copyright" "$root/usr/share/doc/reeframe-frontend/copyright"
 
