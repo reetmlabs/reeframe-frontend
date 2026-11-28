@@ -28,7 +28,8 @@ test -f /opt/reeframe/licenses/Qt-LGPL-3.0.txt
 test -f /opt/reeframe/licenses/SOURCES.txt
 
 mkdir -p /etc/reeframe
-printf '%s\n' '{"sites":[{"name":"This computer","url":"http://localhost:8080"}]}' \
+# Local mode holds one site, so only the first entry may be imported.
+printf '%s\n' '{"sites":[{"name":"This computer","url":"http://localhost:8080"},{"name":"Other","url":"http://127.0.0.1:1"}]}' \
     > /etc/reeframe/frontend-defaults.json
 
 QT_QPA_PLATFORM=offscreen QT_DEBUG_PLUGINS=1 /usr/bin/reeframe > /tmp/reeframe.log 2>&1 &
