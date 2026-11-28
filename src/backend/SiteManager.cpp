@@ -13,6 +13,7 @@
 #include <QJsonParseError>
 #include <QRestReply>
 #include <QSet>
+#include <QStringList>
 #include <QUrl>
 #include <QUuid>
 #include <iterator>
@@ -172,10 +173,18 @@ int SiteManager::importDefaultSites(const QString& path) {
         entries.append({name, url});
     }
 
-    for (const auto& [name, url] : entries)
-        addNode(addSite(name), url);
+    // Local mode holds a single site, so only the first entry is added.
+    if (entries.size() > 1) {
+        QStringList skipped;
+        for (qsizetype i = 1; i < entries.size(); ++i)
+            skipped.append(entries.at(i).first);
+        qInfo() << "SiteManager: local mode holds one site, so only" << entries.first().first
+                << "was imported from" << path << "and these were skipped:" << skipped;
+    }
+    if (!entries.isEmpty())
+        addNode(addSite(entries.first().first), entries.first().second);
     m_db->setPreference(kDefaultSitesImportedKey, "1");
-    return entries.size();
+    return entries.isEmpty() ? 0 : 1;
 }
 
 void SiteManager::resetDefaultSitesImportForTest() {
