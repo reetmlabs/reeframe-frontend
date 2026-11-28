@@ -34,12 +34,22 @@ and QML modules in `/opt/reeframe`, together with:
 - ICU 73.2, licensed under the Unicode License
 
 The package contains no GPL-licensed library. The license texts are in
-`/opt/reeframe/licenses`, and `/opt/reeframe/licenses/SOURCES.txt` says where
-to get the source code of Qt, FFmpeg and ICU:
+`/opt/reeframe/licenses`.
 
-- Qt 6.8.3: https://download.qt.io/archive/qt/6.8/6.8.3/single/
-- FFmpeg 7.1: https://ffmpeg.org/releases/ (tag `n7.1`)
-- ICU 73.2: https://github.com/unicode-org/icu/releases/tag/release-73-2
+Each GitHub release attaches the exact source tarballs of these LGPL
+components next to the `.deb`, and its `SHA256SUMS` file covers them:
+
+- `qtbase-everywhere-src-6.8.3.tar.xz`
+- `qtdeclarative-everywhere-src-6.8.3.tar.xz`
+- `qtmultimedia-everywhere-src-6.8.3.tar.xz`
+- `qtsvg-everywhere-src-6.8.3.tar.xz`
+- `FFmpeg-n7.1.tar.gz`, the tarball the Qt project builds its FFmpeg
+  libraries from
+
+`/opt/reeframe/licenses/SOURCES.txt` links to these release assets and
+describes how Qt builds FFmpeg. The pinned checksums are in
+`packaging/deb/lgpl-sources.txt`. ICU 73.2 source:
+https://github.com/unicode-org/icu/releases/tag/release-73-2
 
 The libraries in `/opt/reeframe/lib` can be replaced with your own builds of
 the same versions.
