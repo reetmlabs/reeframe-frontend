@@ -6,9 +6,15 @@
 #include "CoordinatorClient.h"
 #include "CoordinatorManager.h"
 #include <QDateTime>
+#include <QDebug>
+#include <QFile>
 #include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonParseError>
 #include <QRestReply>
 #include <QSet>
+#include <QStringList>
+#include <QUrl>
 #include <QUuid>
 #include <iterator>
 
@@ -17,6 +23,10 @@
 // picking up a Coordinator that comes up late is imperceptibly different from
 // instant.
 constexpr int kCoordinatorRefreshIntervalMs = 5000;
+
+// Set once a defaults file has been imported, so deleting the imported sites
+// later does not bring them back on the next start.
+constexpr auto kDefaultSitesImportedKey = "default_sites_imported";
 
 SiteManager::SiteManager(AppDatabase* db, CoordinatorManager* coordinatorManager, QObject* parent)
     : QAbstractListModel(parent), m_db(db), m_coordinatorManager(coordinatorManager) {
@@ -115,6 +125,70 @@ QString SiteManager::activeSiteId() const {
     if (m_activeSiteIndex < 0 || m_activeSiteIndex >= m_sites.size())
         return {};
     return m_sites.at(m_activeSiteIndex).id;
+}
+
+int SiteManager::importDefaultSites(const QString& path) {
+    if (m_coordinatorManager->isCoordinatorMode() || !m_sites.isEmpty() ||
+        m_db->preference(kDefaultSitesImportedKey) == QLatin1String("1"))
+        return 0;
+
+    QFile file(path);
+    if (!file.exists())
+        return 0;
+    if (!file.open(QIODevice::ReadOnly)) {
+        qWarning() << "SiteManager: cannot read default sites file" << path << ":"
+                   << file.errorString();
+        return 0;
+    }
+
+    QJsonParseError parseError;
+    const auto doc = QJsonDocument::fromJson(file.readAll(), &parseError);
+    if (parseError.error != QJsonParseError::NoError) {
+        qWarning() << "SiteManager: ignoring default sites file" << path << ":"
+                   << parseError.errorString();
+        return 0;
+    }
+    const auto sites = doc.object().value("sites");
+    if (!doc.isObject() || !sites.isArray()) {
+        qWarning() << "SiteManager: ignoring default sites file" << path
+                   << ": expected an object with a \"sites\" array";
+        return 0;
+    }
+
+    // Every entry is checked before anything is added, so a bad entry leaves
+    // the site list untouched.
+    QList<QPair<QString, QString>> entries;
+    for (const auto& value : sites.toArray()) {
+        const auto obj = value.toObject();
+        const QString name = obj.value("name").toString().trimmed();
+        const QString url = obj.value("url").toString().trimmed();
+        const QUrl parsed(url, QUrl::StrictMode);
+        const bool validUrl = parsed.isValid() && !parsed.host().isEmpty() &&
+                              (parsed.scheme() == "http" || parsed.scheme() == "https");
+        if (!value.isObject() || name.isEmpty() || !validUrl) {
+            qWarning() << "SiteManager: ignoring default sites file" << path
+                       << ": each site needs a name and an http(s) url";
+            return 0;
+        }
+        entries.append({name, url});
+    }
+
+    // Local mode holds a single site, so only the first entry is added.
+    if (entries.size() > 1) {
+        QStringList skipped;
+        for (qsizetype i = 1; i < entries.size(); ++i)
+            skipped.append(entries.at(i).first);
+        qInfo() << "SiteManager: local mode holds one site, so only" << entries.first().first
+                << "was imported from" << path << "and these were skipped:" << skipped;
+    }
+    if (!entries.isEmpty())
+        addNode(addSite(entries.first().first), entries.first().second);
+    m_db->setPreference(kDefaultSitesImportedKey, "1");
+    return entries.isEmpty() ? 0 : 1;
+}
+
+void SiteManager::resetDefaultSitesImportForTest() {
+    m_db->setPreference(kDefaultSitesImportedKey, "0");
 }
 
 QString SiteManager::activeSiteName() const {

@@ -1,0 +1,16 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: reeframe-frontend
+Source: https://github.com/reetmlabs/reeframe-frontend
+
+Files: *
+Copyright: 2026 Reeframe contributors
+License: Apache-2.0
+ See /opt/reeframe/licenses/Reeframe-LICENSE.txt.
+
+Files: opt/reeframe/lib/* opt/reeframe/plugins/* opt/reeframe/qml/*
+Copyright: The Qt Company Ltd. and other contributors; FFmpeg contributors;
+ Unicode, Inc. and others
+License: LGPL-3 and LGPL-2.1+ and Unicode-3.0
+ Qt is licensed under the LGPLv3, FFmpeg under the LGPLv2.1 or later and ICU
+ under the Unicode License. The license texts and where to get the source code
+ are in /opt/reeframe/licenses.

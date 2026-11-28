@@ -23,6 +23,37 @@ https://ffmpeg.org/legal.html.
 
 Qt is not included in this repository.
 
+### In the Debian package
+
+The `.deb` release bundles the unmodified Qt 6.8.3 shared libraries, plugins
+and QML modules in `/opt/reeframe`, together with:
+
+- FFmpeg 7.1 (libavcodec, libavformat, libavutil, libswresample, libswscale)
+  as built by the Qt project, licensed under the LGPL v2.1 or later and
+  configured without `--enable-gpl` or `--enable-nonfree`
+- ICU 73.2, licensed under the Unicode License
+
+The package contains no GPL-licensed library. The license texts are in
+`/opt/reeframe/licenses`.
+
+Each GitHub release attaches the exact source tarballs of these LGPL
+components next to the `.deb`, and its `SHA256SUMS` file covers them:
+
+- `qtbase-everywhere-src-6.8.3.tar.xz`
+- `qtdeclarative-everywhere-src-6.8.3.tar.xz`
+- `qtmultimedia-everywhere-src-6.8.3.tar.xz`
+- `qtsvg-everywhere-src-6.8.3.tar.xz`
+- `FFmpeg-n7.1.tar.gz`, the tarball the Qt project builds its FFmpeg
+  libraries from
+
+`/opt/reeframe/licenses/SOURCES.txt` links to these release assets and
+describes how Qt builds FFmpeg. The pinned checksums are in
+`packaging/deb/lgpl-sources.txt`. ICU 73.2 source:
+https://github.com/unicode-org/icu/releases/tag/release-73-2
+
+The libraries in `/opt/reeframe/lib` can be replaced with your own builds of
+the same versions.
+
 ## Tabler Icons
 
 - Website: https://tabler.io/icons
