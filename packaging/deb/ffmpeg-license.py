@@ -1,7 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Reeframe contributors
 # SPDX-License-Identifier: Apache-2.0
-"""Prints the license and configure flags that each bundled FFmpeg library
-reports about itself, and exits non-zero if any of them is GPL or nonfree."""
+"""Prints the FFmpeg version and the license and configure flags that each
+bundled FFmpeg library reports about itself, and exits non-zero if any of them
+is GPL or nonfree."""
 
 import ctypes
 import os
@@ -37,6 +38,8 @@ def main(lib_dir):
         lines.append(f"  {filename}: {license_text}")
         if not license_text.startswith("LGPL") or any(f in configuration.split() for f in FORBIDDEN_FLAGS):
             failed = True
+    avutil = ctypes.CDLL(os.path.join(lib_dir, "libavutil.so.59"), mode=os.RTLD_LAZY | os.RTLD_GLOBAL)
+    print(f"FFmpeg version: {query(avutil, 'av_version_info')}")
     print("Bundled FFmpeg libraries, as reported by the libraries themselves:")
     print("\n".join(lines))
     for configuration in sorted(configurations):
