@@ -1,5 +1,5 @@
 #!/bin/sh
-# SPDX-FileCopyrightText: 2026 Mohammad Armoun
+# SPDX-FileCopyrightText: 2026 Reeframe contributors
 # SPDX-License-Identifier: Apache-2.0
 #
 # Runs ldd on every ELF file under the given app directory (default

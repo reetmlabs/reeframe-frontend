@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: 2026 Mohammad Armoun
+# SPDX-FileCopyrightText: 2026 Reeframe contributors
 # SPDX-License-Identifier: Apache-2.0
 """Prints the license and configure flags that each bundled FFmpeg library
 reports about itself, and exits non-zero if any of them is GPL or nonfree."""

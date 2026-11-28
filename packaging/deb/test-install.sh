@@ -1,5 +1,5 @@
 #!/bin/sh
-# SPDX-FileCopyrightText: 2026 Mohammad Armoun
+# SPDX-FileCopyrightText: 2026 Reeframe contributors
 # SPDX-License-Identifier: Apache-2.0
 #
 # Installs the given .deb with apt in a clean Debian or Ubuntu container, checks

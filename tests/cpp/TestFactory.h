@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Mohammad Armoun
+// SPDX-FileCopyrightText: 2026 Reeframe contributors
 // SPDX-License-Identifier: Apache-2.0
 
 #pragma once
