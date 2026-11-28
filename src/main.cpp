@@ -82,6 +82,8 @@ int main(int argc, char* argv[]) {
                      [siteManager, tileLayoutModel]() {
                          tileLayoutModel->setActiveSiteId(siteManager->activeSiteId());
                      });
+    // The Linux installer writes this file to give a fresh install its first site.
+    siteManager->importDefaultSites(QStringLiteral("/etc/reeframe/frontend-defaults.json"));
     tileLayoutModel->setActiveSiteId(siteManager->activeSiteId());
 
     // A deleted camera must not leave a tile pointing at it.

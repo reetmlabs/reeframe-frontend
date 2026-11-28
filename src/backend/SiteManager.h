@@ -80,6 +80,17 @@ class SiteManager : public QAbstractListModel {
     Q_INVOKABLE void testConnection(const QString& url);
     Q_INVOKABLE int siteIndexById(const QString& siteId) const;
 
+    // Adds the sites listed in a defaults file such as
+    // /etc/reeframe/frontend-defaults.json, without credentials. Runs only in
+    // local mode, only while no site exists, and only until one import has
+    // succeeded. A missing file is skipped quietly, an invalid one is logged
+    // and ignored. Returns how many sites were added.
+    Q_INVOKABLE int importDefaultSites(const QString& path);
+
+    // Test-only: forgets that a defaults file was imported, so
+    // importDefaultSites() runs again.
+    Q_INVOKABLE void resetDefaultSitesImportForTest();
+
     Q_INVOKABLE BackendClient* clientForNode(const QString& nodeId) const;
     Q_INVOKABLE BackendClient* clientForSite(const QString& siteId) const;
 
