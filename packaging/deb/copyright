@@ -3,7 +3,7 @@ Upstream-Name: reeframe-frontend
 Source: https://github.com/reetmlabs/reeframe-frontend
 
 Files: *
-Copyright: 2026 Mohammad Armoun
+Copyright: 2026 Reeframe contributors
 License: Apache-2.0
  See /opt/reeframe/licenses/Reeframe-LICENSE.txt.
 

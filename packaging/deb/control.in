@@ -1,7 +1,7 @@
 Package: reeframe-frontend
 Version: @VERSION@
 Architecture: amd64
-Maintainer: Mohammad Armoun <mo.armoun@gmail.com>
+Maintainer: Reeframe contributors <https://github.com/reetmlabs/reeframe-frontend>
 Installed-Size: @INSTALLED_SIZE@
 Depends: @DEPENDS@
 Recommends: fonts-dejavu-core, libva2, libva-drm2, libva-x11-2
