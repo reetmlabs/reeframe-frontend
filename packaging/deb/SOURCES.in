@@ -1,0 +1,27 @@
+Source code of the bundled third-party libraries
+=================================================
+
+This package bundles the Qt @QT_VERSION@ runtime libraries, plugins and QML
+modules, unmodified, as shared libraries in /opt/reeframe/lib, plugins and
+qml. Qt is licensed under the GNU Lesser General Public License v3
+(Qt-LGPL-3.0.txt, which builds on Qt-GPL-3.0.txt). You may replace these
+libraries with your own build of the same Qt version.
+
+Qt @QT_VERSION@ source code:
+  https://download.qt.io/archive/qt/6.8/@QT_VERSION@/single/
+  https://code.qt.io/cgit/qt/ (tag v@QT_VERSION@)
+Licenses of the third-party code inside Qt:
+  https://doc.qt.io/qt-6.8/licenses-used-in-qt.html
+
+Qt Multimedia plays video through FFmpeg, bundled as shared libraries
+(libavcodec, libavformat, libavutil, libswresample, libswscale) built by the
+Qt project and licensed under the GNU Lesser General Public License v2.1 or
+later (FFmpeg-LGPL-2.1.txt).
+
+FFmpeg source code:
+  https://ffmpeg.org/releases/ (release 7.1)
+  https://git.ffmpeg.org/ffmpeg.git (tag n7.1)
+
+ICU 73.2, used by Qt Core, is licensed under the Unicode License
+(ICU-LICENSE.txt). Source: https://github.com/unicode-org/icu/releases/tag/release-73-2
+
