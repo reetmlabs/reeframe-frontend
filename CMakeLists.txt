@@ -47,8 +47,18 @@ find_package(Qt6 6.8 REQUIRED COMPONENTS
 )
 qt_standard_project_setup(REQUIRES 6.8)
 
-# Preserve build-time link paths (e.g. Qt from ~/Qt) in the installed binary's RPATH
-set(CMAKE_INSTALL_RPATH_USE_LINK_PATH TRUE)
+# With REEFRAME_BUNDLE_QT, `cmake --install` also copies the Qt libraries,
+# plugins and QML modules the app uses next to it (see packaging/deb).
+option(REEFRAME_BUNDLE_QT "Install the Qt runtime next to the app" OFF)
+
+if(REEFRAME_BUNDLE_QT)
+    # The installed binary finds the bundled Qt in ../lib and nothing else.
+    set(CMAKE_INSTALL_RPATH "$ORIGIN/../lib")
+    set(CMAKE_INSTALL_RPATH_USE_LINK_PATH FALSE)
+else()
+    # Preserve build-time link paths (e.g. Qt from ~/Qt) in the installed binary's RPATH
+    set(CMAKE_INSTALL_RPATH_USE_LINK_PATH TRUE)
+endif()
 
 # QML files in subdirectories (components/, views/, etc.) each need a qmldir.
 qt_policy(SET QTP0004 NEW)
@@ -347,6 +357,18 @@ if(UNIX AND NOT APPLE)
             RENAME "io.reeframe.vms.png"
         )
     endforeach()
+
+    if(REEFRAME_BUNDLE_QT)
+        # Deploys the Qt libraries the binary links, the plugins of those
+        # modules, the QML modules qmlimportscanner finds, and qt.conf. Qt's own
+        # translations are left out because the app only loads its own.
+        qt_generate_deploy_qml_app_script(
+            TARGET reeframe-fe
+            OUTPUT_SCRIPT reeframe_deploy_script
+            NO_TRANSLATIONS
+        )
+        install(SCRIPT ${reeframe_deploy_script})
+    endif()
 endif()
 
 # -- Qt Quick Test harness --
