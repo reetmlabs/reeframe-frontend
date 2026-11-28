@@ -9,9 +9,11 @@ First installable release.
 - Debian package `reeframe-frontend_0.3.0_amd64.deb` for Debian 12 and
   Ubuntu 24.04 (x86_64), with a `SHA256SUMS` file. It installs to
   `/opt/reeframe` with its own Qt 6.8.3, adds a `reeframe` command, and puts
-  the client in the app menu.
-- On first start, when no site exists yet, the client adds the sites listed
-  in `/etc/reeframe/frontend-defaults.json`. No credentials are stored; you
+  the client in the app menu. The release also carries the source tarballs of
+  the bundled Qt modules and FFmpeg.
+- On first start, when no site exists yet, the client adds the first site
+  listed in `/etc/reeframe/frontend-defaults.json` and logs any others as
+  skipped, since local mode holds one site. No credentials are stored; you
   sign in as usual. An invalid file is logged and ignored, and existing sites
   are never changed.
 

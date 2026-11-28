@@ -21,8 +21,9 @@ backend to use it.
 ## Installing on Debian and Ubuntu
 
 Each release has a `reeframe-frontend_<version>_amd64.deb` for Debian 12 and
-Ubuntu 24.04 (x86_64) and a `SHA256SUMS` file. The package brings its own Qt
-in `/opt/reeframe`.
+Ubuntu 24.04 (x86_64), the source tarballs of the Qt modules and FFmpeg it
+bundles, and a `SHA256SUMS` file. The package brings its own Qt in
+`/opt/reeframe`.
 
 ```sh
 sha256sum -c SHA256SUMS
@@ -30,9 +31,9 @@ sudo apt install ./reeframe-frontend_<version>_amd64.deb
 reeframe
 ```
 
-On first start, when no site exists yet, the client adds the sites listed in
-`/etc/reeframe/frontend-defaults.json`, if that file exists. You sign in to
-them as usual:
+On first start, when no site exists yet, the client adds the first site listed
+in `/etc/reeframe/frontend-defaults.json`, if that file exists, and logs any
+others as skipped. You sign in to it as usual:
 
 ```json
 {"sites": [{"name": "This computer", "url": "http://localhost:8080"}]}
