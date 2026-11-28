@@ -18,6 +18,28 @@ The client talks to a Reeframe backend over HTTP. The backend is not public
 yet, so you can build and test the client on its own, but you need a running
 backend to use it.
 
+## Installing on Debian and Ubuntu
+
+Each release has a `reeframe-frontend_<version>_amd64.deb` for Debian 12 and
+Ubuntu 24.04 (x86_64) and a `SHA256SUMS` file. The package brings its own Qt
+in `/opt/reeframe`.
+
+```sh
+sha256sum -c SHA256SUMS
+sudo apt install ./reeframe-frontend_<version>_amd64.deb
+reeframe
+```
+
+On first start, when no site exists yet, the client adds the sites listed in
+`/etc/reeframe/frontend-defaults.json`, if that file exists. You sign in to
+them as usual:
+
+```json
+{"sites": [{"name": "This computer", "url": "http://localhost:8080"}]}
+```
+
+To build the package yourself, see `packaging/deb/make-deb.sh`.
+
 ## Building
 
 Requirements:
