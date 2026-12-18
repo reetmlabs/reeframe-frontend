@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include "RunModel.h"
+#include "JsonTime.h"
 #include "SiteManager.h"
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -182,8 +183,8 @@ RunDto RunModel::fromJson(const QJsonObject& obj, const QString& nodeId) {
     r.pipelineId = obj["pipeline_id"].toString();
     r.status = obj["status"].toString();
     r.triggerType = obj["trigger_type"].toString();
-    r.triggeredAt = obj["triggered_at"].toInteger();
-    r.completedAt = obj["completed_at"].toInteger();
+    r.triggeredAt = epochSecondsFromJson(obj["triggered_at"]);
+    r.completedAt = epochSecondsFromJson(obj["completed_at"]);
     r.error = obj["error"].toString();
     r.nodeId = nodeId;
     for (const auto& v : obj["node_results"].toArray())
@@ -195,8 +196,8 @@ NodeResultDto RunModel::nodeResultFromJson(const QJsonObject& obj) {
     NodeResultDto nr;
     nr.nodeId = obj["node_id"].toString();
     nr.status = obj["status"].toString();
-    nr.startedAt = obj["started_at"].toInteger();
-    nr.completedAt = obj["completed_at"].toInteger();
+    nr.startedAt = epochSecondsFromJson(obj["started_at"]);
+    nr.completedAt = epochSecondsFromJson(obj["completed_at"]);
     nr.output = summarizeNodeOutput(obj["output"].toObject());
     nr.error = obj["error"].toString();
     return nr;
