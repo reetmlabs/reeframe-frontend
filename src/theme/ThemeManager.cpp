@@ -3,7 +3,22 @@
 
 #include "ThemeManager.h"
 
-ThemeManager::ThemeManager(QObject* parent) : QObject(parent) { applyDarkPreset(); }
+ThemeManager::ThemeManager(QObject* parent) : QObject(parent) {
+    // Presets and imports change every color at once and emit themeChanged,
+    // which is passed on to each color's own signal so its bindings update.
+    for (auto colorChanged :
+         {&ThemeManager::surfaceChanged, &ThemeManager::surfaceAltChanged,
+          &ThemeManager::surfaceHoverChanged, &ThemeManager::surfaceCardChanged,
+          &ThemeManager::accentChanged, &ThemeManager::accentHoverChanged,
+          &ThemeManager::highlightChanged, &ThemeManager::highlightHoverChanged,
+          &ThemeManager::borderChanged, &ThemeManager::borderHoverChanged,
+          &ThemeManager::focusRingChanged, &ThemeManager::successChanged,
+          &ThemeManager::warningChanged, &ThemeManager::errorChanged, &ThemeManager::infoChanged,
+          &ThemeManager::textPrimaryChanged, &ThemeManager::textSecondaryChanged,
+          &ThemeManager::textDisabledChanged, &ThemeManager::textOnAccentChanged})
+        connect(this, &ThemeManager::themeChanged, this, colorChanged);
+    applyDarkPreset();
+}
 
 ThemeManager* ThemeManager::create(QQmlEngine*, QJSEngine*) {
     static ThemeManager s_instance;
