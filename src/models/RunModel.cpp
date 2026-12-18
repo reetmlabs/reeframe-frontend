@@ -3,6 +3,7 @@
 
 #include "RunModel.h"
 #include "SiteManager.h"
+#include <QDateTime>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -11,6 +12,15 @@
 // "output" on the wire is the node's full NodeOutput object (artifact_path,
 // text, metadata, ...), not a display string, so pick whichever field a human
 // would actually want to read.
+// Unix seconds from an RFC 3339 timestamp, as the backend sends them, or from
+// a plain number. Missing or unparsable values read as 0.
+static qint64 epochSecondsFromJson(const QJsonValue& value) {
+    if (value.isDouble())
+        return value.toInteger();
+    const QDateTime time = QDateTime::fromString(value.toString(), Qt::ISODateWithMs);
+    return time.isValid() ? time.toSecsSinceEpoch() : 0;
+}
+
 static QString summarizeNodeOutput(const QJsonObject& output) {
     const QString text = output["text"].toString();
     if (!text.isEmpty())
@@ -182,8 +192,8 @@ RunDto RunModel::fromJson(const QJsonObject& obj, const QString& nodeId) {
     r.pipelineId = obj["pipeline_id"].toString();
     r.status = obj["status"].toString();
     r.triggerType = obj["trigger_type"].toString();
-    r.triggeredAt = obj["triggered_at"].toInteger();
-    r.completedAt = obj["completed_at"].toInteger();
+    r.triggeredAt = epochSecondsFromJson(obj["triggered_at"]);
+    r.completedAt = epochSecondsFromJson(obj["completed_at"]);
     r.error = obj["error"].toString();
     r.nodeId = nodeId;
     for (const auto& v : obj["node_results"].toArray())
@@ -195,8 +205,8 @@ NodeResultDto RunModel::nodeResultFromJson(const QJsonObject& obj) {
     NodeResultDto nr;
     nr.nodeId = obj["node_id"].toString();
     nr.status = obj["status"].toString();
-    nr.startedAt = obj["started_at"].toInteger();
-    nr.completedAt = obj["completed_at"].toInteger();
+    nr.startedAt = epochSecondsFromJson(obj["started_at"]);
+    nr.completedAt = epochSecondsFromJson(obj["completed_at"]);
     nr.output = summarizeNodeOutput(obj["output"].toObject());
     nr.error = obj["error"].toString();
     return nr;
