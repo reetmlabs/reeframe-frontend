@@ -5,9 +5,8 @@ import QtQuick
 import QtTest
 import Reeframe
 
-// A tile whose live stream stalls must show "Connecting…" again, and a
-// failed restream request must keep being retried with backoff for as long as
-// the tile shows that camera.
+// A tile whose live stream stalls must show "Connecting…" again, and keeps
+// showing it while a failed restream request waits to be retried.
 TestCase {
     id: testCase
     name: "MatrixViewStallReconnect"
@@ -37,11 +36,9 @@ TestCase {
         verify(tileItem !== null, "matrix tile not found");
         const cameraTile = findChild(tileItem, "matrixTileCameraStream");
         verify(cameraTile !== null, "camera tile stream not found");
-        const retryTimer = findChild(tileItem, "matrixTileRestreamRetryTimer");
-        verify(retryTimer !== null, "restream retry timer not found");
         const sink = findChild(cameraTile, "cameraTileLiveSink");
         verify(sink !== null, "live sink not found");
-        return { cameraTile: cameraTile, retryTimer: retryTimer, sink: sink };
+        return { cameraTile: cameraTile, sink: sink };
     }
 
     function test_stalledStreamShowsConnectingAgain() {
@@ -56,27 +53,15 @@ TestCase {
                 "a stalled stream must show Connecting instead of its frozen last frame");
     }
 
-    function test_failedRestreamRequestIsRetriedWithBackoff() {
+    // The backoff itself is tested on MatrixViewModel in tests/unit.
+    function test_aPendingRetryKeepsTheTileConnecting() {
         const parts = tileParts();
 
         CameraModel.restreamStartFailed(cameraId, true);
-        verify(parts.retryTimer.running, "a failed restream request must schedule a retry");
-        compare(parts.retryTimer.interval, 2000);
         verify(parts.cameraTile.awaitingRestream,
                "the tile must keep showing Connecting while a retry is pending");
 
-        CameraModel.restreamStartFailed(cameraId, true);
-        compare(parts.retryTimer.interval, 4000, "each further failure must back off");
-        CameraModel.restreamStartFailed(cameraId, true);
-        CameraModel.restreamStartFailed(cameraId, true);
-        CameraModel.restreamStartFailed(cameraId, true);
-        compare(parts.retryTimer.interval, 10000, "the backoff must be capped at 10s");
-
         CameraModel.setRestreamUrlForTest(cameraId, "rtsp://restream.test/back", true);
-        verify(!parts.retryTimer.running, "a successful restream must cancel the pending retry");
-
-        CameraModel.restreamStartFailed(cameraId, true);
-        compare(parts.retryTimer.interval, 2000, "a successful restream must reset the backoff");
-        parts.retryTimer.stop();
+        verify(!parts.cameraTile.awaitingRestream, "a successful restream must cancel the pending retry");
     }
 }

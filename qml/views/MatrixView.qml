@@ -272,25 +272,18 @@ Item {
                 // though the ghost's own Drag.mimeData reads back
                 // correctly right up to the drop). DragSession is the
                 // reliable channel; see DragSession.qml.
-                const cameraId = DragSession.cameraId
-                if (TileLayoutModel.hasCameraAssigned(cameraId))
-                    return
-                const newId = TileLayoutModel.addTile()
-                if (newId.length === 0) return
-                const col = Math.max(0, Math.min(7, Math.round(drop.x / (gridArea.width / 8))))
-                const row = Math.max(0, Math.round(drop.y / gridArea.rowHeight))
-                // Unlike repositioning an already-placed tile, dropping a
-                // brand new one pushes whatever's in the way to the right
-                // instead of silently landing wherever addTile() put it.
-                TileLayoutModel.moveTileWithPush(newId, col, row)
-                TileLayoutModel.assignCamera(newId, cameraId)
-                CameraModel.startRestream(cameraId, true) // sub quality for a grid tile
+                tiles.dropOnGrid(DragSession.cameraId, drop.x, drop.y,
+                                 gridArea.width, gridArea.rowHeight)
             }
         }
 
         Repeater {
             id: tileRepeater
-            model: TileLayoutModel
+            model: MatrixViewModel {
+                id: tiles
+                tileLayout: TileLayoutModel
+                cameras: CameraModel
+            }
 
             delegate: Item {
                 id: tile
@@ -301,6 +294,12 @@ Item {
                 required property int tileColSpan
                 required property int tileRowSpan
                 required property string tileCameraId
+                required property bool tileHasCamera
+                required property string tileCameraName
+                required property string tileCameraLocation
+                required property bool tileCameraRecording
+                required property string tileRestreamUrl
+                required property bool tileAwaitingRestream
 
                 /* Committed (model) position */
                 readonly property real baseX: (tileCol / 8) * gridArea.width
@@ -353,102 +352,8 @@ Item {
                 readonly property bool resizeActive: rightHandle.pressed || bottomHandle.pressed
                     || cornerHandle.pressed
 
-                // A plain property synced explicitly (not a binding on
-                // CameraModel.cameraById(), which QML can't track as a
-                // dependency, since a Q_INVOKABLE return value doesn't establish
-                // one). Otherwise this freezes at whatever the camera's
-                // fields were the instant the tile got this camera and never
-                // reflects a later recording-state/name/location change.
-                property var camData: ({})
-                readonly property bool hasCam: tileCameraId.length > 0
-                property string tileRestreamUrl: ""
-                readonly property bool isSelected: tile.hasCam
+                readonly property bool isSelected: tile.tileHasCamera
                     && tile.tileCameraId === root.selectedCameraId
-
-                // These test tileCameraId itself, since onTileCameraIdChanged
-                // can run before the hasCam binding has caught up.
-                function syncCamData() {
-                    camData = tileCameraId.length > 0 ? CameraModel.cameraById(tileCameraId) : ({})
-                }
-                function syncRestreamUrl() {
-                    tileRestreamUrl = tileCameraId.length > 0
-                        ? (CameraModel.cameraById(tileCameraId).cameraSubRestreamUrl || "")
-                        : ""
-                }
-
-                Component.onCompleted: {
-                    syncCamData()
-                    syncRestreamUrl()
-                    // A tile restored from a saved layout at app start never
-                    // went through the drag-drop handlers above (the only
-                    // other callers of startRestream). Without this, live
-                    // view only ever worked for a camera just dragged in
-                    // during the current session.
-                    if (tile.hasCam)
-                        CameraModel.startRestream(tile.tileCameraId, true) // sub quality
-                }
-                onTileCameraIdChanged: {
-                    syncCamData()
-                    syncRestreamUrl()
-                    restreamRetryTimer.stop()
-                    tile._restreamRetryDelayMs = 2000
-                }
-
-                // Backoff for re-requesting a failed restream/start while this
-                // tile still shows the same camera: 2s, 4s, 8s, then 10s.
-                property int _restreamRetryDelayMs: 2000
-                Timer {
-                    id: restreamRetryTimer
-                    objectName: "matrixTileRestreamRetryTimer"
-                    onTriggered: {
-                        if (tile.hasCam)
-                            CameraModel.startRestream(tile.tileCameraId, true) // sub quality
-                    }
-                }
-
-                Connections {
-                    target: CameraModel
-                    function onModelReset() {
-                        tile.syncCamData()
-                        tile.syncRestreamUrl()
-                        // CameraModel's own list is still loading (an async
-                        // GET /cameras) when this tile's Component.onCompleted
-                        // first ran, so that startRestream call found no camera
-                        // yet and silently no-op'd. Retry now that the list
-                        // has actually landed, but only if nothing already
-                        // gave this tile a live restream.
-                        if (tile.hasCam && tile.tileRestreamUrl.length === 0)
-                            CameraModel.startRestream(tile.tileCameraId, true) // sub quality
-                    }
-                    function onRestreamStateChanged(camId, url, sub) {
-                        if (!sub || !tile.hasCam || camId !== tile.tileCameraId)
-                            return
-                        restreamRetryTimer.stop()
-                        tile._restreamRetryDelayMs = 2000
-                        // Routing through empty forces a real property
-                        // change even if the backend returns the same URL.
-                        tile.tileRestreamUrl = ""
-                        tile.tileRestreamUrl = url
-                    }
-                    function onRestreamStartFailed(camId, sub) {
-                        if (!sub || !tile.hasCam || camId !== tile.tileCameraId)
-                            return
-                        restreamRetryTimer.interval = tile._restreamRetryDelayMs
-                        restreamRetryTimer.restart()
-                        tile._restreamRetryDelayMs = Math.min(tile._restreamRetryDelayMs * 2, 10000)
-                    }
-                    function onRecordingStateChanged(camId, recording) {
-                        if (tile.hasCam && camId === tile.tileCameraId)
-                            tile.syncCamData()
-                    }
-                    // The restream URL a tile already has may be left over from
-                    // before the outage and silently dead, so ask for a fresh
-                    // one unconditionally rather than only when it's empty.
-                    function onBackendRecovered() {
-                        if (tile.hasCam)
-                            CameraModel.startRestream(tile.tileCameraId, true) // sub quality
-                    }
-                }
 
                 opacity: dragHandler.active ? 0.82 : 1.0
                 Behavior on opacity { NumberAnimation { duration: 80 } }
@@ -462,7 +367,7 @@ Item {
 
                     Text {
                         anchors.centerIn: parent
-                        visible: !tile.hasCam
+                        visible: !tile.tileHasCamera
                         text: qsTr("No camera assigned")
                         font.pixelSize: Theme.fontXs
                         color: Theme.textDisabled
@@ -478,8 +383,8 @@ Item {
                    drag handler: it only commits below dragHandler's own
                    move threshold, so a real drag never also selects. */
                 TapHandler {
-                    enabled: tile.hasCam
-                    onTapped: root.cameraTileSelected(tile.tileCameraId, tile.camData.cameraName || "")
+                    enabled: tile.tileHasCamera
+                    onTapped: root.cameraTileSelected(tile.tileCameraId, tile.tileCameraName)
                 }
 
                 /* Drop target: assign a dragged camera to this specific tile.
@@ -493,13 +398,7 @@ Item {
                     onDropped: (drop) => {
                         // See gridDropArea's onDropped above for why this
                         // reads DragSession instead of drop.getDataAsString.
-                        const newCameraId = DragSession.cameraId
-                        if (TileLayoutModel.hasCameraAssigned(newCameraId))
-                            return
-                        if (tile.hasCam)
-                            CameraModel.stopRestream(tile.tileCameraId, true) // sub quality
-                        TileLayoutModel.assignCamera(tile.tileId, newCameraId)
-                        CameraModel.startRestream(newCameraId, true) // sub quality
+                        tiles.dropOnTile(tile.tileId, DragSession.cameraId)
                     }
                 }
 
@@ -507,39 +406,18 @@ Item {
                 CameraTile {
                     objectName: "matrixTileCameraStream"
                     anchors.fill: parent
-                    visible: tile.hasCam
-                    // Use tileCameraId (TileLayoutModel's own record), not
-                    // camData.cameraId (a CameraModel.cameraById lookup):
-                    // the lookup can transiently return {} before CameraModel
-                    // has loaded, which would silently empty cameraId (and
-                    // break VideoSinkRegistry registration and the id passed
-                    // to openFullScreen/requestFullScreen) even though
-                    // tileRestreamUrl above stays correct.
+                    visible: tile.tileHasCamera
+                    // tileCameraId is TileLayoutModel's own record, so it stays
+                    // set while CameraModel is still loading the camera's data.
                     cameraId: tile.tileCameraId
-                    cameraName: tile.camData.cameraName || ""
-                    cameraLocation: tile.camData.cameraLocation || ""
+                    cameraName: tile.tileCameraName
+                    cameraLocation: tile.tileCameraLocation
                     restreamUrl: tile.tileRestreamUrl
-                    isRecording: tile.camData.cameraRecording || false
-                    awaitingRestream: restreamRetryTimer.running
-                    onLiveStreamStalled: {
-                        if (tile.hasCam)
-                            CameraModel.startRestream(tile.tileCameraId, true) // sub quality
-                    }
-                    onOpenFullScreen: (camId) => {
-                        root.requestFullScreen({
-                            cameraId: camId,
-                            cameraName: tile.camData.cameraName,
-                            subRestreamUrl: tile.tileRestreamUrl,
-                            mainRestreamUrl: tile.camData.cameraMainRestreamUrl || "",
-                            isRecording: tile.camData.cameraRecording,
-                            hasSubStream: (tile.camData.cameraSubRtspUrl || "").length > 0
-                        })
-                    }
-                    onCloseRequested: (camId) => {
-                        if (tile.hasCam)
-                            CameraModel.stopRestream(camId, true) // sub quality
-                        TileLayoutModel.removeTile(tile.tileId)
-                    }
+                    isRecording: tile.tileCameraRecording
+                    awaitingRestream: tile.tileAwaitingRestream
+                    onLiveStreamStalled: tiles.restartStream(tile.tileId)
+                    onOpenFullScreen: root.requestFullScreen(tiles.fullScreenParams(tile.tileId))
+                    onCloseRequested: tiles.closeTile(tile.tileId)
                 }
 
                 /* Selection highlight. Same "separate layer above
