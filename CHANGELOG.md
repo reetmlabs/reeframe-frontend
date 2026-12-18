@@ -14,6 +14,8 @@
 
 ### Fixed
 
+- A pipeline's enable switch can be used again once the backend has taken
+  the change. It stayed disabled until the list was reloaded.
 - A wrong password on the sign-in screen shows the backend's message, such
   as "invalid username or password", instead of nothing.
 - A camera dragged onto the matrix shows its name and recording badge on
