@@ -171,8 +171,10 @@ void PipelineModel::setEnabled(const QString& id, bool enabled) {
     const QString path = "/pipelines/" + id + (enabled ? "/enable" : "/disable");
     client->post(path, QJsonDocument(QJsonObject{}), this,
                   [this, id, enabled](QRestReply& reply) {
-                      if (reply.isSuccess())
+                      if (reply.isSuccess()) {
+                          emit enableConfirmed(id);
                           return;
+                      }
                       // Roll back on failure.
                       const int j = indexById(id);
                       if (j >= 0) {
