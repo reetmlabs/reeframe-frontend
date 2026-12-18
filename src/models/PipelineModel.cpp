@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include "PipelineModel.h"
+#include "JsonTime.h"
 #include "SiteManager.h"
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -203,8 +204,8 @@ PipelineDto PipelineModel::fromJson(const QJsonObject& obj, const QString& nodeI
     p.description = obj["description"].toString();
     p.type = obj["pipeline_type"].toString();
     p.enabled = obj["enabled"].toBool();
-    p.createdAt = obj["created_at"].toInteger();
-    p.updatedAt = obj["updated_at"].toInteger();
+    p.createdAt = epochSecondsFromJson(obj["created_at"]);
+    p.updatedAt = epochSecondsFromJson(obj["updated_at"]);
     p.validationErrorCount = obj["validation_error_count"].toInt();
     p.validationWarningCount = obj["validation_warning_count"].toInt();
     p.nodeId = nodeId;
