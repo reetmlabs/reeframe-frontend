@@ -73,22 +73,22 @@ void TestSetup::qmlEngineAvailable(QQmlEngine* engine) {
                          &TileLayoutModel::removeTilesForCamera);
     }
 
-    engine->rootContext()->setContextProperty("ThumbnailCache", m_thumbnailCache);
-    engine->rootContext()->setContextProperty("SiteManager", m_siteManager);
-    engine->rootContext()->setContextProperty("CoordinatorManager", m_coordinatorManager);
-    engine->rootContext()->setContextProperty("CameraModel", m_cameraModel);
-    engine->rootContext()->setContextProperty("MatrixProfileModel", m_matrixProfileModel);
-    engine->rootContext()->setContextProperty("TileLayoutModel", m_tileLayoutModel);
-    engine->rootContext()->setContextProperty("OverlayPrefs", m_overlayPrefs);
-    engine->rootContext()->setContextProperty("SourceModel", m_sourceModel);
-    engine->rootContext()->setContextProperty("DestinationModel", m_destinationModel);
-    engine->rootContext()->setContextProperty("PipelineModel", m_pipelineModel);
-    engine->rootContext()->setContextProperty("PipelineGraphModel", m_pipelineGraphModel);
-    engine->rootContext()->setContextProperty("RunModel", m_runModel);
-    engine->rootContext()->setContextProperty("RecordingModel", m_recordingModel);
-    engine->rootContext()->setContextProperty("EventModel", m_eventModel);
-    engine->rootContext()->setContextProperty("ExportModel", m_exportModel);
-    engine->rootContext()->setContextProperty("VideoSinkRegistry", m_videoSinkRegistry);
+    QmlInstance<ThumbnailCache>::set(m_thumbnailCache);
+    QmlInstance<SiteManager>::set(m_siteManager);
+    QmlInstance<CoordinatorManager>::set(m_coordinatorManager);
+    QmlInstance<CameraModel>::set(m_cameraModel);
+    QmlInstance<MatrixProfileModel>::set(m_matrixProfileModel);
+    QmlInstance<TileLayoutModel>::set(m_tileLayoutModel);
+    QmlInstance<OverlayPrefs>::set(m_overlayPrefs);
+    QmlInstance<SourceModel>::set(m_sourceModel);
+    QmlInstance<DestinationModel>::set(m_destinationModel);
+    QmlInstance<PipelineModel>::set(m_pipelineModel);
+    QmlInstance<PipelineGraphModel>::set(m_pipelineGraphModel);
+    QmlInstance<RunModel>::set(m_runModel);
+    QmlInstance<RecordingModel>::set(m_recordingModel);
+    QmlInstance<EventModel>::set(m_eventModel);
+    QmlInstance<ExportModel>::set(m_exportModel);
+    QmlInstance<VideoSinkRegistry>::set(m_videoSinkRegistry);
     engine->rootContext()->setContextProperty("EmptyBackend", m_emptyBackend);
     engine->rootContext()->setContextProperty("RejectingBackend", m_rejectingBackend);
     engine->rootContext()->setContextProperty("TestFactory", m_testFactory);

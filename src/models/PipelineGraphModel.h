@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #pragma once
+#include "QmlInstance.h"
+#include <QtQml/qqmlregistration.h>
 #include "ApiTypes.h"
 #include <QObject>
 #include <QVariantList>
@@ -13,6 +15,8 @@ class SiteManager;
 
 class PipelineGraphModel : public QObject {
     Q_OBJECT
+    QML_ELEMENT
+    QML_SINGLETON
     Q_PROPERTY(QVariantList nodes READ nodes NOTIFY nodesChanged)
     Q_PROPERTY(QVariantList edges READ edges NOTIFY edgesChanged)
     Q_PROPERTY(QString pipelineId READ pipelineId NOTIFY pipelineIdChanged)
@@ -20,6 +24,11 @@ class PipelineGraphModel : public QObject {
     Q_PROPERTY(bool loading READ loading NOTIFY loadingChanged)
 
   public:
+
+    // QML's PipelineGraphModel singleton is the instance main() created.
+
+    static PipelineGraphModel* create(QQmlEngine*, QJSEngine*) { return QmlInstance<PipelineGraphModel>::get(); }
+
     explicit PipelineGraphModel(SiteManager* siteManager, QObject* parent = nullptr);
 
     QVariantList nodes() const;

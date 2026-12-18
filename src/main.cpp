@@ -101,23 +101,23 @@ int main(int argc, char* argv[]) {
 
     QQmlApplicationEngine engine;
     engine.addImportPath(QLibraryInfo::path(QLibraryInfo::QmlImportsPath));
-    engine.rootContext()->setContextProperty("ThumbnailCache", thumbnailCache);
-    engine.rootContext()->setContextProperty("SiteManager", siteManager);
-    engine.rootContext()->setContextProperty("CoordinatorManager", coordinatorManager);
-    engine.rootContext()->setContextProperty("CameraModel", cameraModel);
-    engine.rootContext()->setContextProperty("MatrixProfileModel", matrixProfileModel);
-    engine.rootContext()->setContextProperty("TileLayoutModel", tileLayoutModel);
-    engine.rootContext()->setContextProperty("OverlayPrefs", overlayPrefs);
-    engine.rootContext()->setContextProperty("SourceModel", sourceModel);
-    engine.rootContext()->setContextProperty("DestinationModel", destinationModel);
-    engine.rootContext()->setContextProperty("PipelineModel", pipelineModel);
-    engine.rootContext()->setContextProperty("PipelineGraphModel", pipelineGraphModel);
-    engine.rootContext()->setContextProperty("RunModel", runModel);
-    engine.rootContext()->setContextProperty("RecordingModel", recordingModel);
-    engine.rootContext()->setContextProperty("EventModel", eventModel);
-    engine.rootContext()->setContextProperty("ExportModel", exportModel);
-    engine.rootContext()->setContextProperty("VideoSinkRegistry", videoSinkRegistry);
-    engine.rootContext()->setContextProperty("WindowPrefs", windowPrefs);
+    QmlInstance<ThumbnailCache>::set(thumbnailCache);
+    QmlInstance<SiteManager>::set(siteManager);
+    QmlInstance<CoordinatorManager>::set(coordinatorManager);
+    QmlInstance<CameraModel>::set(cameraModel);
+    QmlInstance<MatrixProfileModel>::set(matrixProfileModel);
+    QmlInstance<TileLayoutModel>::set(tileLayoutModel);
+    QmlInstance<OverlayPrefs>::set(overlayPrefs);
+    QmlInstance<SourceModel>::set(sourceModel);
+    QmlInstance<DestinationModel>::set(destinationModel);
+    QmlInstance<PipelineModel>::set(pipelineModel);
+    QmlInstance<PipelineGraphModel>::set(pipelineGraphModel);
+    QmlInstance<RunModel>::set(runModel);
+    QmlInstance<RecordingModel>::set(recordingModel);
+    QmlInstance<EventModel>::set(eventModel);
+    QmlInstance<ExportModel>::set(exportModel);
+    QmlInstance<VideoSinkRegistry>::set(videoSinkRegistry);
+    QmlInstance<WindowPrefs>::set(windowPrefs);
 
     engine.loadFromModule("Reeframe", "Main");
     if (engine.rootObjects().isEmpty())

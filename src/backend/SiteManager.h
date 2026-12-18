@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #pragma once
+#include "QmlInstance.h"
+#include <QtQml/qqmlregistration.h>
 #include "ApiTypes.h"
 #include "BackendClient.h"
 #include <QAbstractListModel>
@@ -32,6 +34,8 @@ struct SiteEntry {
 
 class SiteManager : public QAbstractListModel {
     Q_OBJECT
+    QML_ELEMENT
+    QML_SINGLETON
 
     Q_PROPERTY(int count READ rowCount NOTIFY countChanged)
     Q_PROPERTY(
@@ -44,6 +48,11 @@ class SiteManager : public QAbstractListModel {
         QString activeSiteCoordinatorUrl READ activeSiteCoordinatorUrl NOTIFY activeSiteChanged)
 
   public:
+
+    // QML's SiteManager singleton is the instance main() created.
+
+    static SiteManager* create(QQmlEngine*, QJSEngine*) { return QmlInstance<SiteManager>::get(); }
+
     enum Role {
         SiteIdRole = Qt::UserRole + 1,
         SiteNameRole,

@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #pragma once
+#include "QmlInstance.h"
+#include <QtQml/qqmlregistration.h>
 #include <QAbstractListModel>
 #include <QList>
 #include <QString>
@@ -20,6 +22,8 @@ struct TileItem {
 
 class TileLayoutModel : public QAbstractListModel {
     Q_OBJECT
+    QML_ELEMENT
+    QML_SINGLETON
     Q_PROPERTY(QString activeProfileId READ activeProfileId WRITE setActiveProfileId
                NOTIFY activeProfileChanged)
     Q_PROPERTY(QString activeSiteId READ activeSiteId WRITE setActiveSiteId
@@ -28,6 +32,11 @@ class TileLayoutModel : public QAbstractListModel {
     Q_PROPERTY(QStringList assignedCameraIds READ assignedCameraIds NOTIFY layoutChanged)
 
   public:
+
+    // QML's TileLayoutModel singleton is the instance main() created.
+
+    static TileLayoutModel* create(QQmlEngine*, QJSEngine*) { return QmlInstance<TileLayoutModel>::get(); }
+
     enum Role {
         TileIdRole = Qt::UserRole + 1,
         TileColRole,

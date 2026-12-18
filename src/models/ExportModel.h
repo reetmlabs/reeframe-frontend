@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #pragma once
+#include "QmlInstance.h"
+#include <QtQml/qqmlregistration.h>
 #include <QNetworkAccessManager>
 #include <QObject>
 #include <QString>
@@ -15,11 +17,18 @@ class SiteManager;
 // requested it.
 class ExportModel : public QObject {
     Q_OBJECT
+    QML_ELEMENT
+    QML_SINGLETON
     Q_PROPERTY(QString status READ status NOTIFY statusChanged)
     Q_PROPERTY(QString error READ error NOTIFY errorChanged)
     Q_PROPERTY(qint64 sizeBytes READ sizeBytes NOTIFY sizeBytesChanged)
 
   public:
+
+    // QML's ExportModel singleton is the instance main() created.
+
+    static ExportModel* create(QQmlEngine*, QJSEngine*) { return QmlInstance<ExportModel>::get(); }
+
     explicit ExportModel(SiteManager* siteManager, QObject* parent = nullptr);
 
     // "" | "pending" | "processing" | "completed" | "failed", mirroring

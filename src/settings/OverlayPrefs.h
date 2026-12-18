@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #pragma once
+#include "QmlInstance.h"
+#include <QtQml/qqmlregistration.h>
 #include <QObject>
 #include <QStringList>
 #include <QtQml/qqml.h>
@@ -10,6 +12,8 @@ class AppDatabase;
 
 class OverlayPrefs : public QObject {
     Q_OBJECT
+    QML_ELEMENT
+    QML_SINGLETON
 
     Q_PROPERTY(QString slotTl READ slotTl WRITE setSlotTl NOTIFY slotTlChanged)
     Q_PROPERTY(QString slotTc READ slotTc WRITE setSlotTc NOTIFY slotTcChanged)
@@ -41,6 +45,11 @@ class OverlayPrefs : public QObject {
         QString frontDockPanel READ frontDockPanel WRITE setFrontDockPanel NOTIFY frontDockPanelChanged)
 
   public:
+
+    // QML's OverlayPrefs singleton is the instance main() created.
+
+    static OverlayPrefs* create(QQmlEngine*, QJSEngine*) { return QmlInstance<OverlayPrefs>::get(); }
+
     explicit OverlayPrefs(AppDatabase* db, QObject* parent = nullptr);
 
     QString slotTl() const { return m_slotTl; }

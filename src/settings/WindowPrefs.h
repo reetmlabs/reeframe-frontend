@@ -2,12 +2,16 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #pragma once
+#include "QmlInstance.h"
+#include <QtQml/qqmlregistration.h>
 #include <QObject>
 
 class AppDatabase;
 
 class WindowPrefs : public QObject {
     Q_OBJECT
+    QML_ELEMENT
+    QML_SINGLETON
 
     Q_PROPERTY(int x READ x WRITE setX NOTIFY xChanged)
     Q_PROPERTY(int y READ y WRITE setY NOTIFY yChanged)
@@ -17,6 +21,11 @@ class WindowPrefs : public QObject {
     Q_PROPERTY(bool hasSavedGeometry READ hasSavedGeometry CONSTANT)
 
   public:
+
+    // QML's WindowPrefs singleton is the instance main() created.
+
+    static WindowPrefs* create(QQmlEngine*, QJSEngine*) { return QmlInstance<WindowPrefs>::get(); }
+
     explicit WindowPrefs(AppDatabase* db, QObject* parent = nullptr);
 
     int x() const { return m_x; }
