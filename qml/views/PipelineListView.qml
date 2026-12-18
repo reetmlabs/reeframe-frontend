@@ -26,8 +26,8 @@ Item {
     }
 
     function isPipelinePendingDelete(id) {
-        const _ = PendingDeletes.version // force re-evaluation, see PendingDeletes.qml
-        return PendingDeletes.isPending(id)
+        // Reading version re-evaluates callers' bindings, see PendingDeletes.qml.
+        return PendingDeletes.version >= 0 && PendingDeletes.isPending(id)
     }
 
     // Deferred through the app-wide PendingDeletes singleton rather than a

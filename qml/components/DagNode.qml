@@ -41,8 +41,8 @@ Item {
     // it follows edits to the destination. Empty when the node has no
     // destination or the destination isn't in DestinationModel.
     readonly property string destinationType: {
-        const _ = DestinationModel.count
-        if (nodeData.type !== "transport") return ""
+        // Reading count re-evaluates this when destinations are loaded or change.
+        if (DestinationModel.count < 0 || nodeData.type !== "transport") return ""
         const id = (nodeData.config && nodeData.config.destination_id) || ""
         if (id === "") return ""
         return DestinationModel.destinationById(id).destType || ""

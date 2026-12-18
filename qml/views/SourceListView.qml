@@ -22,8 +22,8 @@ Item {
     property int undoWindowMs: 5000
 
     function isSourcePendingDelete(id) {
-        const _ = PendingDeletes.version // force re-evaluation, see PendingDeletes.qml
-        return PendingDeletes.isPending(id)
+        // Reading version re-evaluates callers' bindings, see PendingDeletes.qml.
+        return PendingDeletes.version >= 0 && PendingDeletes.isPending(id)
     }
 
     function requestDeleteSource(id, name) {

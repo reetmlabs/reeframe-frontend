@@ -42,8 +42,8 @@ Rectangle {
     // Depends on SourceModel.count purely to establish a binding: refresh()/
     // createSource()/deleteSource() only bump count, not a dedicated signal.
     readonly property var sourceOptions: {
-        const _trackCount = SourceModel.count
         const out = [{ value: "", text: qsTr("Any source") }]
+        if (SourceModel.count < 0) return out
         for (const s of SourceModel.searchableEntries())
             out.push({ value: s.id, text: s.subtitle ? (s.name + " (" + s.subtitle + ")") : s.name })
         return out

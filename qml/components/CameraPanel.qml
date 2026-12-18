@@ -85,8 +85,9 @@ Rectangle {
     property var _deleteRequested: ({})
 
     function isCameraPendingDelete(id) {
-        const _ = pendingDeletes.version // force re-evaluation, see PendingDeleteQueue.qml
-        return pendingDeletes.isPending(id) || root._deleteRequested[id] === true
+        // Reading version re-evaluates callers' bindings, see PendingDeleteQueue.qml.
+        return pendingDeletes.version >= 0
+            && (pendingDeletes.isPending(id) || root._deleteRequested[id] === true)
     }
 
     function requestDeleteCamera(id, name) {

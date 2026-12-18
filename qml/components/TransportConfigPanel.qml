@@ -230,8 +230,7 @@ Rectangle {
                 // binding: refresh()/create/delete only bump count, not a
                 // dedicated signal.
                 readonly property var destinationOptions: {
-                    const _trackCount = DestinationModel.count
-                    return DestinationModel.searchableEntries()
+                    return DestinationModel.count >= 0 ? DestinationModel.searchableEntries() : []
                 }
 
                 readonly property var filteredOptions: {

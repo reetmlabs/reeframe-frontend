@@ -18,18 +18,12 @@ Item {
     // Re-read from RunModel whenever it refreshes (RunModel.count changes on
     // every poll tick, even when the row count itself doesn't) instead of
     // staying frozen at whatever this page's push params captured on open.
-    readonly property var liveRun: {
-        const _ = RunModel.count
-        return RunModel.runById(root.runId)
-    }
+    readonly property var liveRun: RunModel.count >= 0 ? RunModel.runById(root.runId) : ({})
     readonly property string liveStatus: liveRun.runStatus !== undefined ? liveRun.runStatus : root.runStatus
     readonly property int liveCompletedAt: liveRun.runCompletedAt !== undefined ? liveRun.runCompletedAt : root.runCompletedAt
     readonly property string liveError: liveRun.runError !== undefined ? liveRun.runError : root.runError
 
-    readonly property var liveNodeResults: {
-        const _ = RunModel.count
-        return RunModel.nodeResultsForRun(root.runId)
-    }
+    readonly property var liveNodeResults: RunModel.count >= 0 ? RunModel.nodeResultsForRun(root.runId) : []
 
     function loadNodeResults() {
         RunModel.fetchRunDetail(root.pipelineId, root.runId)

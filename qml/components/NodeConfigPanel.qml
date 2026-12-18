@@ -457,8 +457,7 @@ Rectangle {
                 // refresh()/createCamera()/deleteCamera() only bump count, not
                 // a dedicated signal.
                 readonly property var cameraOptions: {
-                    const _trackCount = CameraModel.count
-                    return CameraModel.searchableEntries()
+                    return CameraModel.count >= 0 ? CameraModel.searchableEntries() : []
                 }
 
                 readonly property var filteredOptions: {

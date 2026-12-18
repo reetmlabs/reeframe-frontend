@@ -25,7 +25,7 @@ Item {
     // refresh()/insertTestCamera()/clearTestCameras() only bump count, not a
     // dedicated signal (same trick as NodeConfigPanel's FormCameraCombo).
     readonly property var problems: {
-        const _trackCameraCount = CameraModel.count
+        if (CameraModel.count < 0) return []
         return PipelineValidation.computeProblems(
             PipelineGraphModel.nodes, PipelineGraphModel.edges,
             CameraModel.searchableEntries().map((c) => c.id))

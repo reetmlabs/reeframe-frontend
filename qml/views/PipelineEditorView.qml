@@ -89,8 +89,8 @@ Item {
     }
 
     readonly property var selectedNode: {
-        const _ = PipelineGraphModel.nodes
-        if (canvas.selectedId === "") return ({})
+        // Reading nodes re-evaluates this whenever the graph changes.
+        if (PipelineGraphModel.nodes.length < 0 || canvas.selectedId === "") return ({})
         return PipelineGraphModel.nodeById(canvas.selectedId)
     }
 
