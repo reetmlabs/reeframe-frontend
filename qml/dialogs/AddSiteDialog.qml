@@ -80,6 +80,7 @@ Popup {
                 id: nameField
                 width: parent.width
                 height: 36
+                Accessible.name: qsTr("Display name")
                 placeholderText: qsTr("e.g. HQ Building A")
                 color: Theme.textPrimary
                 placeholderTextColor: Theme.textDisabled
@@ -109,6 +110,7 @@ Popup {
                     id: urlField
                     width: parent.width - testBtn.width - Theme.spaceS
                     height: 36
+                    Accessible.name: qsTr("URL")
                     placeholderText: "http://192.168.1.100:8080"
                     color: Theme.textPrimary
                     placeholderTextColor: Theme.textDisabled
@@ -134,6 +136,8 @@ Popup {
                     color: testMouse.containsMouse ? Theme.surfaceHover : "transparent"
                     border.color: Theme.border
                     enabled: urlField.text.trim().length > 0
+                    Accessible.role: Accessible.Button
+                    Accessible.name: qsTr("Test")
 
                     Text {
                         anchors.centerIn: parent
@@ -160,6 +164,8 @@ Popup {
             Text {
                 visible: root.testState === "ok" || root.testState === "fail"
                 width: parent.width
+                Accessible.role: Accessible.StaticText
+                Accessible.name: text
                 text: root.testState === "ok"
                     ? (qsTr("✓ Connected") + (root.testVersion.length ? " · " + root.testVersion : ""))
                     : qsTr("✗ Could not connect")
@@ -180,6 +186,8 @@ Popup {
                     radius: Theme.radiusS
                     color: addMouse.containsMouse ? Qt.darker(Theme.accent, 1.1) : Theme.accent
                     enabled: nameField.text.trim().length > 0 && urlField.text.trim().length > 0
+                    Accessible.role: Accessible.Button
+                    Accessible.name: qsTr("Add")
 
                     Text {
                         anchors.centerIn: parent
@@ -215,6 +223,8 @@ Popup {
                     radius: Theme.radiusS
                     color: cancelMouse.containsMouse ? Theme.surfaceHover : "transparent"
                     border.color: Theme.border
+                    Accessible.role: Accessible.Button
+                    Accessible.name: qsTr("Cancel")
 
                     Text {
                         anchors.centerIn: parent

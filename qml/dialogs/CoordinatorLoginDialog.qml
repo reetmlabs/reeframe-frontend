@@ -149,6 +149,8 @@ Popup {
                 width: parent.width
 
                 Rectangle {
+                    Accessible.role: Accessible.Button
+                    Accessible.name: qsTr("Sign In")
                     objectName: "coordinatorLoginConnectButton"
                     width: 90
                     height: 32
@@ -179,6 +181,8 @@ Popup {
                 }
 
                 Rectangle {
+                    Accessible.role: Accessible.Button
+                    Accessible.name: qsTr("Cancel")
                     width: 80
                     height: 32
                     radius: Theme.radiusS

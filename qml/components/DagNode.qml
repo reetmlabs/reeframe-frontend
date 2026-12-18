@@ -7,6 +7,11 @@ import "DagGeometry.js" as DagGeometry
 
 Item {
     id: nodeRoot
+    Accessible.role: Accessible.Button
+    Accessible.name: nodeRoot.nodeData.label || ""
+    Accessible.description: nodeRoot.nodeData.type || ""
+    Accessible.selectable: true
+    Accessible.selected: nodeRoot.isSelected
     objectName: "dagNode_" + (nodeData.id || "")
 
     property var nodeData: ({})

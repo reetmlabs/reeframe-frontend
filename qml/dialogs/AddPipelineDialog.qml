@@ -56,6 +56,7 @@ Popup {
             Text { text: qsTr("Name *"); font.pixelSize: Theme.fontXs; color: Theme.textSecondary }
             TextField {
                 id: nameField
+                Accessible.name: qsTr("Name")
                 width: parent.width; height: 36
                 placeholderText: qsTr("e.g. Motion alert")
                 color: Theme.textPrimary; placeholderTextColor: Theme.textDisabled
@@ -71,6 +72,7 @@ Popup {
             Text { text: qsTr("Description"); font.pixelSize: Theme.fontXs; color: Theme.textSecondary }
             TextField {
                 id: descField
+                Accessible.name: qsTr("Description")
                 width: parent.width; height: 36
                 placeholderText: qsTr("Optional description")
                 color: Theme.textPrimary; placeholderTextColor: Theme.textDisabled
@@ -86,6 +88,7 @@ Popup {
             Text { text: qsTr("Type"); font.pixelSize: Theme.fontXs; color: Theme.textSecondary }
             ComboBox {
                 id: typeCombo
+                Accessible.name: qsTr("Type")
                 width: parent.width; height: 36
                 model: [qsTr("User — manually triggered"), qsTr("System — backend managed")]
 
@@ -115,6 +118,8 @@ Popup {
                 width: parent.width
 
                 Rectangle {
+                    Accessible.role: Accessible.Button
+                    Accessible.name: qsTr("Add")
                     width: 80; height: 32; radius: Theme.radiusS
                     color: addMouse.containsMouse ? Qt.darker(Theme.accent, 1.1) : Theme.accent
                     enabled: nameField.text.trim().length > 0
@@ -143,6 +148,8 @@ Popup {
                 }
 
                 Rectangle {
+                    Accessible.role: Accessible.Button
+                    Accessible.name: qsTr("Cancel")
                     width: 80; height: 32; radius: Theme.radiusS
                     color: cancelMouse.containsMouse ? Theme.surfaceHover : "transparent"
                     border.color: Theme.border

@@ -65,6 +65,7 @@ Popup {
 
             TextField {
                 id: nameField
+                Accessible.name: qsTr("Name")
                 width: parent.width
                 height: 36
                 placeholderText: qsTr("e.g. Main Building")
@@ -97,6 +98,8 @@ Popup {
                 width: parent.width
 
                 Rectangle {
+                    Accessible.role: Accessible.Button
+                    Accessible.name: root.mode === "create" ? qsTr("Create") : qsTr("Rename")
                     width: 80; height: 32; radius: Theme.radiusS
                     enabled: nameField.text.trim().length > 0
                     opacity: enabled ? 1.0 : 0.5
@@ -127,6 +130,8 @@ Popup {
                 }
 
                 Rectangle {
+                    Accessible.role: Accessible.Button
+                    Accessible.name: qsTr("Cancel")
                     width: 80; height: 32; radius: Theme.radiusS
                     color: cancelMouse.containsMouse ? Theme.surfaceHover : "transparent"
                     border.color: Theme.border

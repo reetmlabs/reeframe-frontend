@@ -311,6 +311,7 @@ Rectangle {
                     }
                     ComboBox {
                         id: actionTypeCombo
+                        Accessible.name: qsTr("Action type")
                         width: parent.width - 72 - Theme.spaceS
                         height: 28
                         model: panelRoot.actionTypeOptions
@@ -356,6 +357,7 @@ Rectangle {
                 }
                 SpinBox {
                     id: sb
+                    Accessible.name: lbl.text
                     anchors { left: parent.left; leftMargin: 116; right: parent.right; rightMargin: Theme.spaceM; verticalCenter: parent.verticalCenter }
                     height: 26
                     font.pixelSize: Theme.fontXs
@@ -379,6 +381,7 @@ Rectangle {
                 }
                 ComboBox {
                     id: cb
+                    Accessible.name: lbl.text
                     anchors { left: parent.left; leftMargin: 116; right: parent.right; rightMargin: Theme.spaceM; verticalCenter: parent.verticalCenter }
                     height: 26
                     font.pixelSize: Theme.fontXs
@@ -402,6 +405,7 @@ Rectangle {
                 }
                 TextField {
                     id: tf
+                    Accessible.name: lbl.text
                     anchors { left: parent.left; leftMargin: 116; right: parent.right; rightMargin: Theme.spaceM; verticalCenter: parent.verticalCenter }
                     height: 26
                     font.pixelSize: Theme.fontXs
@@ -431,6 +435,7 @@ Rectangle {
                 }
                 ToggleSwitch {
                     id: ts
+                    Accessible.name: lbl.text
                     anchors { left: parent.left; leftMargin: 116; verticalCenter: parent.verticalCenter }
                     onCheckedChanged: panelRoot.commitConfig()
                 }
@@ -487,6 +492,7 @@ Rectangle {
 
                 TextField {
                     id: searchField
+                    Accessible.name: lbl.text
                     anchors { left: parent.left; leftMargin: 116; right: parent.right; rightMargin: Theme.spaceM; verticalCenter: parent.verticalCenter }
                     height: 26
                     font.pixelSize: Theme.fontXs
@@ -572,6 +578,7 @@ Rectangle {
                     spacing: Theme.spaceS
                     Slider {
                         id: sl
+                        Accessible.name: lbl.text
                         width: parent.width - valText.width - Theme.spaceS
                         anchors.verticalCenter: parent.verticalCenter
                         onMoved: panelRoot.commitConfig()
@@ -602,6 +609,7 @@ Rectangle {
                     anchors { left: parent.left; leftMargin: Theme.spaceM; right: parent.right; rightMargin: Theme.spaceM; bottom: parent.bottom; bottomMargin: 4; top: parent.top; topMargin: 24 }
                     TextArea {
                         id: ta
+                        Accessible.name: lbl.text
                         font.pixelSize: Theme.fontXs; color: Theme.textPrimary
                         wrapMode: TextArea.Wrap
                         background: Rectangle {

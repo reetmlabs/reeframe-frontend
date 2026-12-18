@@ -161,8 +161,8 @@ Item {
             anchors { right: parent.right; top: parent.top; bottom: parent.bottom }
             controller: dockController
             entries: [
-                { id: "cameras", icon: "qrc:/tb/video.svg" },
-                { id: "recordings", icon: "qrc:/tb/player-play.svg" }
+                { id: "cameras", icon: "qrc:/tb/video.svg", label: qsTr("Cameras panel") },
+                { id: "recordings", icon: "qrc:/tb/player-play.svg", label: qsTr("Recordings panel") }
             ]
             onEntryClicked: (id) => rightDock.handleRailClick(id)
         }

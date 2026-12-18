@@ -45,6 +45,7 @@ Item {
 
             ComboBox {
                 id: profileCombo
+                Accessible.name: qsTr("Profile")
                 width: 160
                 height: 28
 
@@ -183,6 +184,8 @@ Item {
     Item {
         id: gridArea
         objectName: "matrixGridArea"
+        Accessible.role: Accessible.Grouping
+        Accessible.name: qsTr("Camera matrix")
         clip: true
         anchors { left: parent.left; right: parent.right; top: header.bottom; bottom: parent.bottom }
 
@@ -865,6 +868,8 @@ Item {
                     model: SiteManager
 
                     Rectangle {
+                        Accessible.role: Accessible.Button
+                        Accessible.name: siteName
                         required property string siteId
                         required property string siteName
 

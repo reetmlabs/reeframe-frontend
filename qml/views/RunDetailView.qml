@@ -60,6 +60,8 @@ Item {
 
         Rectangle {
             id: backBtn
+            Accessible.role: Accessible.Button
+            Accessible.name: qsTr("← Back")
             width: 72; height: 30; radius: Theme.radiusS
             color: backMouse.containsMouse ? Theme.surfaceHover : "transparent"
             anchors { left: parent.left; leftMargin: Theme.spaceL; verticalCenter: parent.verticalCenter }
@@ -79,6 +81,8 @@ Item {
 
         Text {
             text: qsTr("Run Detail")
+            Accessible.role: Accessible.Heading
+            Accessible.name: text
             font.pixelSize: Theme.fontM; font.weight: Font.Medium; color: Theme.textPrimary
             anchors { left: backBtn.right; leftMargin: Theme.spaceL; verticalCenter: parent.verticalCenter }
         }
@@ -119,6 +123,11 @@ Item {
                         height: modelData.special === "error" ? Math.max(44, errorText.implicitHeight + Theme.spaceM) : 44
                         color: index % 2 === 0 ? "transparent" : Qt.rgba(1, 1, 1, 0.02)
                         visible: modelData.special !== "error" || root.liveError.length > 0
+                        Accessible.role: Accessible.StaticText
+                        Accessible.name: modelData.label
+                        Accessible.description: modelData.special === "status" ? root.liveStatus
+                            : modelData.special === "error" ? root.liveError
+                            : (modelData.value || "—")
 
                         Text {
                             text: modelData.label

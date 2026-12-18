@@ -106,6 +106,7 @@ Rectangle {
 
         ComboBox {
             id: siteSelector
+            Accessible.name: qsTr("Site")
             visible: SiteManager.count > 0
             model: SiteManager
             textRole: "siteName"
@@ -228,6 +229,8 @@ Rectangle {
                 && avatarChip.activeClient.hasSession
 
             Rectangle {
+                Accessible.role: Accessible.Button
+                Accessible.name: qsTr("Account")
                 width: 28
                 height: 28
                 radius: 14

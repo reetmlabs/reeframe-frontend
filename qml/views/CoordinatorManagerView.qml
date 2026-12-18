@@ -30,6 +30,8 @@ Item {
 
         Rectangle {
             id: addBtn
+            Accessible.role: Accessible.Button
+            Accessible.name: qsTr("+ Add Coordinator")
             objectName: "addCoordinatorButton"
             width: 140
             height: 30
@@ -90,6 +92,8 @@ Item {
                 spacing: Theme.spaceS
 
                 Rectangle {
+                    Accessible.role: Accessible.Button
+                    Accessible.name: qsTr("Sign in")
                     objectName: "coordinatorSignInButton_" + row.url
                     visible: !row.hasSession
                     width: visible ? 70 : 0

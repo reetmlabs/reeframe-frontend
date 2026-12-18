@@ -169,6 +169,7 @@ Rectangle {
                 }
                 TextField {
                     id: tf
+                    Accessible.name: lbl.text
                     anchors { left: parent.left; leftMargin: 116; right: parent.right; rightMargin: Theme.spaceM; verticalCenter: parent.verticalCenter }
                     height: 26
                     font.pixelSize: Theme.fontXs
@@ -199,6 +200,7 @@ Rectangle {
                     anchors { left: parent.left; leftMargin: Theme.spaceM; right: parent.right; rightMargin: Theme.spaceM; bottom: parent.bottom; bottomMargin: 4; top: parent.top; topMargin: 24 }
                     TextArea {
                         id: ta
+                        Accessible.name: lbl.text
                         font.pixelSize: Theme.fontXs; color: Theme.textPrimary
                         wrapMode: TextArea.Wrap
                         background: Rectangle {
@@ -260,6 +262,7 @@ Rectangle {
 
                 TextField {
                     id: searchField
+                    Accessible.name: lbl.text
                     anchors { left: parent.left; leftMargin: 116; right: parent.right; rightMargin: Theme.spaceM; verticalCenter: parent.verticalCenter }
                     height: 26
                     font.pixelSize: Theme.fontXs

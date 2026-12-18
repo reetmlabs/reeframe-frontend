@@ -137,6 +137,7 @@ Popup {
             Text { text: qsTr("Type"); font.pixelSize: Theme.fontXs; color: Theme.textSecondary }
             ComboBox {
                 id: typeCombo
+                Accessible.name: qsTr("Type")
                 objectName: "destinationTypeCombo"
                 width: parent.width; height: 36
                 enabled: !root.isEditMode
@@ -156,6 +157,7 @@ Popup {
             Text { text: qsTr("Name *"); font.pixelSize: Theme.fontXs; color: Theme.textSecondary }
             TextField {
                 id: nameField
+                Accessible.name: qsTr("Name")
                 objectName: "destinationNameField"
                 width: parent.width; height: 36
                 placeholderText: qsTr("e.g. Archive bucket")
@@ -328,6 +330,7 @@ Popup {
                 Text { text: qsTr("Method"); font.pixelSize: Theme.fontXs; color: Theme.textSecondary }
                 ComboBox {
                     id: webhookMethodCombo
+                    Accessible.name: qsTr("Method")
                     width: 120; height: 36
                     model: ["POST", "PUT"]
                     background: Rectangle { color: Theme.surface; border.color: Theme.border; radius: Theme.radiusS }
@@ -354,6 +357,8 @@ Popup {
                 width: parent.width
 
                 Rectangle {
+                    Accessible.role: Accessible.Button
+                    Accessible.name: root.isEditMode ? qsTr("Save") : qsTr("Add")
                     width: 80; height: 32; radius: Theme.radiusS
                     color: saveMouse.containsMouse ? Qt.darker(Theme.accent, 1.1) : Theme.accent
                     enabled: nameField.text.trim().length > 0
@@ -415,6 +420,8 @@ Popup {
                 }
 
                 Rectangle {
+                    Accessible.role: Accessible.Button
+                    Accessible.name: qsTr("Cancel")
                     width: 80; height: 32; radius: Theme.radiusS
                     color: cancelMouse.containsMouse ? Theme.surfaceHover : "transparent"
                     border.color: Theme.border

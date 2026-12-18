@@ -6,6 +6,8 @@ import QtMultimedia
 
 Item {
     id: root
+    Accessible.role: Accessible.Grouping
+    Accessible.name: root.cameraName
 
     property string cameraId: ""
     property string cameraName: ""
@@ -290,6 +292,8 @@ Item {
             anchors.centerIn: parent
             readonly property bool _noLiveView: root.connectionState === "idle" && !root.awaitingRestream
             text: _noLiveView ? "No live view" : "Connecting…"
+            Accessible.role: Accessible.StaticText
+            Accessible.name: text
             font.pixelSize: Theme.fontS
             color: _noLiveView ? Theme.textDisabled : "white"
         }
@@ -337,6 +341,8 @@ Item {
             text: root.playbackState === "error" ? qsTr("Playback error")
                 : root.playbackState === "gap"   ? qsTr("No footage at this time")
                 :                                   qsTr("Loading…")
+            Accessible.role: Accessible.StaticText
+            Accessible.name: text
             font.pixelSize: Theme.fontS
             color: "white"
         }
