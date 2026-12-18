@@ -359,11 +359,13 @@ Item {
                 readonly property bool isSelected: tile.hasCam
                     && tile.tileCameraId === root.selectedCameraId
 
+                // These test tileCameraId itself, since onTileCameraIdChanged
+                // can run before the hasCam binding has caught up.
                 function syncCamData() {
-                    camData = hasCam ? CameraModel.cameraById(tileCameraId) : ({})
+                    camData = tileCameraId.length > 0 ? CameraModel.cameraById(tileCameraId) : ({})
                 }
                 function syncRestreamUrl() {
-                    tileRestreamUrl = hasCam
+                    tileRestreamUrl = tileCameraId.length > 0
                         ? (CameraModel.cameraById(tileCameraId).cameraSubRestreamUrl || "")
                         : ""
                 }
