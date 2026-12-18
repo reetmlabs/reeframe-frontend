@@ -3,6 +3,7 @@
 
 #include "QtMultimediaVideoSink.h"
 #include "LiveViewLogging.h"
+#include "RestreamAuth.h"
 #include <QCoreApplication>
 #include <QElapsedTimer>
 
@@ -85,10 +86,11 @@ void QtMultimediaVideoSink::open(const QString& rtspUrl) {
 }
 
 // Internal retries of the same URL go through here so they don't reset the
-// stall clock that open() starts.
+// stall clock that open() starts. The restream login is added here only, so
+// m_lastUrl, which is logged, never holds it.
 void QtMultimediaVideoSink::play() {
     m_reconnectTimer.stop();
-    m_player.setSource(QUrl(m_lastUrl));
+    m_player.setSource(RestreamAuth::authenticated(m_lastUrl));
     m_player.play();
 }
 

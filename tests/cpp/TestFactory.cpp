@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include "TestFactory.h"
+#include "BackendClient.h"
+#include "RestreamAuth.h"
 #include "SiteManager.h"
 #include <QJSEngine>
 
@@ -12,4 +14,18 @@ QObject* TestFactory::newSiteManager() {
     auto* siteManager = new SiteManager(m_db, m_coordinatorManager);
     QJSEngine::setObjectOwnership(siteManager, QJSEngine::JavaScriptOwnership);
     return siteManager;
+}
+
+QObject* TestFactory::newBackendClient(const QString& url) {
+    auto* client = new BackendClient(QStringLiteral("test-node"), QUrl(url));
+    QJSEngine::setObjectOwnership(client, QJSEngine::JavaScriptOwnership);
+    return client;
+}
+
+void TestFactory::bindRestreamUrl(const QString& restreamUrl, QObject* client) {
+    RestreamAuth::bind(restreamUrl, qobject_cast<BackendClient*>(client));
+}
+
+QString TestFactory::authenticatedRestreamUrl(const QString& restreamUrl) {
+    return RestreamAuth::authenticated(restreamUrl).toString();
 }

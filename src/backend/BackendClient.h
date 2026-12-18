@@ -23,6 +23,10 @@ class BackendClient : public QObject {
     // True when the backend answered 401 to a token that was just issued, so
     // fetching another one would only be rejected again.
     Q_PROPERTY(bool tokenRejected READ tokenRejected NOTIFY tokenRejectedChanged)
+    // True while this backend's RTSP restream has credentials, which its
+    // restream URLs never carry.
+    Q_PROPERTY(bool hasRestreamCredentials READ hasRestreamCredentials NOTIFY
+                   restreamCredentialsChanged)
   public:
     enum class Status { Disconnected, Connecting, Online, Error };
     Q_ENUM(Status)
@@ -51,6 +55,11 @@ class BackendClient : public QObject {
     // access decision on the FE side.
     QString role() const { return m_role; }
     bool tokenRejected() const { return m_tokenRejected; }
+    bool hasRestreamCredentials() const { return !m_restreamUsername.isEmpty(); }
+    // The restream login, for the video player only. Deliberately not exposed
+    // to QML, so the password never reaches the UI.
+    QString restreamUsername() const { return m_restreamUsername; }
+    QString restreamPassword() const { return m_restreamPassword; }
     Q_INVOKABLE QString accessToken() const { return m_accessToken; }
     Q_INVOKABLE QString refreshToken() const { return m_refreshToken; }
     // Unix seconds decoded from the access token's own `exp` claim, or 0 if
@@ -107,6 +116,10 @@ class BackendClient : public QObject {
 
     Q_INVOKABLE void logout();
 
+    // Fetches GET /restream/credentials. A 404 means the restream needs no
+    // login, as on backends before reeflow; other failures keep what is known.
+    Q_INVOKABLE void fetchRestreamCredentials();
+
   signals:
     void statusChanged();
     void versionChanged();
@@ -114,6 +127,7 @@ class BackendClient : public QObject {
     void signInFailed(const QString& message);
     void refreshFailed(const QString& message);
     void tokenRejectedChanged();
+    void restreamCredentialsChanged();
 
   private:
     // transferTimeoutMs of 0 leaves the request without a timeout.
@@ -132,6 +146,7 @@ class BackendClient : public QObject {
     void handleUnauthorized(const QString& sentToken);
     void setTokenRejected(bool rejected);
     void clearSession();
+    void setRestreamCredentials(const QString& username, const QString& password);
 
     // Schedules refreshAccessToken() to run shortly before
     // m_accessTokenExpiresAt, decoded from the access token's own `exp`
@@ -160,4 +175,9 @@ class BackendClient : public QObject {
     QTimer m_expiryTimer;
     QTimer m_healthPollTimer;
     CoordinatorTokenProvider m_coordinatorTokenProvider;
+    QString m_restreamUsername;
+    QString m_restreamPassword;
+    // Whether the backend has answered the credentials request since the
+    // session began, either with credentials or with a 404.
+    bool m_restreamCredentialsKnown = false;
 };

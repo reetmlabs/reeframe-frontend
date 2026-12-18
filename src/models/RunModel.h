@@ -39,6 +39,9 @@ class RunModel : public QAbstractListModel {
     Q_INVOKABLE void startPolling(const QString& pipelineId);
     Q_INVOKABLE void stopPolling();
     Q_INVOKABLE QVariantList nodeResultsForRun(const QString& runId) const;
+    // Loads one run's node results, with each failed node's own error
+    // message, from GET /pipelines/{id}/runs/{run_id}. The run list carries none.
+    Q_INVOKABLE void fetchRunDetail(const QString& pipelineId, const QString& runId);
     // Live lookup for a run already loaded into this model. Used to refresh
     // a Run Detail page's summary as polling brings in new data, rather than
     // the caller holding a static copy from when the page first opened.

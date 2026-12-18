@@ -86,13 +86,46 @@ void RunModel::refresh(const QString& pipelineId, int limit) {
         if (!doc || !doc->isArray())
             return;
         QList<RunDto> runs;
-        for (const auto& val : doc->array())
+        for (const auto& val : doc->array()) {
             runs.append(fromJson(val.toObject(), nodeId));
+            // The list has no node results, so keep any fetchRunDetail() loaded.
+            if (runs.last().nodeResults.isEmpty()) {
+                for (const auto& known : std::as_const(m_runs)) {
+                    if (known.id == runs.last().id)
+                        runs.last().nodeResults = known.nodeResults;
+                }
+            }
+        }
         beginResetModel();
         m_runs = std::move(runs);
         endResetModel();
         if (m_pollTimer.isActive() && !hasActiveRuns())
             stopPolling();
+    });
+}
+
+void RunModel::fetchRunDetail(const QString& pipelineId, const QString& runId) {
+    auto* client = m_siteManager->clientForSite(m_siteManager->activeSiteId());
+    if (!client || pipelineId.isEmpty() || runId.isEmpty())
+        return;
+    const QString path = QString("/pipelines/%1/runs/%2").arg(pipelineId, runId);
+    client->get(path, this, [this, runId](QRestReply& reply) {
+        if (!reply.isSuccess())
+            return;
+        const auto doc = reply.readJson();
+        if (!doc || !doc->isObject())
+            return;
+        QList<NodeResultDto> nodeResults;
+        for (const auto& v : doc->object()["nodes"].toArray())
+            nodeResults.append(nodeResultFromJson(v.toObject()));
+        for (auto& run : m_runs) {
+            if (run.id != runId)
+                continue;
+            run.nodeResults = std::move(nodeResults);
+            // Pages re-read run data whenever count is notified.
+            emit countChanged();
+            return;
+        }
     });
 }
 

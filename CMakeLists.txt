@@ -211,6 +211,8 @@ qt_add_qml_module(reeframe-fe-core
         src/video/LiveViewLogging.cpp
         src/video/QtMultimediaVideoSink.h
         src/video/QtMultimediaVideoSink.cpp
+        src/video/RestreamAuth.h
+        src/video/RestreamAuth.cpp
         src/video/VideoSinkRegistry.h
         src/video/VideoSinkRegistry.cpp
         src/video/AuthenticatedRecordingDevice.h

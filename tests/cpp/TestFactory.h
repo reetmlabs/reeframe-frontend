@@ -18,6 +18,13 @@ class TestFactory : public QObject {
     // A new SiteManager on the shared database, owned by the calling JavaScript.
     Q_INVOKABLE QObject* newSiteManager();
 
+    // A new BackendClient for url, owned by the calling JavaScript.
+    Q_INVOKABLE QObject* newBackendClient(const QString& url);
+
+    // RestreamAuth for QML tests: bind() and the URL authenticated() returns.
+    Q_INVOKABLE void bindRestreamUrl(const QString& restreamUrl, QObject* client);
+    Q_INVOKABLE QString authenticatedRestreamUrl(const QString& restreamUrl);
+
   private:
     AppDatabase* m_db;
     CoordinatorManager* m_coordinatorManager;

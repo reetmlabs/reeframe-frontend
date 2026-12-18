@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Live view signs in to the restream of a backend that asks for a login, as
+  the reeflow backend does, with the credentials from
+  `GET /restream/credentials`. Backends that answer 404 there, such as the
+  GStreamer backend, play as before. The password is never logged or shown.
+- The pipeline editor offers H.264 and AV1 for transcode and MP4 as the only
+  output format for transcode and merge clips. VP9, H.265 and MKV are gone,
+  since the reeflow backend does not write them.
+
+### Fixed
+
+- Run Detail lists each node's result, so a failed transcode, watermark or
+  merge clips job shows the backend's own message, for example about an AV1
+  input or a missing OpenH264 library.
+
 ## v0.3.0
 
 First installable release.

@@ -4,6 +4,7 @@
 #include "CameraModel.h"
 #include "BackendClient.h"
 #include "LiveViewLogging.h"
+#include "RestreamAuth.h"
 #include "SiteManager.h"
 #include <QDebug>
 #include <QJsonArray>
@@ -148,8 +149,11 @@ void CameraModel::refresh() {
         if (!doc || !doc->isArray())
             return;
         QList<CameraDto> cameras;
-        for (const auto& val : doc->array())
+        for (const auto& val : doc->array()) {
             cameras.append(fromJson(val.toObject(), nodeId));
+            RestreamAuth::bind(cameras.last().subRestreamUrl, client);
+            RestreamAuth::bind(cameras.last().mainRestreamUrl, client);
+        }
         // A reset makes every tile re-sync its stream, so skip it when
         // nothing in the list changed.
         if (cameras == m_cameras)
@@ -406,6 +410,7 @@ void CameraModel::setRecording(const QString& cameraId, bool recording) {
 void CameraModel::setRestreamUrl(const QString& cameraId, const QString& url, bool sub) {
     for (int i = 0; i < m_cameras.size(); ++i) {
         if (m_cameras.at(i).id == cameraId) {
+            RestreamAuth::bind(url, m_siteManager->clientForNode(m_cameras.at(i).nodeId));
             const int role = sub ? CameraSubRestreamUrlRole : CameraMainRestreamUrlRole;
             if (sub)
                 m_cameras[i].subRestreamUrl = url;

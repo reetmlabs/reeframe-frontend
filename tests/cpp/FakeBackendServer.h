@@ -11,12 +11,14 @@
 // with a "version" field while version is set.
 // /auth/refresh always issues a new token, the way a backend with a valid
 // refresh token would. Every other route answers 200 with an empty JSON array
-// while acceptsTokens is on, and 401 while it's off.
+// while acceptsTokens is on, and 401 while it's off, except
+// /restream/credentials, which answers 404 unless restreamPassword is set.
 class FakeBackendServer : public QObject {
     Q_OBJECT
     Q_PROPERTY(QString url READ url CONSTANT)
     Q_PROPERTY(bool acceptsTokens MEMBER m_acceptsTokens)
     Q_PROPERTY(QString version MEMBER m_version)
+    Q_PROPERTY(QString restreamPassword MEMBER m_restreamPassword)
     // Requests to anything other than /health, so tests can tell a settled
     // client from one stuck retrying.
     Q_PROPERTY(int requestCount READ requestCount NOTIFY requestCountChanged)
@@ -29,6 +31,12 @@ class FakeBackendServer : public QObject {
         return m_requestCountByPath.value(path);
     }
 
+    // Answers GET path with body (JSON, status 200) until cleared.
+    Q_INVOKABLE void setRouteResponse(const QString& path, const QString& body) {
+        m_routeResponses.insert(path, body.toUtf8());
+    }
+    Q_INVOKABLE void clearRouteResponses() { m_routeResponses.clear(); }
+
   signals:
     void requestCountChanged();
 
@@ -39,6 +47,8 @@ class FakeBackendServer : public QObject {
     QTcpServer m_server;
     bool m_acceptsTokens;
     QString m_version;
+    QString m_restreamPassword;
+    QHash<QString, QByteArray> m_routeResponses;
     QHash<QString, int> m_requestCountByPath;
     int m_requestCount = 0;
     int m_issuedTokens = 0;
