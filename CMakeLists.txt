@@ -225,10 +225,12 @@ qt_add_qml_module(reeframe-fe-core
         src/settings/OverlayPrefs.cpp
         src/settings/WindowPrefs.h
         src/settings/WindowPrefs.cpp
+        src/viewmodels/SettingsViewModel.h
+        src/viewmodels/SettingsViewModel.cpp
 )
 
 # -- Include paths --
-target_include_directories(reeframe-fe-core PUBLIC src/theme src/backend src/database src/models src/video src/settings)
+target_include_directories(reeframe-fe-core PUBLIC src/theme src/backend src/database src/models src/video src/settings src/viewmodels)
 
 # -- Link --
 target_link_libraries(reeframe-fe-core PUBLIC
