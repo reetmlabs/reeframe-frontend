@@ -31,6 +31,17 @@ BackendClient::BackendClient(const QString& nodeId, const QUrl& baseUrl, QObject
     m_healthPollTimer.setInterval(kHealthPollIntervalMs);
     connect(&m_healthPollTimer, &QTimer::timeout, this, &BackendClient::pollHealthSilently);
     m_healthPollTimer.start();
+
+    // The restream login belongs to the backend, so one fetch per session is
+    // enough; signing out forgets it.
+    connect(this, &BackendClient::sessionChanged, this, [this] {
+        if (!hasSession()) {
+            m_restreamCredentialsKnown = false;
+            setRestreamCredentials({}, {});
+        } else if (!m_restreamCredentialsKnown) {
+            fetchRestreamCredentials();
+        }
+    });
 }
 
 void BackendClient::checkHealth() {
@@ -318,4 +329,35 @@ void BackendClient::setStatus(Status s) {
     // accepts our tokens, so a rejected session gets one more try.
     if (s == Status::Online && m_tokenRejected)
         refreshAccessToken();
+    // Covers a backend that was down when the session began.
+    if (s == Status::Online && hasSession() && !m_restreamCredentialsKnown)
+        fetchRestreamCredentials();
+}
+
+void BackendClient::fetchRestreamCredentials() {
+    get("/restream/credentials", this, [this](QRestReply& reply) {
+        if (reply.httpStatus() == 404) {
+            m_restreamCredentialsKnown = true;
+            setRestreamCredentials({}, {});
+            return;
+        }
+        if (!reply.isSuccess())
+            return;
+        const auto doc = reply.readJson();
+        const QJsonObject obj = doc ? doc->object() : QJsonObject{};
+        const QString username = obj.value("username").toString();
+        const QString password = obj.value("password").toString();
+        if (username.isEmpty())
+            return;
+        m_restreamCredentialsKnown = true;
+        setRestreamCredentials(username, password);
+    });
+}
+
+void BackendClient::setRestreamCredentials(const QString& username, const QString& password) {
+    if (username == m_restreamUsername && password == m_restreamPassword)
+        return;
+    m_restreamUsername = username;
+    m_restreamPassword = password;
+    emit restreamCredentialsChanged();
 }
