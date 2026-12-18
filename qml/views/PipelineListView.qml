@@ -12,20 +12,18 @@ import "../dialogs"
 Item {
     id: root
 
-    property string expandedId: ""
+    // The expanded pipeline, kept by the view model.
+    property alias expandedId: vm.expandedId
     property string pendingDeleteId: ""
     property string pendingDeleteName: ""
 
-    Component.onCompleted: PipelineModel.refresh()
-    Component.onDestruction: RunModel.stopPolling()
-
-    // Only one row's run history can be on screen at a time (RunModel polls
-    // a single pipeline), so expanding a row here is what drives polling.
-    onExpandedIdChanged: {
-        if (expandedId !== "")
-            RunModel.startPolling(expandedId)
-        else
-            RunModel.stopPolling()
+    PipelineListViewModel {
+        id: vm
+        pipelines: PipelineModel
+        runs: RunModel
+        onRunQueued: toast.show(qsTr("Run queued"))
+        onEnableFailed: (message) => toast.show(message)
+        onUpdateFailed: (message) => toast.show(message)
     }
 
     function isPipelinePendingDelete(id) {
@@ -42,20 +40,6 @@ Item {
             PipelineModel.deletePipeline(id)
         })
         PendingDeletes.notify(qsTr("Deleted \"%1\"").arg(name), [id], 5000)
-    }
-
-    function formatDuration(triggeredAt, completedAt) {
-        if (completedAt <= 0 || triggeredAt <= 0) return "—"
-        const secs = completedAt - triggeredAt
-        if (secs < 60) return secs + "s"
-        const mins = Math.floor(secs / 60)
-        const rem  = secs % 60
-        return rem > 0 ? mins + "m " + rem + "s" : mins + "m"
-    }
-
-    function formatTime(epochSecs) {
-        if (epochSecs <= 0) return "—"
-        return Qt.formatTime(new Date(epochSecs * 1000), "hh:mm:ss")
     }
 
     /* ----- Global command palette jump target ----- */
@@ -156,7 +140,6 @@ Item {
             required property int pipelineValidationErrorCount
             required property int pipelineValidationWarningCount
 
-            property bool toggling: false
             property bool runHistoryExpanded: true
             readonly property bool expanded: root.expandedId === pipelineId
 
@@ -165,21 +148,6 @@ Item {
                      (searchBar.text.length === 0 ||
                       pipelineName.toLowerCase().includes(searchBar.text.toLowerCase()))
             height: visible ? implicitHeight : 0
-
-            // Reset toggling when the model rolls back the value.
-            Connections {
-                target: PipelineModel
-                function onEnableRollback(id, previousValue, message) {
-                    if (id === rowItem.pipelineId) {
-                        rowItem.toggling = false
-                        toast.show(message)
-                    }
-                }
-                function onTriggered(pipelineId) {
-                    if (pipelineId === rowItem.pipelineId)
-                        toast.show(qsTr("Run queued"))
-                }
-            }
 
             /* ----- Summary row (always visible) ----- */
             Rectangle {
@@ -199,7 +167,7 @@ Item {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: root.expandedId = rowItem.expanded ? "" : rowItem.pipelineId
+                    onClicked: vm.toggleExpanded(rowItem.pipelineId)
                 }
 
                 /* Type chip */
@@ -223,13 +191,12 @@ Item {
                     }
 
                     ToggleSwitch {
-                        checked: rowItem.pipelineEnabled
-                        enabled: !rowItem.toggling
+                        Accessible.name: qsTr("Enabled")
+                        // A Binding, since the switch assigns checked itself when clicked.
+                        Binding on checked { value: rowItem.pipelineEnabled }
+                        enabled: !vm.togglingIds.includes(rowItem.pipelineId)
                         anchors.verticalCenter: parent.verticalCenter
-                        onToggled: (val) => {
-                            rowItem.toggling = true
-                            PipelineModel.setEnabled(rowItem.pipelineId, val)
-                        }
+                        onToggled: (val) => vm.setEnabled(rowItem.pipelineId, val)
                     }
                 }
 
@@ -479,7 +446,7 @@ Item {
                     /* Run rows. Only meaningful while this row is the expanded
                        one, since RunModel polls a single pipeline at a time. */
                     Repeater {
-                        model: (rowItem.expanded && rowItem.runHistoryExpanded) ? RunModel : null
+                        model: (rowItem.expanded && rowItem.runHistoryExpanded) ? vm.runRows : null
 
                         delegate: Rectangle {
                             id: runRow
@@ -490,21 +457,23 @@ Item {
                             required property int runTriggeredAt
                             required property int runCompletedAt
                             required property string runError
+                            required property string runTimeText
+                            required property string runDurationText
 
                             width: detailContent.width
                             height: 40
                             color: runMouse.containsMouse ? Theme.surfaceHover : "transparent"
                             Accessible.role: Accessible.Button
                             Accessible.name: qsTr("%1 run at %2").arg(runRow.runStatus)
-                                .arg(root.formatTime(runRow.runTriggeredAt))
-                            Accessible.description: root.formatDuration(runRow.runTriggeredAt, runRow.runCompletedAt)
+                                .arg(runRow.runTimeText)
+                            Accessible.description: runRow.runDurationText
 
                             Row {
                                 anchors { left: parent.left; leftMargin: Theme.spaceXl; verticalCenter: parent.verticalCenter }
                                 spacing: Theme.spaceM
 
                                 Text {
-                                    text: root.formatTime(runRow.runTriggeredAt)
+                                    text: runRow.runTimeText
                                     font.pixelSize: Theme.fontXs; color: Theme.textSecondary
                                     anchors.verticalCenter: parent.verticalCenter
                                 }
@@ -525,7 +494,7 @@ Item {
                             }
 
                             Text {
-                                text: root.formatDuration(runRow.runTriggeredAt, runRow.runCompletedAt)
+                                text: runRow.runDurationText
                                 font.pixelSize: Theme.fontXs; color: Theme.textDisabled
                                 anchors { right: parent.right; rightMargin: Theme.spaceXl; verticalCenter: parent.verticalCenter }
                             }
@@ -572,7 +541,7 @@ Item {
 
     TriggerDialog {
         id: triggerDialog
-        onAccepted: (params) => PipelineModel.triggerPipeline(triggerDialog.pipelineId, params)
+        onAccepted: (params) => vm.trigger(triggerDialog.pipelineId, params)
     }
 
     Toast { id: toast; z: 10 }
@@ -583,10 +552,5 @@ Item {
         message: qsTr("Delete \"%1\"?").arg(root.pendingDeleteName)
         confirmLabel: qsTr("Delete")
         onConfirmed: root.requestDeletePipeline(root.pendingDeleteId, root.pendingDeleteName)
-    }
-
-    Connections {
-        target: PipelineModel
-        function onUpdatePipelineFailed(message) { toast.show(message) }
     }
 }

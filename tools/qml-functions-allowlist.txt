@@ -240,12 +240,7 @@ qml/views/PipelineEditorView.qml: onSaveSucceeded
 qml/views/PipelineEditorView.qml: tryBack
 qml/views/PipelineListView.qml: <anonymous>
 qml/views/PipelineListView.qml: expandPipeline
-qml/views/PipelineListView.qml: formatDuration
-qml/views/PipelineListView.qml: formatTime
 qml/views/PipelineListView.qml: isPipelinePendingDelete
-qml/views/PipelineListView.qml: onEnableRollback
-qml/views/PipelineListView.qml: onTriggered
-qml/views/PipelineListView.qml: onUpdatePipelineFailed
 qml/views/PipelineListView.qml: requestDeletePipeline
 qml/views/RunDetailView.qml: formatDateTime
 qml/views/RunDetailView.qml: formatDuration
