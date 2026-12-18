@@ -106,6 +106,10 @@ QByteArray FakeBackendServer::respond(const QByteArray& path) {
     emit requestCountChanged();
     if (m_routeResponses.contains(QString::fromUtf8(path)))
         return httpResponse(200, m_routeResponses.value(QString::fromUtf8(path)));
+    for (auto it = m_routeResponses.cbegin(); it != m_routeResponses.cend(); ++it) {
+        if (it.key().endsWith('*') && QString::fromUtf8(path).startsWith(it.key().chopped(1)))
+            return httpResponse(200, it.value());
+    }
     if (path == "/restream/credentials" && m_acceptsTokens) {
         if (m_restreamPassword.isEmpty())
             return httpResponse(404, R"({"error":"not found"})");

@@ -409,6 +409,37 @@ target_compile_definitions(reeframe-fe-qmltests PRIVATE
 
 add_test(NAME qml_tests COMMAND reeframe-fe-qmltests)
 
+# Screenshot comparison of key screens in dark and light, see
+# tests/screenshots/README.md. Test-only, never installed.
+qt_add_executable(reeframe-fe-screenshots
+    tests/screenshots/main.cpp
+    tests/screenshots/ScreenshotComparer.h
+    tests/screenshots/ScreenshotComparer.cpp
+    tests/cpp/TestSetup.h
+    tests/cpp/TestSetup.cpp
+    tests/cpp/FakeBackendServer.h
+    tests/cpp/FakeBackendServer.cpp
+    tests/cpp/FakeBackendStore.h
+    tests/cpp/FakeBackendStore.cpp
+    tests/cpp/TestFactory.h
+    tests/cpp/TestFactory.cpp
+    tests/cpp/TestFiles.h
+    tests/cpp/TestFiles.cpp
+)
+target_include_directories(reeframe-fe-screenshots PRIVATE tests/cpp)
+target_link_libraries(reeframe-fe-screenshots PRIVATE
+    reeframe-fe-core
+    reeframe-fe-coreplugin
+    Qt6::QuickTest
+    Qt6::Test
+)
+target_compile_definitions(reeframe-fe-screenshots PRIVATE
+    SCREENSHOT_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/screenshots"
+    SCREENSHOT_BASELINE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/screenshots/baselines"
+    SCREENSHOT_OUTPUT_DIR="${CMAKE_CURRENT_BINARY_DIR}/screenshot-output"
+)
+qt_import_qml_plugins(reeframe-fe-screenshots)
+
 # Backend stand-in for the end-to-end tests under tests/e2e/. Test-only,
 # never installed.
 qt_add_executable(reeframe-fe-fakebackend

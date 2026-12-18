@@ -39,7 +39,8 @@ class FakeBackendServer : public QObject {
         return m_requestCountByPath.value(path);
     }
 
-    // Answers GET path with body (JSON, status 200) until cleared.
+    // Answers GET path with body (JSON, status 200) until cleared. A path
+    // ending in "*" answers every path that starts with the rest of it.
     Q_INVOKABLE void setRouteResponse(const QString& path, const QString& body) {
         m_routeResponses.insert(path, body.toUtf8());
     }
