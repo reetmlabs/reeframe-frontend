@@ -426,7 +426,8 @@ add_test(NAME qml_tests COMMAND reeframe-fe-qmltests)
 # runs them.
 add_custom_target(reeframe-unit-tests)
 function(reeframe_add_unit_test name)
-    qt_add_executable(${name} tests/unit/${name}.cpp)
+    qt_add_executable(${name} tests/unit/${name}.cpp ${ARGN})
+    target_include_directories(${name} PRIVATE tests/cpp)
     target_link_libraries(${name} PRIVATE reeframe-fe-core Qt6::Test)
     add_test(NAME ${name} COMMAND ${name})
     add_dependencies(reeframe-unit-tests ${name})
@@ -434,6 +435,8 @@ endfunction()
 
 reeframe_add_unit_test(tst_SettingsViewModel)
 reeframe_add_unit_test(tst_MatrixViewModel)
+reeframe_add_unit_test(tst_PipelineListViewModel
+    tests/cpp/FakeBackendServer.cpp tests/cpp/FakeBackendStore.cpp)
 
 # Screenshot comparison of key screens in dark and light, see
 # tests/screenshots/README.md. Test-only, never installed.
