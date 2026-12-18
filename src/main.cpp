@@ -86,6 +86,9 @@ int main(int argc, char* argv[]) {
     siteManager->importDefaultSites(QStringLiteral("/etc/reeframe/frontend-defaults.json"));
     tileLayoutModel->setActiveSiteId(siteManager->activeSiteId());
 
+    QObject::connect(pipelineModel, &PipelineModel::triggered, runModel,
+                     &RunModel::pipelineTriggered);
+
     // A deleted camera must not leave a tile pointing at it.
     QObject::connect(cameraModel, &CameraModel::cameraDeleted, tileLayoutModel,
                      &TileLayoutModel::removeTilesForCamera);
