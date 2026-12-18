@@ -14,6 +14,8 @@
 
 ### Fixed
 
+- Run history and Run Detail show start times and durations again. The
+  backend sends them as RFC 3339 strings, which were read as numbers.
 - Run Detail lists each node's result, so a failed transcode, watermark or
   merge clips job shows the backend's own message, for example about an AV1
   input or a missing OpenH264 library.
