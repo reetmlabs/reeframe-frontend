@@ -180,8 +180,17 @@ def press_keys(combo):
     time.sleep(0.1)
 
 
+def _role(role):
+    """The AT-SPI role for a name such as "push button" or "list item".
+
+    Roles are compared by value, since their display names differ between
+    at-spi2-core versions ("push button" became "button").
+    """
+    return getattr(Atspi.Role, role.upper().replace(" ", "_"))
+
+
 def _matches(element, role, name, contains):
-    if role is not None and element.role != role:
+    if role is not None and element.acc.get_role() != _role(role):
         return False
     if name is None:
         return True
