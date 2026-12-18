@@ -198,6 +198,7 @@ qt_add_qml_module(reeframe-fe-core
         src/models/PipelineModel.cpp
         src/models/PipelineGraphModel.h
         src/models/PipelineGraphModel.cpp
+        src/models/JsonTime.h
         src/models/RunModel.h
         src/models/RunModel.cpp
         src/models/RecordingModel.h
