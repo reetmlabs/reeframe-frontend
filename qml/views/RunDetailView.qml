@@ -31,6 +31,15 @@ Item {
         return RunModel.nodeResultsForRun(root.runId)
     }
 
+    function loadNodeResults() {
+        RunModel.fetchRunDetail(root.pipelineId, root.runId)
+    }
+
+    Component.onCompleted: loadNodeResults()
+    onRunIdChanged: loadNodeResults()
+    // Node results are final once the run is.
+    onLiveStatusChanged: loadNodeResults()
+
     function formatDateTime(epochSecs) {
         if (epochSecs <= 0) return "—"
         return Qt.formatDateTime(new Date(epochSecs * 1000), "d MMM yyyy  hh:mm:ss")
