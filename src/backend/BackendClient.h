@@ -41,6 +41,10 @@ class BackendClient : public QObject {
 
     explicit BackendClient(const QString& nodeId, const QUrl& baseUrl, QObject* parent = nullptr);
 
+    // A message for a failed request that a user can read: the backend's own
+    // {"error": "..."} text, else the HTTP status, else the network error.
+    static QString failureMessage(QRestReply& reply);
+
     QString nodeId() const { return m_nodeId; }
     // For callers building requests directly instead of via get()/post()/
     // etc., e.g. AuthenticatedRecordingDevice's raw ranged GETs.

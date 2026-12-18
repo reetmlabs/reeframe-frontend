@@ -16,6 +16,15 @@ constexpr int kHealthPollIntervalMs = 5000;
 // count as down, rather than leaving the poll pending forever.
 constexpr int kHealthTimeoutMs = 3000;
 
+QString BackendClient::failureMessage(QRestReply& reply) {
+    if (reply.httpStatus() == 0)
+        return reply.errorString();
+    const auto doc = reply.readJson();
+    const QString message =
+        doc && doc->isObject() ? doc->object().value("error").toString() : QString{};
+    return message.isEmpty() ? QStringLiteral("HTTP %1").arg(reply.httpStatus()) : message;
+}
+
 BackendClient::BackendClient(const QString& nodeId, const QUrl& baseUrl, QObject* parent)
     : QObject(parent), m_nodeId(nodeId) {
     QString base = baseUrl.toString();
@@ -184,7 +193,7 @@ void BackendClient::signIn(const QString& username, const QString& password) {
             return;
         }
         if (reply.httpStatus() != 409) {
-            emit signInFailed(reply.errorString());
+            emit signInFailed(failureMessage(reply));
             return;
         }
         // Setup already completed on this node, so fall back to a normal
@@ -193,7 +202,7 @@ void BackendClient::signIn(const QString& username, const QString& password) {
             if (loginReply.isSuccess())
                 applySessionFromAuthResponse(loginReply);
             else
-                emit signInFailed(loginReply.errorString());
+                emit signInFailed(failureMessage(loginReply));
         });
     });
 }
@@ -250,7 +259,7 @@ void BackendClient::refreshAccessToken() {
     post("/auth/refresh", QJsonDocument(body), this, [this](QRestReply& reply) {
         m_refreshInFlight = false;
         if (!reply.isSuccess()) {
-            emit refreshFailed(reply.errorString());
+            emit refreshFailed(failureMessage(reply));
             clearSession();
             return;
         }
