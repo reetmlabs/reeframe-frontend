@@ -228,6 +228,8 @@ qt_add_qml_module(reeframe-fe-core
         src/settings/OverlayPrefs.cpp
         src/settings/WindowPrefs.h
         src/settings/WindowPrefs.cpp
+        src/viewmodels/PipelineListViewModel.h
+        src/viewmodels/PipelineListViewModel.cpp
         src/viewmodels/MatrixViewModel.h
         src/viewmodels/MatrixViewModel.cpp
         src/viewmodels/SettingsViewModel.h
