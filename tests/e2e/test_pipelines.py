@@ -60,3 +60,22 @@ def test_triggering_a_pipeline_adds_a_run(signed_in, backend):
     assert backend.requests("POST", "/pipelines/pl-clips/trigger")
     app.wait_until(lambda: len(app.all("push button", "run at", contains=True)) == runs_before + 1,
                    message="the new run listed")
+
+
+def test_a_pipeline_can_be_turned_off_and_on_again(signed_in, backend):
+    app = signed_in
+    flows.open_pipelines(app)
+    row = app.button("Motion Clips")
+    switch = app.find("check box", "Enabled", within=row)
+    assert switch.checked
+
+    switch.click()
+    app.wait_until(lambda: backend.requests("POST", "/pipelines/pl-clips/disable"),
+                   message="disable request")
+    # The switch answers again once the backend has.
+    app.wait_until(lambda: switch.enabled and not switch.checked, message="switch off and usable")
+
+    switch.click()
+    app.wait_until(lambda: backend.requests("POST", "/pipelines/pl-clips/enable"),
+                   message="enable request")
+    app.wait_until(lambda: switch.enabled and switch.checked, message="switch on and usable")
