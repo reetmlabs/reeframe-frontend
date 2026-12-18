@@ -228,10 +228,12 @@ qt_add_qml_module(reeframe-fe-core
         src/settings/OverlayPrefs.cpp
         src/settings/WindowPrefs.h
         src/settings/WindowPrefs.cpp
+        src/viewmodels/SettingsViewModel.h
+        src/viewmodels/SettingsViewModel.cpp
 )
 
 # -- Include paths --
-target_include_directories(reeframe-fe-core PUBLIC src/theme src/backend src/database src/models src/video src/settings)
+target_include_directories(reeframe-fe-core PUBLIC src/theme src/backend src/database src/models src/video src/settings src/viewmodels)
 
 # -- Link --
 target_link_libraries(reeframe-fe-core PUBLIC
@@ -414,6 +416,19 @@ target_compile_definitions(reeframe-fe-qmltests PRIVATE
 )
 
 add_test(NAME qml_tests COMMAND reeframe-fe-qmltests)
+
+# QtTest unit tests of the C++ view models, one executable per test file
+# under tests/unit/. The reeframe-unit-tests target builds them all; ctest
+# runs them.
+add_custom_target(reeframe-unit-tests)
+function(reeframe_add_unit_test name)
+    qt_add_executable(${name} tests/unit/${name}.cpp)
+    target_link_libraries(${name} PRIVATE reeframe-fe-core Qt6::Test)
+    add_test(NAME ${name} COMMAND ${name})
+    add_dependencies(reeframe-unit-tests ${name})
+endfunction()
+
+reeframe_add_unit_test(tst_SettingsViewModel)
 
 # Screenshot comparison of key screens in dark and light, see
 # tests/screenshots/README.md. Test-only, never installed.

@@ -257,10 +257,6 @@ qml/views/PipelineListView.qml: requestDeletePipeline
 qml/views/RunDetailView.qml: formatDateTime
 qml/views/RunDetailView.qml: formatDuration
 qml/views/RunDetailView.qml: loadNodeResults
-qml/views/SettingsView.qml: <anonymous>
-qml/views/SettingsView.qml: <anonymous>
-qml/views/SettingsView.qml: applyDraft
-qml/views/SettingsView.qml: resetDraft
 qml/views/SiteManagerView.qml: <anonymous>
 qml/views/SiteManagerView.qml: isSitePendingDelete
 qml/views/SiteManagerView.qml: requestRemoveSite
