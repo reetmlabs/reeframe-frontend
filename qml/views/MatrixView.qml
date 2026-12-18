@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Mohammad Armoun
 // SPDX-License-Identifier: Apache-2.0
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls.Basic
 
@@ -63,7 +65,7 @@ Item {
 
                 onActivated: (idx) => {
                     if (idx >= 0 && idx < profileList.length)
-                        TileLayoutModel.setActiveProfileId(profileList[idx].id)
+                        TileLayoutModel.activeProfileId = profileList[idx].id
                 }
 
                 background: Rectangle {
@@ -112,6 +114,7 @@ Item {
                 }
 
                 delegate: ItemDelegate {
+                    id: profileItem
                     required property var modelData
                     required property int index
                     width: profileCombo.width - 8
@@ -119,13 +122,13 @@ Item {
                     padding: 0
 
                     background: Rectangle {
-                        color: parent.highlighted ? Theme.surfaceHover : "transparent"
+                        color: profileItem.highlighted ? Theme.surfaceHover : "transparent"
                         radius: Theme.radiusS
                     }
 
                     contentItem: Text {
                         leftPadding: Theme.spaceS
-                        text: parent.modelData.name
+                        text: profileItem.modelData.name
                         font.pixelSize: Theme.fontS
                         color: Theme.textPrimary
                         verticalAlignment: Text.AlignVCenter

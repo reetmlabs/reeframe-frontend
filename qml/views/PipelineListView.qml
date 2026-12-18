@@ -1,8 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Mohammad Armoun
 // SPDX-License-Identifier: Apache-2.0
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
-import QtQuick.Controls.Basic
+// Provides the StackView attached property, a use qmllint does not count.
+import QtQuick.Controls.Basic // qmllint disable unused-imports
 import "../components"
 import "../dialogs"
 
@@ -311,23 +314,24 @@ Item {
                             ]
 
                             delegate: Item {
+                                id: fieldRow
                                 required property var modelData
                                 width: parent.width - Theme.spaceXl * 2
                                 height: 32
 
                                 Text {
-                                    text: modelData.label; font.pixelSize: Theme.fontXs; color: Theme.textSecondary
+                                    text: fieldRow.modelData.label; font.pixelSize: Theme.fontXs; color: Theme.textSecondary
                                     width: 90; anchors { left: parent.left; verticalCenter: parent.verticalCenter }
                                 }
 
                                 TypeChip {
-                                    visible: modelData.special === "type"
+                                    visible: fieldRow.modelData.special === "type"
                                     type: rowItem.pipelineType
                                     anchors { left: parent.left; leftMargin: 90; verticalCenter: parent.verticalCenter }
                                 }
 
                                 Row {
-                                    visible: modelData.special === "enabled"
+                                    visible: fieldRow.modelData.special === "enabled"
                                     spacing: Theme.spaceS
                                     anchors { left: parent.left; leftMargin: 90; verticalCenter: parent.verticalCenter }
                                     Rectangle { width: 8; height: 8; radius: 4; color: rowItem.pipelineEnabled ? Theme.success : Theme.textDisabled; anchors.verticalCenter: parent.verticalCenter }
@@ -335,8 +339,8 @@ Item {
                                 }
 
                                 Text {
-                                    visible: modelData.special === "date"
-                                    text: modelData.value > 0 ? Qt.formatDate(new Date(modelData.value * 1000), "d MMM yyyy") : "—"
+                                    visible: fieldRow.modelData.special === "date"
+                                    text: fieldRow.modelData.value > 0 ? Qt.formatDate(new Date(fieldRow.modelData.value * 1000), "d MMM yyyy") : "—"
                                     font.pixelSize: Theme.fontS; color: Theme.textPrimary
                                     anchors { left: parent.left; leftMargin: 90; verticalCenter: parent.verticalCenter }
                                 }

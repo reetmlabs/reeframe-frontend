@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Mohammad Armoun
 // SPDX-License-Identifier: Apache-2.0
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls.Basic
 
@@ -179,6 +181,7 @@ Item {
                     model: [qsTr("Header"), qsTr("Overlay"), qsTr("About")]
 
                     delegate: Item {
+                        id: tab
                         required property string modelData
                         required property int index
 
@@ -193,21 +196,21 @@ Item {
                             anchors.bottom: parent.bottom
                             width: parent.width
                             height: 2
-                            color: root.currentTab === index ? Theme.accent : "transparent"
+                            color: root.currentTab === tab.index ? Theme.accent : "transparent"
                         }
 
                         Text {
                             anchors.centerIn: parent
-                            text: modelData
+                            text: tab.modelData
                             font.pixelSize: Theme.fontS
-                            font.weight: root.currentTab === index ? Font.Medium : Font.Normal
-                            color: root.currentTab === index ? Theme.textPrimary : Theme.textSecondary
+                            font.weight: root.currentTab === tab.index ? Font.Medium : Font.Normal
+                            color: root.currentTab === tab.index ? Theme.textPrimary : Theme.textSecondary
                         }
 
                         MouseArea {
                             anchors.fill: parent
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: root.currentTab = index
+                            onClicked: root.currentTab = tab.index
                         }
                     }
                 }
@@ -650,6 +653,7 @@ Item {
                             model: root.colorPresets
 
                             delegate: Rectangle {
+                                id: swatch
                                 required property string modelData
 
                                 width: 28
@@ -663,8 +667,8 @@ Item {
                                     anchors.fill: parent
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: {
-                                        root.d_textColor = modelData
-                                        colorHexField.text = modelData
+                                        root.d_textColor = swatch.modelData
+                                        colorHexField.text = swatch.modelData
                                     }
                                 }
 
@@ -829,6 +833,7 @@ Item {
                         model: SiteManager
 
                         delegate: Row {
+                            id: siteRow
                             required property string siteId
                             required property string siteName
                             required property string siteVersion
@@ -842,7 +847,7 @@ Item {
 
                             Text {
                                 width: 200
-                                text: siteName
+                                text: siteRow.siteName
                                 font.pixelSize: Theme.fontS
                                 color: Theme.textPrimary
                                 elide: Text.ElideRight
@@ -851,7 +856,7 @@ Item {
 
                             Text {
                                 objectName: "aboutSiteVersionText"
-                                text: siteVersion.length > 0 ? siteVersion : qsTr("Not connected")
+                                text: siteRow.siteVersion.length > 0 ? siteRow.siteVersion : qsTr("Not connected")
                                 font.pixelSize: Theme.fontS
                                 color: Theme.textSecondary
                                 anchors.verticalCenter: parent.verticalCenter

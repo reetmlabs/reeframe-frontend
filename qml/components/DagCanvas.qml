@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Mohammad Armoun
 // SPDX-License-Identifier: Apache-2.0
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
-import QtQuick.Controls.Basic
 import QtQuick.Shapes
 import "../PipelineValidation.js" as PipelineValidation
 import "DagGeometry.js" as DagGeometry
@@ -156,7 +157,7 @@ Item {
         let hitId = ""
         let best = tolerance
         for (let i = edgeRepeater.count - 1; i >= 0; i--) {
-            const edge = edgeRepeater.itemAt(i)
+            const edge = edgeRepeater.itemAt(i) as DagEdge
             if (!edge || !edge.valid)
                 continue
             const d = DagGeometry.distanceToEdge(p.x, p.y, edge.startX, edge.startY,
@@ -430,7 +431,7 @@ Item {
             if (!pressed)
                 return
             if (!panning && Math.hypot(mouse.x - pressX, mouse.y - pressY)
-                    >= Qt.styleHints.startDragDistance) {
+                    >= Application.styleHints.startDragDistance) {
                 panning = true
                 cursorShape = Qt.ClosedHandCursor
             }

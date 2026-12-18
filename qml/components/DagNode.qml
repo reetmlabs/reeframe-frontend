@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Mohammad Armoun
 // SPDX-License-Identifier: Apache-2.0
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls.Basic
 import "DagGeometry.js" as DagGeometry
@@ -156,8 +158,8 @@ Item {
                 }
 
                 Text {
-                    text: (nodeData.label && nodeData.label.length > 0)
-                          ? nodeData.label : nodeRoot.typeLabel
+                    text: (nodeRoot.nodeData.label && nodeRoot.nodeData.label.length > 0)
+                          ? nodeRoot.nodeData.label : nodeRoot.typeLabel
                     font.pixelSize: Theme.fontXs
                     font.weight: Font.Medium
                     color: "white"
@@ -180,7 +182,7 @@ Item {
         }
 
         TypeChip {
-            objectName: "dagNodeTypeChip_" + (nodeData.id || "")
+            objectName: "dagNodeTypeChip_" + (nodeRoot.nodeData.id || "")
             visible: nodeRoot.destinationType !== ""
             type: nodeRoot.destinationType
             anchors {
@@ -197,7 +199,7 @@ Item {
     // not wired up yet.
     Rectangle {
         id: problemBadge
-        objectName: "dagNodeProblemBadge_" + (nodeData.id || "")
+        objectName: "dagNodeProblemBadge_" + (nodeRoot.nodeData.id || "")
         visible: nodeRoot.problems.length > 0
         width: 12; height: 12; radius: 6
         anchors { right: card.right; top: card.top; rightMargin: -3; topMargin: -3 }
@@ -220,7 +222,7 @@ Item {
 
     Rectangle {
         id: inputPort
-        objectName: "dagNodeInputPort_" + (nodeData.id || "")
+        objectName: "dagNodeInputPort_" + (nodeRoot.nodeData.id || "")
         visible: !nodeRoot.isTrigger
         width: 10; height: 10; radius: 5
         x: -5
@@ -240,8 +242,9 @@ Item {
         model: nodeRoot.outputPortCount
 
         delegate: Rectangle {
+            id: port
             required property int index
-            objectName: "dagNodeOutputPort_" + (nodeData.id || "") + "_" + index
+            objectName: "dagNodeOutputPort_" + (nodeRoot.nodeData.id || "") + "_" + index
 
             width: 10; height: 10; radius: 5
             x: nodeRoot.width - 5
@@ -253,20 +256,20 @@ Item {
             MouseArea {
                 anchors.fill: parent
                 cursorShape: Qt.CrossCursor
-                onClicked: nodeRoot.outputPortClicked(index)
+                onClicked: nodeRoot.outputPortClicked(port.index)
             }
 
             // Names a Condition's branches, which are otherwise told apart
             // only by edge colour. Sits above the true port and below the
             // false port, so it stays clear of the edge leaving each one.
             Text {
-                objectName: "dagNodePortLabel_" + (nodeData.id || "") + "_" + index
+                objectName: "dagNodePortLabel_" + (nodeRoot.nodeData.id || "") + "_" + port.index
                 visible: nodeRoot.isCondition
-                text: index === 0 ? qsTr("True") : qsTr("False")
+                text: port.index === 0 ? qsTr("True") : qsTr("False")
                 font.pixelSize: Theme.fontXs
-                color: index === 0 ? Theme.accent : Theme.textSecondary
+                color: port.index === 0 ? Theme.accent : Theme.textSecondary
                 x: parent.width + Theme.spaceXs
-                y: index === 0 ? -height : parent.height
+                y: port.index === 0 ? -height : parent.height
             }
         }
     }

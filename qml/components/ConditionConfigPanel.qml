@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Mohammad Armoun
 // SPDX-License-Identifier: Apache-2.0
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls.Basic
 
@@ -70,8 +72,8 @@ Rectangle {
 
                 onEditingFinished: {
                     const t = text.trim()
-                    if (t !== "" && nodeData.id)
-                        PipelineGraphModel.updateNodeLabel(nodeData.id, t)
+                    if (t !== "" && panelRoot.nodeData.id)
+                        PipelineGraphModel.updateNodeLabel(panelRoot.nodeData.id, t)
                 }
             }
         }
