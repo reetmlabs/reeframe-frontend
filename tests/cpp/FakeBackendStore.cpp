@@ -1,0 +1,338 @@
+// SPDX-FileCopyrightText: 2026 Reeframe contributors
+// SPDX-License-Identifier: Apache-2.0
+
+#include "FakeBackendStore.h"
+
+#include <QDateTime>
+#include <QFile>
+#include <QJsonDocument>
+#include <QRegularExpression>
+#include <QUrlQuery>
+
+namespace {
+
+const QStringList kSubCollections = {"nodes", "edges", "triggers", "runs"};
+
+QString rfc3339(const QDateTime& time) {
+    return time.toUTC().toString(Qt::ISODate);
+}
+
+QJsonObject merged(QJsonObject base, const QJsonObject& changes) {
+    for (auto it = changes.begin(); it != changes.end(); ++it)
+        base.insert(it.key(), it.value());
+    return base;
+}
+
+} // namespace
+
+bool FakeBackendStore::load(const QString& scenarioPath, QString* error) {
+    QFile file(scenarioPath);
+    if (!file.open(QIODevice::ReadOnly)) {
+        *error = file.errorString();
+        return false;
+    }
+    QJsonParseError parseError;
+    const QJsonDocument doc = QJsonDocument::fromJson(file.readAll(), &parseError);
+    if (!doc.isObject()) {
+        *error = parseError.errorString();
+        return false;
+    }
+    const QJsonObject root = resolveTimes(doc.object()).toObject();
+    const QJsonObject user = root["user"].toObject();
+    m_username = user["username"].toString();
+    m_password = user["password"].toString();
+    m_health = root["health"].toObject();
+    m_settings = root["settings"].toArray();
+
+    const QJsonObject collections = root["collections"].toObject();
+    for (auto it = collections.begin(); it != collections.end(); ++it)
+        m_collections.insert(it.key(), it.value().toArray());
+    auto readPerKey = [](const QJsonObject& obj, QHash<QString, QJsonArray>& into) {
+        for (auto it = obj.begin(); it != obj.end(); ++it)
+            into.insert(it.key(), it.value().toArray());
+    };
+    readPerKey(root["recordings"].toObject(), m_recordings);
+    readPerKey(root["daily_summaries"].toObject(), m_dailySummaries);
+    readPerKey(root["events"].toObject(), m_events);
+    const QJsonObject runDetails = root["run_details"].toObject();
+    for (auto it = runDetails.begin(); it != runDetails.end(); ++it)
+        m_runDetails.insert(it.key(), it.value().toObject());
+    return true;
+}
+
+FakeBackendStore::Response FakeBackendStore::handle(const QByteArray& method,
+                                                    const QByteArray& target,
+                                                    const QByteArray& rawBody,
+                                                    const QByteArray& authorization) {
+    const QUrl url(QString::fromUtf8(target));
+    const QString path = url.path();
+    QHash<QString, QString> query;
+    for (const auto& item : QUrlQuery(url).queryItems(QUrl::FullyDecoded))
+        query.insert(item.first, item.second);
+    const QJsonDocument bodyDoc = QJsonDocument::fromJson(rawBody);
+    const QJsonObject body = bodyDoc.object();
+
+    if (path == "/__fake/requests")
+        return json(200, m_requests);
+    if (path == "/health")
+        return json(200, m_health);
+
+    QJsonObject logged{{"method", QString::fromLatin1(method)},
+                       {"path", QString::fromUtf8(target)}};
+    if (!bodyDoc.isNull())
+        logged["body"] = bodyDoc.isObject() ? QJsonValue(body) : QJsonValue(bodyDoc.array());
+    m_requests.append(logged);
+
+    const QStringList parts = path.split('/', Qt::SkipEmptyParts);
+    if (parts.value(0) == "auth")
+        return handleAuth(path, body);
+    if (parts.value(0) == "__fake" && parts.value(1) == "exports")
+        return {200, QByteArray("fake mp4 export data\n"), "video/mp4"};
+    const QByteArray bearer = "Bearer ";
+    if (!authorization.startsWith(bearer) ||
+        !m_issuedTokenSet.contains(QString::fromLatin1(authorization.mid(bearer.size()))))
+        return json(401, QJsonObject{{"error", "missing or invalid token"}});
+    if (path == "/restream/credentials")
+        return json(404, QJsonObject{{"error", "not found"}});
+    if (path == "/system/settings")
+        return json(200, m_settings);
+    if (parts.value(0) == "cameras" && parts.size() >= 3)
+        return handleCamera(method, parts, query);
+    if (parts.value(0) == "recordings" || parts.value(0) == "export-jobs")
+        return handleExport(method, parts, body);
+    if (parts.value(0) == "pipelines" && parts.size() >= 3 &&
+        (parts.value(2) == "trigger" || (parts.value(2) == "runs" && parts.size() == 4)))
+        return handlePipeline(method, parts, body);
+    return handleCollection(method, path, body);
+}
+
+FakeBackendStore::Response FakeBackendStore::handleAuth(const QString& path,
+                                                        const QJsonObject& body) {
+    if (path == "/auth/setup")
+        return json(409, QJsonObject{{"error", "a user already exists"}});
+    if (path == "/auth/login" && (body["username"].toString() != m_username ||
+                                  body["password"].toString() != m_password))
+        return json(401, QJsonObject{{"error", "invalid username or password"}});
+    if (path != "/auth/login" && path != "/auth/refresh")
+        return notFound();
+    return json(200, QJsonObject{{"access_token", issueToken()},
+                                 {"refresh_token", "refresh-" + QString::number(m_issuedTokens)},
+                                 {"user", QJsonObject{{"username", m_username}, {"role", "admin"}}}});
+}
+
+FakeBackendStore::Response FakeBackendStore::handleCamera(const QByteArray& method,
+                                                          const QStringList& parts,
+                                                          const QHash<QString, QString>& query) {
+    const QString id = parts.value(1);
+    const QString action = parts.mid(2).join('/');
+    const int index = indexOf("/cameras", id);
+    if (index < 0)
+        return notFound();
+    if (action == "restream/start" && method == "POST") {
+        const QString quality = query.value("quality", "sub");
+        // Port 1 refuses at once, so tiles show their reconnect state quickly.
+        return json(200, QJsonObject{{"restream_url",
+                                      QString("rtsp://127.0.0.1:1/%1/%2").arg(id, quality)}});
+    }
+    if (action == "restream/stop")
+        return json(200, QJsonObject{});
+    if ((action == "recording/start" || action == "recording/stop") && method == "POST") {
+        QJsonArray& cameras = m_collections["/cameras"];
+        QJsonObject camera = cameras.at(index).toObject();
+        camera["recording"] = action == "recording/start";
+        cameras.replace(index, camera);
+        return json(200, camera);
+    }
+    if (action == "recordings")
+        return json(200, m_recordings.value(id));
+    if (action == "recordings/daily-summary")
+        return json(200, m_dailySummaries.value(id));
+    if (action == "events")
+        return json(200, m_events.value(id));
+    if (action == "playback")
+        return json(404, QJsonObject{{"nearest_before", QJsonValue::Null},
+                                     {"nearest_after", QJsonValue::Null}});
+    return notFound();
+}
+
+FakeBackendStore::Response FakeBackendStore::handlePipeline(const QByteArray& method,
+                                                            const QStringList& parts,
+                                                            const QJsonObject& body) {
+    const QString pipelineId = parts.value(1);
+    const QString runs = "/pipelines/" + pipelineId + "/runs";
+    if (parts.value(2) == "trigger" && method == "POST") {
+        const QString now = rfc3339(QDateTime::currentDateTimeUtc());
+        const QJsonObject run{{"id", nextId("run")},
+                              {"pipeline_id", pipelineId},
+                              {"status", "completed"},
+                              {"trigger_type", "manual"},
+                              {"trigger_payload", body},
+                              {"triggered_at", now},
+                              {"completed_at", now},
+                              {"error", QJsonValue::Null}};
+        m_collections[runs].prepend(run);
+        return json(201, run);
+    }
+    const QString runId = parts.value(3);
+    if (m_runDetails.contains(runId))
+        return json(200, m_runDetails.value(runId));
+    const int index = indexOf(runs, runId);
+    if (index < 0)
+        return notFound();
+    QJsonObject run = m_collections[runs].at(index).toObject();
+    run["nodes"] = QJsonArray();
+    return json(200, run);
+}
+
+FakeBackendStore::Response FakeBackendStore::handleExport(const QByteArray& method,
+                                                          const QStringList& parts,
+                                                          const QJsonObject& body) {
+    if (parts.value(0) == "recordings" && parts.value(1) == "export" && method == "POST") {
+        const QString id = nextId("export");
+        QJsonObject job{{"id", id},
+                        {"camera_id", body["camera_id"]},
+                        {"from", body["from"]},
+                        {"to", body["to"]},
+                        {"status", "pending"},
+                        {"download_url", QJsonValue::Null},
+                        {"size_bytes", QJsonValue::Null},
+                        {"error", QJsonValue::Null}};
+        m_exportJobs.insert(id, job);
+        return json(201, job);
+    }
+    if (parts.value(0) == "export-jobs" && m_exportJobs.contains(parts.value(1))) {
+        // A job finishes on its first poll.
+        QJsonObject job = m_exportJobs.value(parts.value(1));
+        job["status"] = "completed";
+        job["download_url"] = m_baseUrl + "/__fake/exports/" + job["id"].toString() + ".mp4";
+        job["size_bytes"] = 21;
+        m_exportJobs.insert(job["id"].toString(), job);
+        return json(200, job);
+    }
+    return notFound();
+}
+
+FakeBackendStore::Response FakeBackendStore::handleCollection(const QByteArray& method,
+                                                              const QString& path,
+                                                              const QJsonObject& body) {
+    if (isCollection(path)) {
+        if (method == "GET")
+            return json(200, m_collections.value(path));
+        if (method != "POST")
+            return json(405, QJsonObject{{"error", "method not allowed"}});
+        const QString segment = path.section('/', -1);
+        QJsonObject item = body;
+        item["id"] = nextId(segment.left(segment.size() - 1));
+        item["created_at"] = rfc3339(QDateTime::currentDateTimeUtc());
+        if (path == "/cameras") {
+            const QString id = item["id"].toString();
+            item.insert("enabled", body.contains("enabled") ? body["enabled"] : true);
+            item["recording"] = false;
+            item["main_restream_url"] = QString("rtsp://127.0.0.1:1/%1/main").arg(id);
+            item["sub_restream_url"] = QString("rtsp://127.0.0.1:1/%1/sub").arg(id);
+        }
+        if (path == "/pipelines") {
+            item.insert("enabled", false);
+            item.insert("validation_error_count", 0);
+            item.insert("validation_warning_count", 0);
+        }
+        m_collections[path].append(item);
+        return json(201, item);
+    }
+
+    const QString collection = path.section('/', 0, -2);
+    const QString id = path.section('/', -1);
+    if (!isCollection(collection))
+        return notFound();
+    const int index = indexOf(collection, id);
+    if (index < 0)
+        return notFound();
+    QJsonArray& items = m_collections[collection];
+    if (method == "GET")
+        return json(200, items.at(index));
+    if (method == "PATCH" || method == "PUT") {
+        const QJsonObject item = merged(items.at(index).toObject(), body);
+        items.replace(index, item);
+        return json(200, item);
+    }
+    if (method == "DELETE") {
+        items.removeAt(index);
+        return {204, {}, {}};
+    }
+    return json(405, QJsonObject{{"error", "method not allowed"}});
+}
+
+QString FakeBackendStore::issueToken() {
+    // A decodable JWT whose expiry is far enough out that the app's renewal
+    // timer stays quiet for the length of a test.
+    const QJsonObject claims{{"exp", QDateTime::currentSecsSinceEpoch() + 3600},
+                             {"n", ++m_issuedTokens}};
+    const QByteArray payload = QJsonDocument(claims).toJson(QJsonDocument::Compact).toBase64(
+        QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals);
+    const QString token = QString::fromLatin1("e30." + payload + ".sig");
+    m_issuedTokenSet.insert(token);
+    return token;
+}
+
+QString FakeBackendStore::nextId(const QString& prefix) {
+    return QString("%1-%2").arg(prefix).arg(++m_idCounter + 1000);
+}
+
+int FakeBackendStore::indexOf(const QString& collection, const QString& id) const {
+    const QJsonArray items = m_collections.value(collection);
+    for (int i = 0; i < items.size(); ++i) {
+        if (items.at(i).toObject()["id"].toString() == id)
+            return i;
+    }
+    return -1;
+}
+
+bool FakeBackendStore::isCollection(const QString& path) const {
+    if (m_collections.contains(path))
+        return true;
+    // Sub-collections of an existing item, such as a new pipeline's nodes.
+    const QString parent = path.section('/', 0, -2);
+    return kSubCollections.contains(path.section('/', -1)) &&
+           indexOf(parent.section('/', 0, -2), parent.section('/', -1)) >= 0;
+}
+
+FakeBackendStore::Response FakeBackendStore::json(int status, const QJsonValue& value) {
+    const QJsonDocument doc =
+        value.isArray() ? QJsonDocument(value.toArray()) : QJsonDocument(value.toObject());
+    return {status, doc.toJson(QJsonDocument::Compact), "application/json"};
+}
+
+FakeBackendStore::Response FakeBackendStore::notFound() {
+    return json(404, QJsonObject{{"error", "not found"}});
+}
+
+QJsonValue FakeBackendStore::resolveTimes(const QJsonValue& value) {
+    if (value.isArray()) {
+        QJsonArray out;
+        for (const auto& v : value.toArray())
+            out.append(resolveTimes(v));
+        return out;
+    }
+    if (value.isObject()) {
+        QJsonObject out;
+        const QJsonObject obj = value.toObject();
+        for (auto it = obj.begin(); it != obj.end(); ++it)
+            out.insert(resolveTimes(it.key()).toString(), resolveTimes(it.value()));
+        return out;
+    }
+    if (!value.isString())
+        return value;
+    static const QRegularExpression token(R"(\{\{(now|date)([+-]\d+)?\}\})");
+    QString text = value.toString();
+    const QDateTime now = QDateTime::currentDateTimeUtc();
+    QRegularExpressionMatch match;
+    while ((match = token.match(text)).hasMatch()) {
+        const qint64 offset = match.captured(2).toLongLong();
+        const QString replacement =
+            match.captured(1) == "now"
+                ? rfc3339(now.addSecs(offset))
+                : QDateTime::currentDateTime().date().addDays(offset).toString(Qt::ISODate);
+        text.replace(match.capturedStart(), match.capturedLength(), replacement);
+    }
+    return text;
+}

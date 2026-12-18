@@ -8,6 +8,7 @@ TextField {
     id: root
 
     placeholderText: qsTr("Search…")
+    Accessible.name: qsTr("Search")
     height: 34
     leftPadding: Theme.spaceXl
     rightPadding: clearBtn.visible ? Theme.spaceXl : Theme.spaceM

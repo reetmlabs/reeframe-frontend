@@ -76,6 +76,7 @@ Popup {
             Text { text: qsTr("Name *"); font.pixelSize: Theme.fontXs; color: Theme.textSecondary }
             TextField {
                 id: nameField
+                Accessible.name: qsTr("Name")
                 width: parent.width; height: 36
                 placeholderText: qsTr("e.g. Front Door")
                 color: Theme.textPrimary; placeholderTextColor: Theme.textDisabled
@@ -91,6 +92,7 @@ Popup {
             Text { text: qsTr("Location"); font.pixelSize: Theme.fontXs; color: Theme.textSecondary }
             TextField {
                 id: locationField
+                Accessible.name: qsTr("Location")
                 width: parent.width; height: 36
                 placeholderText: qsTr("e.g. Floor 2 – East corridor (optional)")
                 color: Theme.textPrimary; placeholderTextColor: Theme.textDisabled
@@ -106,6 +108,7 @@ Popup {
             Text { text: qsTr("RTSP URL (main stream) *"); font.pixelSize: Theme.fontXs; color: Theme.textSecondary }
             TextField {
                 id: rtspField
+                Accessible.name: qsTr("RTSP URL (main stream)")
                 width: parent.width; height: 36
                 placeholderText: "rtsp://192.168.1.10:554/stream1"
                 color: Theme.textPrimary; placeholderTextColor: Theme.textDisabled
@@ -121,6 +124,7 @@ Popup {
             Text { text: qsTr("RTSP URL (sub stream)"); font.pixelSize: Theme.fontXs; color: Theme.textSecondary }
             TextField {
                 id: subRtspField
+                Accessible.name: qsTr("RTSP URL (sub stream)")
                 width: parent.width; height: 36
                 placeholderText: qsTr("rtsp://192.168.1.10:554/stream2 (optional)")
                 color: Theme.textPrimary; placeholderTextColor: Theme.textDisabled
@@ -143,6 +147,7 @@ Popup {
                     Text { text: qsTr("Username"); font.pixelSize: Theme.fontXs; color: Theme.textSecondary }
                     TextField {
                         id: userField
+                        Accessible.name: qsTr("Username")
                         width: parent.width; height: 36
                         placeholderText: "admin"
                         color: Theme.textPrimary; placeholderTextColor: Theme.textDisabled
@@ -162,6 +167,7 @@ Popup {
                     Text { text: qsTr("Password"); font.pixelSize: Theme.fontXs; color: Theme.textSecondary }
                     TextField {
                         id: passField
+                        Accessible.name: qsTr("Password")
                         width: parent.width; height: 36
                         placeholderText: "••••••••"
                         echoMode: TextInput.Password
@@ -230,6 +236,8 @@ Popup {
                 width: parent.width
 
                 Rectangle {
+                    Accessible.role: Accessible.Button
+                    Accessible.name: qsTr("Add")
                     width: 80; height: 32; radius: Theme.radiusS
                     color: addMouse.containsMouse ? Qt.darker(Theme.accent, 1.1) : Theme.accent
 
@@ -272,6 +280,8 @@ Popup {
                 }
 
                 Rectangle {
+                    Accessible.role: Accessible.Button
+                    Accessible.name: qsTr("Cancel")
                     width: 80; height: 32; radius: Theme.radiusS
                     color: cancelMouse.containsMouse ? Theme.surfaceHover : "transparent"
                     border.color: Theme.border

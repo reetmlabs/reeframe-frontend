@@ -186,7 +186,7 @@ void CameraModel::createCamera(const QString& name, const QString& location, con
             refresh();
             emit createCameraSucceeded();
         } else {
-            emit createCameraFailed(reply.errorString());
+            emit createCameraFailed(BackendClient::failureMessage(reply));
         }
     });
 }

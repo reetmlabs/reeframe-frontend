@@ -1,0 +1,89 @@
+{
+  "user": { "username": "admin", "password": "e2e-password" },
+  "health": { "version": "0.4.0-e2e" },
+  "settings": [ { "key": "recordings.retention_days", "value": 14 } ],
+  "collections": {
+    "/cameras": [
+      { "id": "cam-front", "name": "Front Door", "location": "Entrance",
+        "rtsp_url": "rtsp://10.0.0.21:554/main", "sub_rtsp_url": "rtsp://10.0.0.21:554/sub",
+        "username": "viewer", "enabled": true, "recording": true,
+        "main_restream_url": "rtsp://127.0.0.1:1/cam-front/main",
+        "sub_restream_url": "rtsp://127.0.0.1:1/cam-front/sub",
+        "created_at": "{{now-864000}}" },
+      { "id": "cam-yard", "name": "Back Yard", "location": "Garden",
+        "rtsp_url": "rtsp://10.0.0.22:554/main", "sub_rtsp_url": "",
+        "username": "", "enabled": true, "recording": false,
+        "main_restream_url": "rtsp://127.0.0.1:1/cam-yard/main",
+        "sub_restream_url": "rtsp://127.0.0.1:1/cam-yard/sub",
+        "created_at": "{{now-864000}}" }
+    ],
+    "/sources": [
+      { "id": "src-motion", "name": "Front Door Motion", "source_type": "camera_event",
+        "config": { "camera_id": "cam-front", "event_type": "motion" }, "enabled": true }
+    ],
+    "/destinations": [
+      { "id": "dest-archive", "name": "Archive Share", "dest_type": "smb",
+        "config": { "host": "nas.local", "share": "archive", "path": "/clips" }, "enabled": true }
+    ],
+    "/pipelines": [
+      { "id": "pl-clips", "name": "Motion Clips", "description": "Transcode motion clips to the archive",
+        "pipeline_type": "event", "enabled": true, "params": {},
+        "validation_error_count": 0, "validation_warning_count": 0,
+        "created_at": "{{now-604800}}", "updated_at": "{{now-86400}}" }
+    ],
+    "/pipelines/pl-clips/nodes": [
+      { "id": "node-trigger", "node_type": "trigger_root", "label": "Motion", "pos_x": 80, "pos_y": 120 },
+      { "id": "node-transcode", "node_type": "action", "label": "Transcode",
+        "action_config": { "action_type": "transcode", "codec": "h264", "bitrate_kbps": 2000,
+                           "preset": "medium", "output_format": "mp4" },
+        "pos_x": 340, "pos_y": 120 }
+    ],
+    "/pipelines/pl-clips/edges": [
+      { "id": "edge-1", "from_node_id": "node-trigger", "to_node_id": "node-transcode", "edge_type": "default" }
+    ],
+    "/pipelines/pl-clips/triggers": [
+      { "id": "trig-1", "config": { "trigger_type": "event", "source_id": "src-motion" } }
+    ],
+    "/pipelines/pl-clips/runs": [
+      { "id": "run-failed", "pipeline_id": "pl-clips", "status": "failed", "trigger_type": "event",
+        "triggered_at": "{{now-3600}}", "completed_at": "{{now-3595}}",
+        "error": "configuration error: node node-transcode failed: transcode: media error: this clip is AV1" },
+      { "id": "run-ok", "pipeline_id": "pl-clips", "status": "completed", "trigger_type": "event",
+        "triggered_at": "{{now-7200}}", "completed_at": "{{now-7188}}", "error": null }
+    ]
+  },
+  "run_details": {
+    "run-failed": {
+      "id": "run-failed", "pipeline_id": "pl-clips", "status": "failed", "trigger_type": "event",
+      "triggered_at": "{{now-3600}}", "completed_at": "{{now-3595}}",
+      "error": "configuration error: node node-transcode failed: transcode: media error: this clip is AV1",
+      "nodes": [
+        { "node_id": "node-trigger", "status": "completed", "started_at": "{{now-3600}}",
+          "completed_at": "{{now-3600}}", "output": {}, "error": null },
+        { "node_id": "node-transcode", "status": "failed", "started_at": "{{now-3600}}",
+          "completed_at": "{{now-3595}}", "output": {},
+          "error": "transcode: media error: this clip is AV1" }
+      ]
+    }
+  },
+  "recordings": {
+    "cam-front": [
+      { "id": "rec-1", "chunk_index": 0, "start_time": "{{now-5400}}", "end_time": "{{now-4800}}",
+        "size_bytes": 52428800, "codec": "h264" },
+      { "id": "rec-2", "chunk_index": 1, "start_time": "{{now-4800}}", "end_time": "{{now-4200}}",
+        "size_bytes": 52428800, "codec": "h264" }
+    ]
+  },
+  "daily_summaries": {
+    "cam-front": [
+      { "date": "{{date-0}}", "coverage_seconds": 1200,
+        "session_ranges": [ { "start": "{{now-5400}}", "end": "{{now-4200}}",
+                              "size_bytes": 104857600, "chunk_count": 2 } ] }
+    ]
+  },
+  "events": {
+    "cam-front": [
+      { "id": "evt-1", "event_type": "motion", "occurred_at": "{{now-5000}}", "payload": {} }
+    ]
+  }
+}

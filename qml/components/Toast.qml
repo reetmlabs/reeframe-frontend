@@ -56,6 +56,8 @@ Item {
                 id: label
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.message
+                Accessible.role: Accessible.StaticText
+                Accessible.name: text
                 font.pixelSize: Theme.fontS
                 color: Theme.textPrimary
             }
@@ -63,6 +65,8 @@ Item {
             Text {
                 objectName: "toastActionButton"
                 visible: root.actionText.length > 0
+                Accessible.role: Accessible.Button
+                Accessible.name: text
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.actionText
                 font.pixelSize: Theme.fontS

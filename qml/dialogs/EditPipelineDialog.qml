@@ -65,6 +65,7 @@ Popup {
             Text { text: qsTr("Name *"); font.pixelSize: Theme.fontXs; color: Theme.textSecondary }
             TextField {
                 id: nameField
+                Accessible.name: qsTr("Name")
                 width: parent.width; height: 36
                 color: Theme.textPrimary; placeholderTextColor: Theme.textDisabled
                 font.pixelSize: Theme.fontS; leftPadding: Theme.spaceM; selectionColor: Theme.accent
@@ -79,6 +80,7 @@ Popup {
             Text { text: qsTr("Description"); font.pixelSize: Theme.fontXs; color: Theme.textSecondary }
             TextField {
                 id: descField
+                Accessible.name: qsTr("Description")
                 width: parent.width; height: 36
                 placeholderText: qsTr("Optional description")
                 color: Theme.textPrimary; placeholderTextColor: Theme.textDisabled
@@ -132,6 +134,8 @@ Popup {
                 width: parent.width
 
                 Rectangle {
+                    Accessible.role: Accessible.Button
+                    Accessible.name: qsTr("Save")
                     width: 80; height: 32; radius: Theme.radiusS
                     color: saveMouse.containsMouse ? Qt.darker(Theme.accent, 1.1) : Theme.accent
                     enabled: nameField.text.trim().length > 0
@@ -160,6 +164,8 @@ Popup {
                 }
 
                 Rectangle {
+                    Accessible.role: Accessible.Button
+                    Accessible.name: qsTr("Cancel")
                     width: 80; height: 32; radius: Theme.radiusS
                     color: cancelMouse.containsMouse ? Theme.surfaceHover : "transparent"
                     border.color: Theme.border

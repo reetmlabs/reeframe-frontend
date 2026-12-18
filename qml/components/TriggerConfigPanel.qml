@@ -203,6 +203,7 @@ Rectangle {
                     }
                     ComboBox {
                         id: triggerTypeCombo
+                        Accessible.name: qsTr("Trigger type")
                         width: parent.width - 72 - Theme.spaceS
                         height: 28
                         model: panelRoot.triggerTypeOptions

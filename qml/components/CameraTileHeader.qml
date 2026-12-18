@@ -79,6 +79,8 @@ Item {
 
             TblIcon {
                 visible: root.showExpand
+                Accessible.role: Accessible.Button
+                Accessible.name: qsTr("Expand")
                 source: "qrc:/tb/arrows-maximize.svg"
                 color: Theme.textSecondary
                 size: 16
@@ -94,6 +96,8 @@ Item {
             TblIcon {
                 objectName: "closeButtonIcon"
                 visible: root.showClose
+                Accessible.role: Accessible.Button
+                Accessible.name: qsTr("Close")
                 source: "qrc:/tb/x.svg"
                 color: Theme.textSecondary
                 size: 16

@@ -55,6 +55,8 @@ void TestSetup::qmlEngineAvailable(QQmlEngine* engine) {
         m_pipelineModel = new PipelineModel(m_siteManager, this);
         m_pipelineGraphModel = new PipelineGraphModel(m_siteManager, this);
         m_runModel = new RunModel(m_siteManager, this);
+        QObject::connect(m_pipelineModel, &PipelineModel::triggered, m_runModel,
+                         &RunModel::pipelineTriggered);
         m_recordingModel = new RecordingModel(m_siteManager, this);
         m_eventModel = new EventModel(m_siteManager, this);
         m_exportModel = new ExportModel(m_siteManager, this);

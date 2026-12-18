@@ -8,6 +8,8 @@ import QtQuick.Controls.Basic
 // Indented one level deeper than NavItem (spaceM indent + spaceXl icon slot).
 Rectangle {
     id: root
+    Accessible.role: Accessible.Button
+    Accessible.name: root.label
 
     property string label:    ""
     property string iconText: ""

@@ -14,6 +14,12 @@
 
 ### Fixed
 
+- A wrong password on the sign-in screen shows the backend's message, such
+  as "invalid username or password", instead of nothing.
+- A camera dragged onto the matrix shows its name and recording badge on
+  the tile right away.
+- Triggering a pipeline lists its new run in Run History without reopening
+  the pipeline.
 - Run history, Run Detail and the pipeline list show their times again,
   such as run durations and a pipeline's creation date, which read as
   "1 Jan 1970". The backend sends them as RFC 3339 strings, which were read

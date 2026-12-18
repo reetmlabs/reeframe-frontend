@@ -278,6 +278,7 @@ Rectangle {
                 ComboBox {
                     id: cameraCombo
                     objectName: "recordingsPanelCameraCombo"
+                    Accessible.name: qsTr("Camera")
                     visible: root.separateSelection
                     width: parent.width
                     height: 26
@@ -413,6 +414,8 @@ Rectangle {
             ListView {
                 id: dayList
                 objectName: "recordingsPanelDayList"
+                Accessible.role: Accessible.List
+                Accessible.name: qsTr("Recording days")
                 visible: root.activeCameraId.length > 0
                 anchors {
                     left: parent.left; right: parent.right
@@ -452,6 +455,9 @@ Rectangle {
                         id: dayHeader
                         width: parent.width
                         height: 52
+                        Accessible.role: Accessible.ListItem
+                        Accessible.name: root.formatDayLabel(dayRow.modelData.date)
+                        Accessible.description: root.formatCoverage(dayRow.modelData.totalCoverageSecs)
                         color: dayHeaderMouse.containsMouse ? Theme.surfaceHover
                              : dayRow.index % 2 === 0 ? "transparent" : Qt.rgba(1, 1, 1, 0.02)
 
@@ -505,6 +511,8 @@ Rectangle {
 
                             TblIcon {
                                 objectName: "recordingsPanelDayExpandButton_" + dayRow.index
+                                Accessible.role: Accessible.Button
+                                Accessible.name: dayRow.expanded ? qsTr("Hide sessions") : qsTr("Show sessions")
                                 source: dayRow.expanded ? "qrc:/tb/chevron-down.svg" : "qrc:/tb/chevron-right.svg"
                                 size: 14
                                 color: expandMouse.containsMouse ? Theme.textPrimary : Theme.textSecondary
@@ -524,6 +532,8 @@ Rectangle {
 
                                 TblIcon {
                                     objectName: "recordingsPanelDayDownloadButton_" + dayRow.index
+                                    Accessible.role: Accessible.Button
+                                    Accessible.name: qsTr("Export day")
                                     visible: !dayRow.exportBusy
                                     source: "qrc:/tb/download.svg"
                                     size: 16
@@ -546,6 +556,8 @@ Rectangle {
 
                                 Text {
                                     objectName: "recordingsPanelDayExportStatus_" + dayRow.index
+                                    Accessible.role: Accessible.StaticText
+                                    Accessible.name: text
                                     visible: dayRow.exportBusy && ExportModel.status !== "completed"
                                     anchors.centerIn: parent
                                     text: ExportModel.status === "failed" ? qsTr("Failed") : qsTr("Exporting…")
@@ -555,6 +567,8 @@ Rectangle {
 
                                 Text {
                                     objectName: "recordingsPanelDayExportSaveButton_" + dayRow.index
+                                    Accessible.role: Accessible.Button
+                                    Accessible.name: text
                                     visible: dayRow.exportBusy && ExportModel.status === "completed"
                                     anchors.centerIn: parent
                                     text: qsTr("Save…")

@@ -61,6 +61,7 @@ Popup {
 
             TextField {
                 id: urlField
+                Accessible.name: qsTr("Coordinator URL")
                 objectName: "coordinatorUrlField"
                 width: parent.width
                 height: 36
@@ -87,6 +88,8 @@ Popup {
                 width: parent.width
 
                 Rectangle {
+                    Accessible.role: Accessible.Button
+                    Accessible.name: qsTr("Add")
                     objectName: "addCoordinatorConfirmButton"
                     width: 80
                     height: 32
@@ -117,6 +120,8 @@ Popup {
                 }
 
                 Rectangle {
+                    Accessible.role: Accessible.Button
+                    Accessible.name: qsTr("Cancel")
                     width: 80
                     height: 32
                     radius: Theme.radiusS

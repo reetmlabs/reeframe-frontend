@@ -54,6 +54,8 @@ Item {
         }
 
         Rectangle {
+            Accessible.role: Accessible.Button
+            Accessible.name: qsTr("+ Add Destination")
             width: 130; height: 30; radius: Theme.radiusS
             color: addMouse.containsMouse ? Qt.darker(Theme.accent, 1.1) : Theme.accent
             anchors { right: parent.right; rightMargin: Theme.spaceL; verticalCenter: parent.verticalCenter }

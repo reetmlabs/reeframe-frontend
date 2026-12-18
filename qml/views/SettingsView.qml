@@ -184,6 +184,10 @@ Item {
 
                         width: 100
                         height: 36
+                        Accessible.role: Accessible.PageTab
+                        Accessible.name: modelData
+                        Accessible.selectable: true
+                        Accessible.selected: root.currentTab === index
 
                         Rectangle {
                             anchors.bottom: parent.bottom
@@ -240,6 +244,7 @@ Item {
 
                     ToggleSwitch {
                         id: showCloseToggle
+                        Accessible.name: qsTr("Show close button")
 
                         anchors.verticalCenter: parent.verticalCenter
                         checked: root.d_headerShowClose
@@ -261,6 +266,7 @@ Item {
 
                     ToggleSwitch {
                         id: showExpandToggle
+                        Accessible.name: qsTr("Show expand button")
 
                         anchors.verticalCenter: parent.verticalCenter
                         checked: root.d_headerShowExpand
@@ -788,6 +794,9 @@ Item {
                     Text {
                         objectName: "aboutVersionText"
                         text: Qt.application.version
+                        Accessible.role: Accessible.StaticText
+                        Accessible.name: qsTr("Version")
+                        Accessible.description: text
                         font.pixelSize: Theme.fontS
                         color: Theme.textSecondary
                         anchors.verticalCenter: parent.verticalCenter
@@ -825,6 +834,9 @@ Item {
                             required property string siteVersion
 
                             objectName: "aboutSiteRow_" + siteId
+                            Accessible.role: Accessible.StaticText
+                            Accessible.name: siteName
+                            Accessible.description: siteVersion.length > 0 ? siteVersion : qsTr("Not connected")
                             width: parent.width
                             spacing: Theme.spaceM
 
@@ -915,6 +927,8 @@ Item {
             spacing: Theme.spaceS
 
             Rectangle {
+                Accessible.role: Accessible.Button
+                Accessible.name: qsTr("Cancel")
                 width: 80
                 height: 32
                 radius: Theme.radiusS
@@ -945,6 +959,8 @@ Item {
             }
 
             Rectangle {
+                Accessible.role: Accessible.Button
+                Accessible.name: qsTr("Apply")
                 width: 80
                 height: 32
                 radius: Theme.radiusS

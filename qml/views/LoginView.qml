@@ -57,6 +57,8 @@ Item {
 
         Text {
             text: qsTr("Sign in to %1").arg(root.siteName)
+            Accessible.role: Accessible.Heading
+            Accessible.name: text
             font.pixelSize: Theme.fontL
             font.weight: Font.Medium
             color: Theme.textPrimary
@@ -68,6 +70,7 @@ Item {
         TextField {
             id: usernameField
             objectName: "loginUsernameField"
+            Accessible.name: qsTr("Username")
             width: parent.width; height: 36
             placeholderText: qsTr("Username")
             color: Theme.textPrimary; placeholderTextColor: Theme.textDisabled
@@ -84,6 +87,7 @@ Item {
         TextField {
             id: passwordField
             objectName: "loginPasswordField"
+            Accessible.name: qsTr("Password")
             width: parent.width; height: 36
             placeholderText: qsTr("Password")
             echoMode: TextInput.Password
@@ -100,6 +104,8 @@ Item {
 
         Text {
             objectName: "loginErrorText"
+            Accessible.role: Accessible.AlertMessage
+            Accessible.name: text
             visible: root.errorMessage.length > 0
             text: root.errorMessage
             color: Theme.error
