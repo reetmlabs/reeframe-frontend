@@ -277,6 +277,8 @@ Item {
                 readonly property bool fullyExpanded: rowItem.expanded && height === detailContent.implicitHeight
                 width: parent.width
                 height: rowItem.expanded ? detailContent.implicitHeight : 0
+                // Hidden once collapsed, so screen readers skip its controls.
+                visible: height > 0
                 clip: true
                 color: Theme.surface
                 border.color: rowItem.expanded ? Theme.border : "transparent"

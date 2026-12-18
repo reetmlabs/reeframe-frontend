@@ -89,6 +89,7 @@ Column {
     Item {
         width: parent.width
         height: root.expanded ? outputArea.implicitHeight + Theme.spaceM * 2 : 0
+        visible: height > 0
         clip: true
 
         Behavior on height { NumberAnimation { duration: Theme.durationFast; easing.type: Easing.OutCubic } }
