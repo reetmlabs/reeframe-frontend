@@ -11,7 +11,7 @@
 namespace {
 
 QByteArray httpResponse(int status, const QByteArray& body) {
-    const QByteArray reason = status == 200 ? "OK" : "Unauthorized";
+    const QByteArray reason = status == 200 ? "OK" : status == 404 ? "Not Found" : "Unauthorized";
     return "HTTP/1.1 " + QByteArray::number(status) + " " + reason +
            "\r\n"
            "Content-Type: application/json\r\n"
@@ -72,6 +72,14 @@ QByteArray FakeBackendServer::respond(const QByteArray& path) {
     }
     ++m_requestCount;
     emit requestCountChanged();
+    if (m_routeResponses.contains(QString::fromUtf8(path)))
+        return httpResponse(200, m_routeResponses.value(QString::fromUtf8(path)));
+    if (path == "/restream/credentials" && m_acceptsTokens) {
+        if (m_restreamPassword.isEmpty())
+            return httpResponse(404, R"({"error":"not found"})");
+        const QJsonObject body{{"username", "restream"}, {"password", m_restreamPassword}};
+        return httpResponse(200, QJsonDocument(body).toJson(QJsonDocument::Compact));
+    }
     if (path != "/auth/refresh") {
         return m_acceptsTokens ? httpResponse(200, "[]")
                                : httpResponse(401, R"({"error":"unauthorized"})");
