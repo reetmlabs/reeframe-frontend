@@ -387,6 +387,8 @@ qt_add_executable(reeframe-fe-qmltests
     tests/cpp/TestSetup.cpp
     tests/cpp/FakeBackendServer.h
     tests/cpp/FakeBackendServer.cpp
+    tests/cpp/FakeBackendStore.h
+    tests/cpp/FakeBackendStore.cpp
     tests/cpp/TestFactory.h
     tests/cpp/TestFactory.cpp
     tests/cpp/TestFiles.h

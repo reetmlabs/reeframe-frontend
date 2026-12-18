@@ -1,0 +1,75 @@
+// SPDX-FileCopyrightText: 2026 Reeframe contributors
+// SPDX-License-Identifier: Apache-2.0
+
+#pragma once
+#include <QByteArray>
+#include <QHash>
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QSet>
+#include <QString>
+
+// In-memory backend API for end-to-end tests, loaded from a scenario JSON
+// file (see tests/e2e/scenario.json). Collections such as /cameras or
+// /pipelines/p1/nodes support list, get, create, patch and delete, so what
+// the app saves is what it reads back. Routes with their own behavior (auth,
+// restream, recordings, export, runs) are handled before the generic ones.
+// GET /__fake/requests returns every request seen so far, for assertions.
+// Like the real backend, it answers 401 to requests without a token it issued.
+class FakeBackendStore {
+  public:
+    struct Response {
+        int status = 200;
+        QByteArray body;
+        QByteArray contentType = "application/json";
+    };
+
+    // Returns false and sets error if the file can't be read or parsed.
+    bool load(const QString& scenarioPath, QString* error);
+    // The base URL download links in export jobs point at.
+    void setBaseUrl(const QString& baseUrl) { m_baseUrl = baseUrl; }
+
+    // authorization is the request's Authorization header. Every route but
+    // /health, /auth/* and /__fake/* needs a token this store issued.
+    Response handle(const QByteArray& method, const QByteArray& target, const QByteArray& body,
+                    const QByteArray& authorization);
+
+  private:
+    Response handleAuth(const QString& path, const QJsonObject& body);
+    Response handleCamera(const QByteArray& method, const QStringList& parts,
+                          const QHash<QString, QString>& query);
+    Response handlePipeline(const QByteArray& method, const QStringList& parts,
+                            const QJsonObject& body);
+    Response handleExport(const QByteArray& method, const QStringList& parts,
+                          const QJsonObject& body);
+    Response handleCollection(const QByteArray& method, const QString& path,
+                              const QJsonObject& body);
+
+    QString issueToken();
+    QString nextId(const QString& prefix);
+    // Index of the item with this id in the collection, or -1.
+    int indexOf(const QString& collection, const QString& id) const;
+    bool isCollection(const QString& path) const;
+
+    static Response json(int status, const QJsonValue& value);
+    static Response notFound();
+    // Replaces {{now}}, {{now-SECONDS}}, {{now+SECONDS}} and {{date-DAYS}}
+    // in every string, so recordings and runs stay recent.
+    static QJsonValue resolveTimes(const QJsonValue& value);
+
+    QString m_baseUrl;
+    QString m_username;
+    QString m_password;
+    QJsonObject m_health;
+    QJsonArray m_settings;
+    QHash<QString, QJsonArray> m_collections;
+    QHash<QString, QJsonArray> m_recordings;
+    QHash<QString, QJsonArray> m_dailySummaries;
+    QHash<QString, QJsonArray> m_events;
+    QHash<QString, QJsonObject> m_runDetails;
+    QHash<QString, QJsonObject> m_exportJobs;
+    QJsonArray m_requests;
+    QSet<QString> m_issuedTokenSet;
+    int m_idCounter = 0;
+    int m_issuedTokens = 0;
+};
