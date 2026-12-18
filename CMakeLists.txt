@@ -95,6 +95,9 @@ qt_add_qml_module(reeframe-fe-core
     VERSION 1.0
     # Ends in the URI so qmllint and qmlls find the module's qmldir.
     OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/Reeframe"
+    # Lets qmllint resolve the QtQuick and QtCore types the C++ types use,
+    # such as QColor.
+    DEPENDENCIES QtQuick
     QML_FILES
         qml/Main.qml
         qml/App.qml
