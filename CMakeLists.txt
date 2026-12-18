@@ -408,6 +408,18 @@ target_compile_definitions(reeframe-fe-qmltests PRIVATE
 
 add_test(NAME qml_tests COMMAND reeframe-fe-qmltests)
 
+# Backend stand-in for the end-to-end tests under tests/e2e/. Test-only,
+# never installed.
+qt_add_executable(reeframe-fe-fakebackend
+    tests/e2e/fakebackend_main.cpp
+    tests/cpp/FakeBackendServer.h
+    tests/cpp/FakeBackendServer.cpp
+    tests/cpp/FakeBackendStore.h
+    tests/cpp/FakeBackendStore.cpp
+)
+target_include_directories(reeframe-fe-fakebackend PRIVATE tests/cpp)
+target_link_libraries(reeframe-fe-fakebackend PRIVATE Qt6::Core Qt6::Network)
+
 # reeframe-fe-core's "Reeframe" QML module is a static plugin because it's
 # built as its own library target, so each executable that links it (the
 # desktop app and the test runner) must import the plugin itself.
