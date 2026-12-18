@@ -58,11 +58,11 @@ Rectangle {
     // so the two directions can't drift apart.
     readonly property var renderNotificationFormats: ["text", "html", "markdown"]
     readonly property var snapshotFormats: ["jpeg", "png"]
-    readonly property var transcodeCodecs: ["h264", "h265", "vp9", "av1"]
+    readonly property var transcodeCodecs: ["h264", "av1"]
     // "" (Auto) means no resolution override: cfg.resolution is omitted entirely.
     readonly property var transcodeResolutions: ["", "3840x2160", "2560x1440", "1920x1080", "1280x720", "854x480"]
     readonly property var transcodePresets: ["ultrafast", "fast", "medium", "slow"]
-    readonly property var videoOutputFormats: ["mp4", "mkv"]
+    readonly property var videoOutputFormats: ["mp4"]
     readonly property var watermarkPositions: ["top_left", "top_right", "bottom_left", "bottom_right", "center"]
     readonly property var mergeClipsOrders: ["chronological", "reverse_chronological"]
     readonly property var mergeClipsGapFills: ["black_frame", "freeze", "skip"]
@@ -688,8 +688,9 @@ Rectangle {
 
                 FormCombo {
                     id: tcCodecCombo
+                    objectName: "nodeConfigTranscodeCodecCombo"
                     label: qsTr("Codec")
-                    model: ["H.264", "H.265", "VP9", "AV1"]
+                    model: ["H.264", "AV1"]
                 }
                 FormSpin { id: tcBitrateBox; label: qsTr("Bitrate (kbps)"); from: 100; to: 100000 }
                 FormCombo {
@@ -706,8 +707,9 @@ Rectangle {
                 }
                 FormCombo {
                     id: tcFormatCombo
+                    objectName: "nodeConfigTranscodeFormatCombo"
                     label: qsTr("Output format")
-                    model: ["mp4", "mkv"]
+                    model: ["mp4"]
                 }
             }
 
@@ -746,8 +748,9 @@ Rectangle {
                 }
                 FormCombo {
                     id: mcFormatCombo
+                    objectName: "nodeConfigMergeClipsFormatCombo"
                     label: qsTr("Output format")
-                    model: ["mp4", "mkv"]
+                    model: ["mp4"]
                 }
             }
 
