@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #pragma once
+#include "QmlInstance.h"
+#include <QtQml/qqmlregistration.h>
 #include <QAbstractListModel>
 #include <QHash>
 #include <QList>
@@ -25,6 +27,8 @@ struct CoordinatorConnection {
 // Coordinator.
 class CoordinatorManager : public QAbstractListModel {
     Q_OBJECT
+    QML_ELEMENT
+    QML_SINGLETON
     Q_PROPERTY(int count READ rowCount NOTIFY countChanged)
     Q_PROPERTY(bool isCoordinatorMode READ isCoordinatorMode NOTIFY countChanged)
     // For UI that needs to offer "sign in" independent of whether
@@ -33,6 +37,11 @@ class CoordinatorManager : public QAbstractListModel {
     Q_PROPERTY(bool hasUnsignedConnection READ hasUnsignedConnection NOTIFY sessionsChanged)
 
   public:
+
+    // QML's CoordinatorManager singleton is the instance main() created.
+
+    static CoordinatorManager* create(QQmlEngine*, QJSEngine*) { return QmlInstance<CoordinatorManager>::get(); }
+
     enum Role {
         UrlRole = Qt::UserRole + 1,
         HasSessionRole,

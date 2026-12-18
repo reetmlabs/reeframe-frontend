@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #pragma once
+#include "QmlInstance.h"
+#include <QtQml/qqmlregistration.h>
 #include "ApiTypes.h"
 #include <QAbstractListModel>
 #include <QList>
@@ -14,6 +16,8 @@ class BackendClient;
 
 class CameraModel : public QAbstractListModel {
     Q_OBJECT
+    QML_ELEMENT
+    QML_SINGLETON
     Q_PROPERTY(bool loading READ loading NOTIFY loadingChanged)
     // The active site's backend rejects every token this app can get for it.
     Q_PROPERTY(bool authRejected READ authRejected NOTIFY authRejectedChanged)
@@ -23,6 +27,9 @@ class CameraModel : public QAbstractListModel {
     Q_PROPERTY(int refreshIntervalMs READ refreshIntervalMs WRITE setRefreshIntervalMs NOTIFY
                    refreshIntervalMsChanged)
   public:
+    // QML's CameraModel singleton is the instance main() created.
+    static CameraModel* create(QQmlEngine*, QJSEngine*) { return QmlInstance<CameraModel>::get(); }
+
     enum Role {
         CameraIdRole = Qt::UserRole + 1,
         CameraNameRole,

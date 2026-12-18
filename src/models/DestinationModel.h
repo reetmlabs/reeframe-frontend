@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #pragma once
+#include "QmlInstance.h"
+#include <QtQml/qqmlregistration.h>
 #include "ApiTypes.h"
 #include <QAbstractListModel>
 #include <QList>
@@ -13,9 +15,14 @@ class SiteManager;
 
 class DestinationModel : public QAbstractListModel {
     Q_OBJECT
+    QML_ELEMENT
+    QML_SINGLETON
     Q_PROPERTY(bool loading READ loading NOTIFY loadingChanged)
     Q_PROPERTY(int count READ rowCount NOTIFY countChanged)
   public:
+    // QML's DestinationModel singleton is the instance main() created.
+    static DestinationModel* create(QQmlEngine*, QJSEngine*) { return QmlInstance<DestinationModel>::get(); }
+
     enum Role {
         DestIdRole = Qt::UserRole + 1,
         DestNameRole,

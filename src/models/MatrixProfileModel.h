@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #pragma once
+#include "QmlInstance.h"
+#include <QtQml/qqmlregistration.h>
 #include <QAbstractListModel>
 #include <QList>
 #include <QString>
@@ -28,6 +30,8 @@ struct MatrixProfile {
 
 class MatrixProfileModel : public QAbstractListModel {
     Q_OBJECT
+    QML_ELEMENT
+    QML_SINGLETON
     Q_PROPERTY(int activeProfileIndex READ activeProfileIndex WRITE setActiveProfileIndex NOTIFY
                    activeProfileChanged)
     Q_PROPERTY(QString activeProfileId READ activeProfileId NOTIFY activeProfileChanged)
@@ -36,6 +40,9 @@ class MatrixProfileModel : public QAbstractListModel {
     Q_PROPERTY(QVariantList activeTiles READ activeTiles NOTIFY activeTilesChanged)
     Q_PROPERTY(int maxActiveStreams READ maxActiveStreams CONSTANT)
   public:
+    // QML's MatrixProfileModel singleton is the instance main() created.
+    static MatrixProfileModel* create(QQmlEngine*, QJSEngine*) { return QmlInstance<MatrixProfileModel>::get(); }
+
     enum Role {
         ProfileIdRole = Qt::UserRole + 1,
         ProfileNameRole,

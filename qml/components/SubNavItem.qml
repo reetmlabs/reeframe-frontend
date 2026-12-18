@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import QtQuick
-import QtQuick.Controls.Basic
 
 // Sub-level nav entry, always hidden when the sidebar is collapsed.
 // Indented one level deeper than NavItem (spaceM indent + spaceXl icon slot).

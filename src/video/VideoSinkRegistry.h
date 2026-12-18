@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #pragma once
+#include "QmlInstance.h"
+#include <QtQml/qqmlregistration.h>
 #include <QHash>
 #include <QObject>
 #include <QPointer>
@@ -13,7 +15,12 @@
 // reclaim the display.
 class VideoSinkRegistry : public QObject {
     Q_OBJECT
+    QML_ELEMENT
+    QML_SINGLETON
   public:
+    // QML's VideoSinkRegistry singleton is the instance main() created.
+    static VideoSinkRegistry* create(QQmlEngine*, QJSEngine*) { return QmlInstance<VideoSinkRegistry>::get(); }
+
     explicit VideoSinkRegistry(QObject* parent = nullptr);
 
     Q_INVOKABLE void registerSink(const QString& cameraId, QObject* sink);

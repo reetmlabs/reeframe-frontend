@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #pragma once
+#include "QmlInstance.h"
+#include <QtQml/qqmlregistration.h>
 #include "ApiTypes.h"
 #include <QAbstractListModel>
 #include <QList>
@@ -14,9 +16,14 @@ class SiteManager;
 
 class RunModel : public QAbstractListModel {
     Q_OBJECT
+    QML_ELEMENT
+    QML_SINGLETON
     Q_PROPERTY(bool loading READ loading NOTIFY loadingChanged)
     Q_PROPERTY(int count READ rowCount NOTIFY countChanged)
   public:
+    // QML's RunModel singleton is the instance main() created.
+    static RunModel* create(QQmlEngine*, QJSEngine*) { return QmlInstance<RunModel>::get(); }
+
     enum Role {
         RunIdRole = Qt::UserRole + 1,
         RunStatusRole,

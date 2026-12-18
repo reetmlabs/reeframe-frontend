@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Mohammad Armoun
 // SPDX-License-Identifier: Apache-2.0
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls.Basic
 
@@ -267,8 +269,8 @@ Rectangle {
 
                 onEditingFinished: {
                     const t = text.trim()
-                    if (t !== "" && nodeData.id)
-                        PipelineGraphModel.updateNodeLabel(nodeData.id, t)
+                    if (t !== "" && panelRoot.nodeData.id)
+                        PipelineGraphModel.updateNodeLabel(panelRoot.nodeData.id, t)
                 }
             }
         }
@@ -296,7 +298,7 @@ Rectangle {
                         width: 72; anchors.verticalCenter: parent.verticalCenter
                     }
                     Text {
-                        text: dagNodeType === "device_control" ? qsTr("Device control") : qsTr("Action")
+                        text: panelRoot.dagNodeType === "device_control" ? qsTr("Device control") : qsTr("Action")
                         font.pixelSize: Theme.fontXs; color: Theme.textSecondary
                     }
                 }
@@ -445,6 +447,7 @@ Rectangle {
             // no built-in autocomplete widget, so this filters a plain
             // TextField's input against CameraModel.searchableEntries()).
             component FormCameraCombo: Item {
+                id: cameraCombo
                 property alias label: lbl.text
                 property string cameraId: ""
 
@@ -457,8 +460,7 @@ Rectangle {
                 // refresh()/createCamera()/deleteCamera() only bump count, not
                 // a dedicated signal.
                 readonly property var cameraOptions: {
-                    const _trackCount = CameraModel.count
-                    return CameraModel.searchableEntries()
+                    return CameraModel.count >= 0 ? CameraModel.searchableEntries() : []
                 }
 
                 readonly property var filteredOptions: {
@@ -510,7 +512,7 @@ Rectangle {
                             resultsPopup.open()
                         } else {
                             resultsPopup.close()
-                            text = nameFor(cameraId)
+                            text = cameraCombo.nameFor(cameraCombo.cameraId)
                         }
                     }
                     onTextEdited: resultsPopup.open()
@@ -527,15 +529,16 @@ Rectangle {
 
                     contentItem: ListView {
                         id: resultsList
-                        model: filteredOptions
+                        model: cameraCombo.filteredOptions
                         clip: true
                         delegate: Rectangle {
+                            id: option
                             required property var modelData
                             width: ListView.view.width; height: 28
                             color: hoverArea.containsMouse ? Theme.surfaceHover : "transparent"
                             Text {
                                 anchors { left: parent.left; leftMargin: Theme.spaceS; right: parent.right; rightMargin: Theme.spaceS; verticalCenter: parent.verticalCenter }
-                                text: modelData.subtitle ? (modelData.name + "  ·  " + modelData.subtitle) : modelData.name
+                                text: option.modelData.subtitle ? (option.modelData.name + "  ·  " + option.modelData.subtitle) : option.modelData.name
                                 font.pixelSize: Theme.fontXs; color: Theme.textPrimary
                                 elide: Text.ElideRight
                             }
@@ -544,10 +547,10 @@ Rectangle {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 onClicked: {
-                                    cameraId = modelData.id
-                                    searchField.text = modelData.name
+                                    cameraCombo.cameraId = option.modelData.id
+                                    searchField.text = option.modelData.name
                                     resultsPopup.close()
-                                    committed()
+                                    cameraCombo.committed()
                                 }
                             }
                         }

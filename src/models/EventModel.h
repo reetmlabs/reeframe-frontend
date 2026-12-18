@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #pragma once
+#include "QmlInstance.h"
+#include <QtQml/qqmlregistration.h>
 #include <QJsonDocument>
 #include <QObject>
 #include <QString>
@@ -17,7 +19,12 @@ class SiteManager;
 // TimelineBar.qml's event-marker wiring.
 class EventModel : public QObject {
     Q_OBJECT
+    QML_ELEMENT
+    QML_SINGLETON
   public:
+    // QML's EventModel singleton is the instance main() created.
+    static EventModel* create(QQmlEngine*, QJSEngine*) { return QmlInstance<EventModel>::get(); }
+
     explicit EventModel(SiteManager* siteManager, QObject* parent = nullptr);
 
     // from/to are RFC 3339 timestamps. cameraId is echoed back on both
