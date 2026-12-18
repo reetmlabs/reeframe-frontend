@@ -230,16 +230,9 @@ qml/views/LoginView.qml: onSessionChanged
 qml/views/LoginView.qml: onSignInFailed
 qml/views/MatrixView.qml: <anonymous>
 qml/views/MatrixView.qml: <anonymous>
-qml/views/MatrixView.qml: onBackendRecovered
-qml/views/MatrixView.qml: onModelReset
-qml/views/MatrixView.qml: onRecordingStateChanged
-qml/views/MatrixView.qml: onRestreamStartFailed
-qml/views/MatrixView.qml: onRestreamStateChanged
 qml/views/MatrixView.qml: open
 qml/views/MatrixView.qml: openForCreate
 qml/views/MatrixView.qml: openForRename
-qml/views/MatrixView.qml: syncCamData
-qml/views/MatrixView.qml: syncRestreamUrl
 qml/views/PipelineEditorView.qml: handleDeleteKey
 qml/views/PipelineEditorView.qml: onLoadFailed
 qml/views/PipelineEditorView.qml: onSaveFailed
