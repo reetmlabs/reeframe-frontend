@@ -5,11 +5,11 @@ import QtQuick
 import QtTest
 import Reeframe
 
-// The backend sends run and node times as RFC 3339 strings. RunModel turns
-// them into Unix seconds, which the run views format.
+// The backend sends its times as RFC 3339 strings. The models turn them into
+// Unix seconds, which the views format.
 TestCase {
     id: testCase
-    name: "RunTimestamps"
+    name: "BackendTimestamps"
     when: windowShown
 
     function clearAllConnections() {
@@ -23,7 +23,7 @@ TestCase {
         const url = "http://127.0.0.1:1/coord-" + Date.now() + "-" + Math.random();
         CoordinatorManager.addConnection(url);
         const beId = "qmltest-be-" + Date.now() + "-" + Math.random();
-        SiteManager.seedRemoteSiteForTest(url, beId, "Run Timestamps", EmptyBackend.url);
+        SiteManager.seedRemoteSiteForTest(url, beId, "Backend Timestamps", EmptyBackend.url);
         SiteManager.activeSiteIndex = SiteManager.siteIndexById(beId);
         RunModel.clearTestRuns();
     }
@@ -66,5 +66,19 @@ TestCase {
         const node = RunModel.nodeResultsForRun("rt1")[0];
         compare(node.startedAt, t0 + 1);
         compare(node.completedAt, t0 + 13);
+    }
+
+    function test_pipelineTimesBecomeUnixSeconds() {
+        EmptyBackend.setRouteResponse("/pipelines", JSON.stringify([{
+            id: "pt-created", name: "Dated", description: "", pipeline_type: "event",
+            enabled: false, params: {}, validation_error_count: 0, validation_warning_count: 0,
+            created_at: "2026-12-18T14:57:47.5+00:00", updated_at: "2026-12-18T15:57:47Z"
+        }]));
+        PipelineModel.refresh();
+        tryVerify(() => PipelineModel.pipelineById("pt-created").pipelineId === "pt-created", 3000);
+        const t0 = Date.UTC(2026, 11, 18, 14, 57, 47) / 1000;
+        const pipeline = PipelineModel.pipelineById("pt-created");
+        compare(pipeline.pipelineCreatedAt, t0);
+        compare(pipeline.pipelineUpdatedAt, t0 + 3600);
     }
 }

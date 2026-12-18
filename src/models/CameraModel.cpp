@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include "CameraModel.h"
+#include "JsonTime.h"
 #include "BackendClient.h"
 #include "LiveViewLogging.h"
 #include "RestreamAuth.h"
@@ -518,7 +519,7 @@ CameraDto CameraModel::fromJson(const QJsonObject& obj, const QString& nodeId) {
     cam.recording = obj["recording"].toBool();
     cam.subRestreamUrl = obj["sub_restream_url"].toString();
     cam.mainRestreamUrl = obj["main_restream_url"].toString();
-    cam.createdAt = obj["created_at"].toInteger();
+    cam.createdAt = epochSecondsFromJson(obj["created_at"]);
     cam.nodeId = nodeId;
     return cam;
 }
