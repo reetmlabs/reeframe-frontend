@@ -216,7 +216,7 @@ Item {
         }
 
         Component.onCompleted: {
-            sidebar.onNavigateTo.connect(function(url) {
+            sidebar.navigateTo.connect(function(url) {
                 if (url.toString().indexOf("MatrixView") !== -1)
                     stack.clear()
                 else if (stack.depth === 0)
@@ -224,7 +224,7 @@ Item {
                 else
                     stack.replace(url)
             })
-            matrixView.onRequestFullScreen.connect(function(params) {
+            matrixView.requestFullScreen.connect(function(params) {
                 root.openFullCameraView(params)
             })
             // The day row itself already called TimelineController.seekTo()
@@ -330,15 +330,17 @@ Item {
         onPipelineActivated: (pipelineId) => {
             sidebar.currentIndex = 1
             sidebar.navigateTo(Qt.resolvedUrl("views/PipelineListView.qml"))
-            if (stack.currentItem && stack.currentItem.expandPipeline)
-                stack.currentItem.expandPipeline(pipelineId)
+            const pipelines = stack.currentItem as PipelineListView
+            if (pipelines)
+                pipelines.expandPipeline(pipelineId)
         }
 
         onSourceActivated: (sourceId) => {
             sidebar.currentIndex = 2
             sidebar.navigateTo(Qt.resolvedUrl("views/SourceListView.qml"))
-            if (stack.currentItem && stack.currentItem.flashSource)
-                stack.currentItem.flashSource(sourceId)
+            const sources = stack.currentItem as SourceListView
+            if (sources)
+                sources.flashSource(sourceId)
         }
     }
 
