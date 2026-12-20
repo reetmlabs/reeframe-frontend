@@ -62,3 +62,13 @@ the same versions.
 - Files: `assets/icons/tabler/*.svg`
 
 The full license text is in `assets/icons/tabler/LICENSE`.
+
+## Inter
+
+- Website: https://rsms.me/inter
+- License: SIL Open Font License 1.1
+- Copyright (c) 2016 The Inter Project Authors
+- Files: `assets/fonts/Inter-Regular.ttf`, `assets/fonts/Inter-Medium.ttf`,
+  `assets/fonts/Inter-SemiBold.ttf` (version 4.1, unmodified)
+
+The full license text is in `assets/fonts/OFL.txt`.
