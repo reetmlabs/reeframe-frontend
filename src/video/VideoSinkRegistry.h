@@ -27,9 +27,12 @@ class VideoSinkRegistry : public QObject {
     Q_INVOKABLE void unregisterSink(const QString& cameraId, QObject* sink);
     Q_INVOKABLE QObject* sinkFor(const QString& cameraId) const;
     Q_INVOKABLE void notifyReleased(const QString& cameraId);
+    // How many cameras have a video sink, i.e. streams on screen.
+    int count() const { return int(m_sinks.size()); }
 
   signals:
     void released(const QString& cameraId);
+    void countChanged();
 
   private:
     QHash<QString, QPointer<QObject>> m_sinks;
