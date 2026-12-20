@@ -136,6 +136,7 @@ Item {
     }
 
     SettingsWindow { id: settingsWindow; objectName: "settingsWindow" }
+    ShortcutSheet { id: shortcutSheet; objectName: "shortcutSheet" }
 
     /* ----- Camera drag ghost -----
        Root-level so its coordinate space spans the whole window, crossing
@@ -242,6 +243,8 @@ Item {
                 commandPalette.open()
             else if (commandId === "settings.open")
                 settingsWindow.open()
+            else if (commandId === "shortcuts.open")
+                shortcutSheet.open()
         }
     }
 

@@ -9,12 +9,14 @@ import QtQuick.Controls.Basic
 AbstractButton {
     id: root
 
+    // Either a command, or a plain button with an icon name and a text.
     property CommandAction command: null
+    property string iconName: ""
     property bool showText: false
     property int iconSize: Theme.iconM
 
     text: command ? command.text : ""
-    enabled: command !== null && command.available
+    enabled: command === null || command.available
     checked: command !== null && command.checked
     focusPolicy: Qt.TabFocus
     hoverEnabled: true
@@ -46,7 +48,8 @@ AbstractButton {
 
             TblIcon {
                 anchors.verticalCenter: parent.verticalCenter
-                source: root.command ? root.command.iconSource : ""
+                source: root.command ? root.command.iconSource
+                      : root.iconName.length > 0 ? "qrc:/tb/" + root.iconName + ".svg" : ""
                 size: root.iconSize
                 color: !root.enabled ? Theme.textDisabled
                      : root.checked ? Theme.accent
@@ -66,6 +69,6 @@ AbstractButton {
 
     UiToolTip {
         visible: root.hovered && text.length > 0
-        text: root.command ? root.command.toolTip : ""
+        text: root.command ? root.command.toolTip : root.text
     }
 }

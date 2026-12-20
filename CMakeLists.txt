@@ -116,6 +116,7 @@ qt_add_qml_module(reeframe-fe-core
         qml/shell/ShellTopBar.qml
         qml/shell/AccountMenu.qml
         qml/shell/SettingsWindow.qml
+        qml/shell/ShortcutSheet.qml
         qml/areas/LiveArea.qml
         qml/areas/AutomationArea.qml
         qml/areas/SitesArea.qml
