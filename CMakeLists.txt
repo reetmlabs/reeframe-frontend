@@ -434,6 +434,7 @@ function(reeframe_add_unit_test name)
 endfunction()
 
 reeframe_add_unit_test(tst_SettingsViewModel)
+reeframe_add_unit_test(tst_ThemeManager)
 reeframe_add_unit_test(tst_MatrixViewModel)
 reeframe_add_unit_test(tst_PipelineListViewModel
     tests/cpp/FakeBackendServer.cpp tests/cpp/FakeBackendStore.cpp)

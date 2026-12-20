@@ -9,6 +9,7 @@
 #include <QQmlContext>
 #include <QQuickStyle>
 #include <QQuickWindow>
+#include <QScreen>
 #include <QTranslator>
 #include <QtQml/qqmlextensionplugin.h>
 
@@ -34,6 +35,7 @@ Q_IMPORT_QML_PLUGIN(ReeframePlugin)
 #include "SourceModel.h"
 #include "ThumbnailCache.h"
 #include "TileLayoutModel.h"
+#include "ThemeManager.h"
 #include "TrayManager.h"
 #include "VideoSinkRegistry.h"
 #include "WindowPrefs.h"
@@ -99,6 +101,12 @@ int main(int argc, char* argv[]) {
     if (translator.load(QLocale::system(), "reeframe-fe", "_", ":/i18n"))
         app.installTranslator(&translator);
 
+    // Sizes follow the screen the window is on; start from the primary one
+    // so the first frame is already right.
+    auto* theme = ThemeManager::instance();
+    if (QGuiApplication::primaryScreen())
+        theme->setScreenSize(QGuiApplication::primaryScreen()->size());
+
     QQmlApplicationEngine engine;
     engine.addImportPath(QLibraryInfo::path(QLibraryInfo::QmlImportsPath));
     QmlInstance<ThumbnailCache>::set(thumbnailCache);
@@ -126,6 +134,10 @@ int main(int argc, char* argv[]) {
     auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
     if (window) {
         window->setIcon(appIcon);
+        QObject::connect(window, &QWindow::screenChanged, theme, [theme](QScreen* screen) {
+            if (screen)
+                theme->setScreenSize(screen->size());
+        });
         auto* tray = new TrayManager(window, &app);
         Q_UNUSED(tray)
     }

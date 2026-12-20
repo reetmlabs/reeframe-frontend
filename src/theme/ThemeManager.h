@@ -4,224 +4,229 @@
 #pragma once
 #include <QColor>
 #include <QObject>
+#include <QSize>
 #include <QStringList>
-#include <QVariantMap>
 #include <QtQml/qqml.h>
 
 // Exposed to QML as the singleton "Theme".
-// Spacing, radius, font, and duration tokens are design constants.
+//
+// Colors come from one of three palettes (dark, light, high-contrast).
+// Every size (spacing, fonts, radii, bars, panels) is a base value times
+// `scale`, so the same layout stays readable from a laptop to a large monitor.
+// `scale` is the screen's own factor (from its logical size) times the
+// interface size the user picked.
 class ThemeManager : public QObject {
     Q_OBJECT
     QML_NAMED_ELEMENT(Theme)
     QML_SINGLETON
 
-    // - Surfaces -
-    Q_PROPERTY(QColor surface READ surface WRITE setSurface NOTIFY surfaceChanged)
-    Q_PROPERTY(QColor surfaceAlt READ surfaceAlt WRITE setSurfaceAlt NOTIFY surfaceAltChanged)
-    Q_PROPERTY(
-        QColor surfaceHover READ surfaceHover WRITE setSurfaceHover NOTIFY surfaceHoverChanged)
-    Q_PROPERTY(QColor surfaceCard READ surfaceCard WRITE setSurfaceCard NOTIFY surfaceCardChanged)
+#define THEME_COLOR(name) Q_PROPERTY(QColor name READ name NOTIFY themeChanged)
+    // Surfaces
+    THEME_COLOR(bgApp)
+    THEME_COLOR(bgPanel)
+    THEME_COLOR(bgWork)
+    THEME_COLOR(bgRaised)
+    THEME_COLOR(bgHover)
+    THEME_COLOR(bgSelected)
+    THEME_COLOR(bgVideo)
+    // Lines
+    THEME_COLOR(border)
+    THEME_COLOR(borderStrong)
+    // Text
+    THEME_COLOR(textPrimary)
+    THEME_COLOR(textSecondary)
+    THEME_COLOR(textTertiary)
+    THEME_COLOR(textDisabled)
+    THEME_COLOR(textOnAccent)
+    // Accent and status
+    THEME_COLOR(accent)
+    THEME_COLOR(accentFill)
+    THEME_COLOR(focus)
+    THEME_COLOR(danger)
+    THEME_COLOR(warning)
+    THEME_COLOR(ok)
+    THEME_COLOR(dangerSoft)
+    THEME_COLOR(warningSoft)
+    THEME_COLOR(okSoft)
+    // Older names, still used by screens that are not redrawn yet.
+    THEME_COLOR(surface)
+    THEME_COLOR(surfaceAlt)
+    THEME_COLOR(surfaceHover)
+    THEME_COLOR(surfaceCard)
+    THEME_COLOR(accentHover)
+    THEME_COLOR(highlight)
+    THEME_COLOR(highlightHover)
+    THEME_COLOR(borderHover)
+    THEME_COLOR(focusRing)
+    THEME_COLOR(success)
+    THEME_COLOR(error)
+    THEME_COLOR(info)
+#undef THEME_COLOR
 
-    // - Accent -
-    Q_PROPERTY(QColor accent READ accent WRITE setAccent NOTIFY accentChanged)
-    Q_PROPERTY(QColor accentHover READ accentHover WRITE setAccentHover NOTIFY accentHoverChanged)
-    Q_PROPERTY(QColor highlight READ highlight WRITE setHighlight NOTIFY highlightChanged)
-    Q_PROPERTY(QColor highlightHover READ highlightHover WRITE setHighlightHover NOTIFY
-                   highlightHoverChanged)
+    Q_PROPERTY(qreal scale READ scale NOTIFY scaleChanged)
+    Q_PROPERTY(qreal screenScale READ screenScale NOTIFY scaleChanged)
+    // 0 compact, 1 default, 2 comfortable.
+    Q_PROPERTY(int interfaceSize READ interfaceSize WRITE setInterfaceSize NOTIFY scaleChanged)
 
-    // - Borders -
-    Q_PROPERTY(QColor border READ border WRITE setBorder NOTIFY borderChanged)
-    Q_PROPERTY(QColor borderHover READ borderHover WRITE setBorderHover NOTIFY borderHoverChanged)
-    Q_PROPERTY(QColor focusRing READ focusRing WRITE setFocusRing NOTIFY focusRingChanged)
+#define THEME_SIZE(name) Q_PROPERTY(int name READ name NOTIFY scaleChanged)
+    THEME_SIZE(spaceXs)
+    THEME_SIZE(spaceS)
+    THEME_SIZE(spaceM)
+    THEME_SIZE(spaceL)
+    THEME_SIZE(spaceXl)
+    THEME_SIZE(space2xl)
+    THEME_SIZE(space3xl)
+    THEME_SIZE(radiusS)
+    THEME_SIZE(radiusM)
+    THEME_SIZE(radiusL)
+    THEME_SIZE(fontXs)
+    THEME_SIZE(fontS)
+    THEME_SIZE(fontM)
+    THEME_SIZE(fontL)
+    THEME_SIZE(fontXl)
+    THEME_SIZE(font2xl)
+    THEME_SIZE(iconS)
+    THEME_SIZE(iconM)
+    THEME_SIZE(iconL)
+    THEME_SIZE(rowHeight)
+    THEME_SIZE(controlHeight)
+    THEME_SIZE(topBarHeight)
+    THEME_SIZE(statusBarHeight)
+    THEME_SIZE(railWidth)
+    THEME_SIZE(sidePanelWidth)
+    THEME_SIZE(inspectorWidth)
+    THEME_SIZE(timelineHeight)
+    THEME_SIZE(sidebarWidth)
+    THEME_SIZE(sidebarCollapsedWidth)
+#undef THEME_SIZE
 
-    // - Semantic -
-    Q_PROPERTY(QColor success READ success WRITE setSuccess NOTIFY successChanged)
-    Q_PROPERTY(QColor warning READ warning WRITE setWarning NOTIFY warningChanged)
-    Q_PROPERTY(QColor error READ error WRITE setError NOTIFY errorChanged)
-    Q_PROPERTY(QColor info READ info WRITE setInfo NOTIFY infoChanged)
-
-    // - Text -
-    Q_PROPERTY(QColor textPrimary READ textPrimary WRITE setTextPrimary NOTIFY textPrimaryChanged)
-    Q_PROPERTY(
-        QColor textSecondary READ textSecondary WRITE setTextSecondary NOTIFY textSecondaryChanged)
-    Q_PROPERTY(
-        QColor textDisabled READ textDisabled WRITE setTextDisabled NOTIFY textDisabledChanged)
-    Q_PROPERTY(
-        QColor textOnAccent READ textOnAccent WRITE setTextOnAccent NOTIFY textOnAccentChanged)
-
-    // - Spacing (design constants) -
-    Q_PROPERTY(int spaceXs READ spaceXs CONSTANT)
-    Q_PROPERTY(int spaceS READ spaceS CONSTANT)
-    Q_PROPERTY(int spaceM READ spaceM CONSTANT)
-    Q_PROPERTY(int spaceL READ spaceL CONSTANT)
-    Q_PROPERTY(int spaceXl READ spaceXl CONSTANT)
-    Q_PROPERTY(int space2xl READ space2xl CONSTANT)
-    Q_PROPERTY(int space3xl READ space3xl CONSTANT)
-
-    // - Radius (design constants) -
-    Q_PROPERTY(int radiusS READ radiusS CONSTANT)
-    Q_PROPERTY(int radiusM READ radiusM CONSTANT)
-    Q_PROPERTY(int radiusL READ radiusL CONSTANT)
-
-    // - Font sizes (design constants) -
-    Q_PROPERTY(int fontXs READ fontXs CONSTANT)
-    Q_PROPERTY(int fontS READ fontS CONSTANT)
-    Q_PROPERTY(int fontM READ fontM CONSTANT)
-    Q_PROPERTY(int fontL READ fontL CONSTANT)
-    Q_PROPERTY(int fontXl READ fontXl CONSTANT)
-    Q_PROPERTY(int font2xl READ font2xl CONSTANT)
-
-    // - Animation durations ms (design constants) -
     Q_PROPERTY(int durationFast READ durationFast CONSTANT)
     Q_PROPERTY(int durationNormal READ durationNormal CONSTANT)
     Q_PROPERTY(int durationSlow READ durationSlow CONSTANT)
 
-    // - Layout (design constants) -
-    Q_PROPERTY(int sidebarWidth READ sidebarWidth CONSTANT)
-    Q_PROPERTY(int sidebarCollapsedWidth READ sidebarCollapsedWidth CONSTANT)
-
-    // - Preset management -
-    Q_PROPERTY(QString currentPreset READ currentPreset NOTIFY currentPresetChanged)
+    Q_PROPERTY(QString fontFamily READ fontFamily CONSTANT)
+    Q_PROPERTY(QString currentPreset READ currentPreset NOTIFY themeChanged)
     Q_PROPERTY(QStringList presets READ presets CONSTANT)
     Q_PROPERTY(bool isDark READ isDark NOTIFY themeChanged)
 
   public:
+    struct Palette {
+        QColor bgApp, bgPanel, bgWork, bgRaised, bgHover, bgSelected, bgVideo;
+        QColor border, borderStrong;
+        QColor textPrimary, textSecondary, textTertiary, textDisabled, textOnAccent;
+        QColor accent, accentFill, focus, danger, warning, ok;
+        bool dark = true;
+    };
+
     explicit ThemeManager(QObject* parent = nullptr);
     static ThemeManager* create(QQmlEngine* qmlEngine, QJSEngine* jsEngine);
+    static ThemeManager* instance();
 
-    // Invokable from QML
     Q_INVOKABLE void applyPreset(const QString& name);
-    Q_INVOKABLE void resetToDefault();
-    Q_INVOKABLE QVariantMap exportColors() const;
-    Q_INVOKABLE void importColors(const QVariantMap& colors);
+    Q_INVOKABLE void resetToDefault() { applyPreset(QStringLiteral("dark")); }
 
-    // Color getters
-    QColor surface() const { return m_surface; }
-    QColor surfaceAlt() const { return m_surfaceAlt; }
-    QColor surfaceHover() const { return m_surfaceHover; }
-    QColor surfaceCard() const { return m_surfaceCard; }
-    QColor accent() const { return m_accent; }
-    QColor accentHover() const { return m_accentHover; }
-    QColor highlight() const { return m_highlight; }
-    QColor highlightHover() const { return m_highlightHover; }
-    QColor border() const { return m_border; }
-    QColor borderHover() const { return m_borderHover; }
-    QColor focusRing() const { return m_focusRing; }
-    QColor success() const { return m_success; }
-    QColor warning() const { return m_warning; }
-    QColor error() const { return m_error; }
-    QColor info() const { return m_info; }
-    QColor textPrimary() const { return m_textPrimary; }
-    QColor textSecondary() const { return m_textSecondary; }
-    QColor textDisabled() const { return m_textDisabled; }
-    QColor textOnAccent() const { return m_textOnAccent; }
+    // The factor a screen of this logical size gets before the user's choice.
+    static qreal scaleForScreen(const QSize& logicalSize);
+    void setScreenSize(const QSize& logicalSize);
 
-    // Color setters
-    void setSurface(const QColor& v);
-    void setSurfaceAlt(const QColor& v);
-    void setSurfaceHover(const QColor& v);
-    void setSurfaceCard(const QColor& v);
-    void setAccent(const QColor& v);
-    void setAccentHover(const QColor& v);
-    void setHighlight(const QColor& v);
-    void setHighlightHover(const QColor& v);
-    void setBorder(const QColor& v);
-    void setBorderHover(const QColor& v);
-    void setFocusRing(const QColor& v);
-    void setSuccess(const QColor& v);
-    void setWarning(const QColor& v);
-    void setError(const QColor& v);
-    void setInfo(const QColor& v);
-    void setTextPrimary(const QColor& v);
-    void setTextSecondary(const QColor& v);
-    void setTextDisabled(const QColor& v);
-    void setTextOnAccent(const QColor& v);
+    QColor bgApp() const { return m_p.bgApp; }
+    QColor bgPanel() const { return m_p.bgPanel; }
+    QColor bgWork() const { return m_p.bgWork; }
+    QColor bgRaised() const { return m_p.bgRaised; }
+    QColor bgHover() const { return m_p.bgHover; }
+    QColor bgSelected() const { return m_p.bgSelected; }
+    QColor bgVideo() const { return m_p.bgVideo; }
+    QColor border() const { return m_p.border; }
+    QColor borderStrong() const { return m_p.borderStrong; }
+    QColor textPrimary() const { return m_p.textPrimary; }
+    QColor textSecondary() const { return m_p.textSecondary; }
+    QColor textTertiary() const { return m_p.textTertiary; }
+    QColor textDisabled() const { return m_p.textDisabled; }
+    QColor textOnAccent() const { return m_p.textOnAccent; }
+    QColor accent() const { return m_p.accent; }
+    QColor accentFill() const { return m_p.accentFill; }
+    QColor focus() const { return m_p.focus; }
+    QColor danger() const { return m_p.danger; }
+    QColor warning() const { return m_p.warning; }
+    QColor ok() const { return m_p.ok; }
+    QColor dangerSoft() const { return soft(m_p.danger); }
+    QColor warningSoft() const { return soft(m_p.warning); }
+    QColor okSoft() const { return soft(m_p.ok); }
 
-    // Spacing constants
-    int spaceXs() const { return 4; }
-    int spaceS() const { return 8; }
-    int spaceM() const { return 12; }
-    int spaceL() const { return 16; }
-    int spaceXl() const { return 24; }
-    int space2xl() const { return 32; }
-    int space3xl() const { return 48; }
+    QColor surface() const { return m_p.bgPanel; }
+    QColor surfaceAlt() const { return m_p.bgWork; }
+    QColor surfaceHover() const { return m_p.bgHover; }
+    QColor surfaceCard() const { return m_p.bgRaised; }
+    QColor accentHover() const { return m_p.dark ? m_p.accent.lighter(115) : m_p.accent.darker(110); }
+    QColor highlight() const { return m_p.danger; }
+    QColor highlightHover() const { return m_p.danger.lighter(115); }
+    QColor borderHover() const { return m_p.borderStrong; }
+    QColor focusRing() const { return m_p.focus; }
+    QColor success() const { return m_p.ok; }
+    QColor error() const { return m_p.danger; }
+    QColor info() const { return m_p.accent; }
 
-    // Radius constants
-    int radiusS() const { return 4; }
-    int radiusM() const { return 8; }
-    int radiusL() const { return 12; }
+    qreal scale() const { return m_screenScale * interfaceFactor(); }
+    qreal screenScale() const { return m_screenScale; }
+    int interfaceSize() const { return m_interfaceSize; }
+    void setInterfaceSize(int size);
 
-    // Font size constants
-    int fontXs() const { return 10; }
-    int fontS() const { return 12; }
-    int fontM() const { return 14; }
-    int fontL() const { return 16; }
-    int fontXl() const { return 20; }
-    int font2xl() const { return 28; }
+    int spaceXs() const { return px(4); }
+    int spaceS() const { return px(8); }
+    int spaceM() const { return px(12); }
+    int spaceL() const { return px(16); }
+    int spaceXl() const { return px(24); }
+    int space2xl() const { return px(32); }
+    int space3xl() const { return px(48); }
+    int radiusS() const { return px(4); }
+    int radiusM() const { return px(6); }
+    int radiusL() const { return px(8); }
+    int fontXs() const { return px(11); }
+    int fontS() const { return px(12); }
+    int fontM() const { return px(13); }
+    int fontL() const { return px(15); }
+    int fontXl() const { return px(18); }
+    int font2xl() const { return px(22); }
+    int iconS() const { return px(16); }
+    int iconM() const { return px(18); }
+    int iconL() const { return px(20); }
+    int rowHeight() const { return px(32); }
+    int controlHeight() const { return px(30); }
+    int topBarHeight() const { return px(44); }
+    int statusBarHeight() const { return px(24); }
+    int railWidth() const { return px(48); }
+    int sidePanelWidth() const { return px(260); }
+    int inspectorWidth() const { return px(320); }
+    int timelineHeight() const { return px(72); }
+    int sidebarWidth() const { return px(220); }
+    int sidebarCollapsedWidth() const { return railWidth(); }
 
-    // Duration constants
-    int durationFast() const { return 100; }
+    int durationFast() const { return 120; }
     int durationNormal() const { return 200; }
     int durationSlow() const { return 300; }
 
-    // Layout constants
-    int sidebarWidth() const { return 220; }
-    int sidebarCollapsedWidth() const { return 48; }
-
-    // Preset
-    QString currentPreset() const { return m_currentPreset; }
-    bool isDark() const { return m_surface.lightnessF() < 0.5; }
+    QString fontFamily() const { return QStringLiteral("Inter"); }
+    QString currentPreset() const { return m_preset; }
     QStringList presets() const {
-        return {QStringLiteral("dark"), QStringLiteral("high-contrast")};
+        return {QStringLiteral("dark"), QStringLiteral("light"), QStringLiteral("high-contrast")};
     }
+    bool isDark() const { return m_p.dark; }
+
+    static Palette darkPalette();
+    static Palette lightPalette();
+    static Palette highContrastPalette();
 
   signals:
-    void surfaceChanged();
-    void surfaceAltChanged();
-    void surfaceHoverChanged();
-    void surfaceCardChanged();
-    void accentChanged();
-    void accentHoverChanged();
-    void highlightChanged();
-    void highlightHoverChanged();
-    void borderChanged();
-    void borderHoverChanged();
-    void focusRingChanged();
-    void successChanged();
-    void warningChanged();
-    void errorChanged();
-    void infoChanged();
-    void textPrimaryChanged();
-    void textSecondaryChanged();
-    void textDisabledChanged();
-    void textOnAccentChanged();
-    void currentPresetChanged();
     void themeChanged();
+    void scaleChanged();
 
   private:
-    void markCustom();
-    void applyDarkPreset();
-    void applyLightPreset();
-    void applyHighContrastPreset();
+    int px(int base) const { return qRound(base * scale()); }
+    qreal interfaceFactor() const;
+    QColor soft(QColor c) const;
 
-    QColor m_surface;
-    QColor m_surfaceAlt;
-    QColor m_surfaceHover;
-    QColor m_surfaceCard;
-    QColor m_accent;
-    QColor m_accentHover;
-    QColor m_highlight;
-    QColor m_highlightHover;
-    QColor m_border;
-    QColor m_borderHover;
-    QColor m_focusRing;
-    QColor m_success;
-    QColor m_warning;
-    QColor m_error;
-    QColor m_info;
-    QColor m_textPrimary;
-    QColor m_textSecondary;
-    QColor m_textDisabled;
-    QColor m_textOnAccent;
-    QString m_currentPreset;
+    Palette m_p;
+    QString m_preset;
+    qreal m_screenScale = 1.0;
+    int m_interfaceSize = 1;
 };
