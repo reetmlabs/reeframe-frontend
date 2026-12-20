@@ -23,6 +23,8 @@ class ShellViewModel : public QObject {
     Q_PROPERTY(QString currentArea READ currentArea WRITE setCurrentArea NOTIFY currentAreaChanged)
     Q_PROPERTY(QString currentAreaTitle READ currentAreaTitle NOTIFY currentAreaChanged)
     Q_PROPERTY(QVariantList areas READ areas CONSTANT)
+    // Area id to its open section, for bindings: Shell.sections.automation
+    Q_PROPERTY(QVariantMap sections READ sections NOTIFY sectionsChanged)
     Q_PROPERTY(bool hasTimeline READ hasTimeline NOTIFY currentAreaChanged)
     Q_PROPERTY(bool sidePanelVisible READ sidePanelVisible WRITE setSidePanelVisible NOTIFY sidePanelVisibleChanged)
     Q_PROPERTY(bool inspectorVisible READ inspectorVisible WRITE setInspectorVisible NOTIFY inspectorVisibleChanged)
@@ -60,6 +62,7 @@ class ShellViewModel : public QObject {
     // The section an area shows, such as "pipelines" in Automation. Kept
     // between runs.
     Q_INVOKABLE QString section(const QString& area) const;
+    QVariantMap sections() const;
     Q_INVOKABLE void setSection(const QString& area, const QString& section);
 
   signals:

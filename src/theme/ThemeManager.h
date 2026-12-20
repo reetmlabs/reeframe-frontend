@@ -134,7 +134,7 @@ class ThemeManager : public QObject {
 
     // The factor a screen of this logical size gets before the user's choice.
     static qreal scaleForScreen(const QSize& logicalSize);
-    void setScreenSize(const QSize& logicalSize);
+    Q_INVOKABLE void setScreenSize(const QSize& logicalSize);
 
     QColor bgApp() const { return m_p.bgApp; }
     QColor bgPanel() const { return m_p.bgPanel; }

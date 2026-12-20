@@ -49,6 +49,12 @@ ShellViewModel::ShellViewModel(AppDatabase* db, CommandRegistry* commands, QObje
         if (isArea(area))
             m_area = area;
     }
+    for (const Area& a : kAreas) {
+        const QString stored =
+            m_db ? m_db->preference(QStringLiteral("shell/section/") + QLatin1String(a.id)) : QString();
+        if (!stored.isEmpty())
+            m_sections.insert(QLatin1String(a.id), stored);
+    }
     m_sidePanel = readBool(m_db, kSidePanelKey, true);
     m_inspector = readBool(m_db, kInspectorKey, true);
     m_timeline = readBool(m_db, kTimelineKey, true);
@@ -161,11 +167,13 @@ void ShellViewModel::setModalOpen(bool v) {
     emit modalOpenChanged();
 }
 
-QString ShellViewModel::section(const QString& area) const {
-    const auto it = m_sections.constFind(area);
-    if (it != m_sections.constEnd())
-        return *it;
-    return m_db ? m_db->preference(QStringLiteral("shell/section/") + area) : QString();
+QString ShellViewModel::section(const QString& area) const { return m_sections.value(area); }
+
+QVariantMap ShellViewModel::sections() const {
+    QVariantMap map;
+    for (auto it = m_sections.constBegin(); it != m_sections.constEnd(); ++it)
+        map.insert(it.key(), it.value());
+    return map;
 }
 
 void ShellViewModel::setSection(const QString& area, const QString& section) {
