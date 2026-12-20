@@ -200,8 +200,10 @@ void ShellViewModel::onCommand(const QString& id) {
 }
 
 void ShellViewModel::updateScopes() {
-    if (m_commands)
-        m_commands->setActiveScopes(m_modalOpen ? QStringList() : scopesFor(m_area));
+    if (!m_commands)
+        return;
+    m_commands->setActiveScopes(scopesFor(m_area));
+    m_commands->setKeysPaused(m_modalOpen);
 }
 
 void ShellViewModel::updateChecks() {

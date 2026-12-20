@@ -34,6 +34,8 @@ class CommandRegistry : public QAbstractListModel {
     QML_ELEMENT
     QML_SINGLETON
     Q_PROPERTY(QStringList activeScopes READ activeScopes WRITE setActiveScopes NOTIFY activeScopesChanged)
+    // While a modal window is open its keys are its own: no shortcut fires.
+    Q_PROPERTY(bool keysPaused READ keysPaused WRITE setKeysPaused NOTIFY keysPausedChanged)
 
   public:
     enum Role {
@@ -63,6 +65,8 @@ class CommandRegistry : public QAbstractListModel {
     const QList<Command>& commands() const { return m_commands; }
 
     QStringList activeScopes() const { return m_activeScopes; }
+    bool keysPaused() const { return m_keysPaused; }
+    void setKeysPaused(bool paused);
     void setActiveScopes(const QStringList& scopes);
     // True when the command exists, is enabled and its scope is active.
     bool isAvailable(const QString& id) const;
@@ -84,6 +88,7 @@ class CommandRegistry : public QAbstractListModel {
     void triggered(const QString& commandId);
     void commandChanged(const QString& commandId);
     void activeScopesChanged();
+    void keysPausedChanged();
 
   private:
     int indexOf(const QString& id) const;
@@ -92,4 +97,5 @@ class CommandRegistry : public QAbstractListModel {
     QList<Command> m_commands;
     QHash<QString, int> m_index;
     QStringList m_activeScopes;
+    bool m_keysPaused = false;
 };

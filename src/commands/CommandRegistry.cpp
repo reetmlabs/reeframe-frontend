@@ -94,6 +94,8 @@ bool CommandRegistry::isAvailable(const QString& id) const {
 }
 
 QString CommandRegistry::commandForKey(const QKeySequence& key) const {
+    if (m_keysPaused)
+        return {};
     // A scoped command wins over a global one with the same key.
     QString global;
     for (const Command& c : m_commands) {
@@ -165,4 +167,11 @@ QString CommandRegistry::shortcutText(const QString& id) const {
     if (!c || c->keys.isEmpty())
         return {};
     return c->keys.first().toString(QKeySequence::NativeText);
+}
+
+void CommandRegistry::setKeysPaused(bool paused) {
+    if (paused == m_keysPaused)
+        return;
+    m_keysPaused = paused;
+    emit keysPausedChanged();
 }

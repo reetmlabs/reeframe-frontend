@@ -84,7 +84,8 @@ bool KeyRouter::handleKey(QKeyEvent* event) {
             const bool tap = m_shiftDown && !m_otherKeyWhileShift;
             m_shiftDown = false;
             if (tap) {
-                if (m_lastShiftTap.isValid() && m_lastShiftTap.elapsed() <= kDoubleShiftMs) {
+                if (m_lastShiftTap.isValid() && m_lastShiftTap.elapsed() <= kDoubleShiftMs &&
+                    !m_registry->keysPaused()) {
                     m_lastShiftTap.invalidate();
                     return m_registry->trigger(QStringLiteral("search.open"));
                 }

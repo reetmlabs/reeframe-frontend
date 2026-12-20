@@ -79,14 +79,15 @@ class TestShellViewModel : public QObject {
         QVERIFY(!again.timelineVisible());
     }
 
-    void modalPausesAreaCommands() {
+    void modalPausesEveryShortcut() {
         ShellViewModel shell(m_db, m_commands);
         shell.setCurrentArea(QStringLiteral("live"));
         shell.setModalOpen(true);
-        QVERIFY(!m_commands->isAvailable(QStringLiteral("tile.snapshot")));
-        QVERIFY(m_commands->isAvailable(QStringLiteral("search.open")));
+        QVERIFY(m_commands->keysPaused());
+        QVERIFY(m_commands->commandForKey(QKeySequence(Qt::Key_S)).isEmpty());
+        QVERIFY(m_commands->commandForKey(QKeySequence(Qt::CTRL | Qt::Key_5)).isEmpty());
         shell.setModalOpen(false);
-        QVERIFY(m_commands->isAvailable(QStringLiteral("tile.snapshot")));
+        QCOMPARE(m_commands->commandForKey(QKeySequence(Qt::Key_S)), QStringLiteral("tile.snapshot"));
     }
 
     void sectionsAreKeptPerArea() {
