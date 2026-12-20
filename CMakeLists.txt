@@ -254,6 +254,8 @@ qt_add_qml_module(reeframe-fe-core
         src/viewmodels/SettingsViewModel.cpp
         src/viewmodels/ShellViewModel.h
         src/viewmodels/ShellViewModel.cpp
+        src/viewmodels/StatusInfoViewModel.h
+        src/viewmodels/StatusInfoViewModel.cpp
 )
 
 # -- Include paths --
@@ -562,6 +564,7 @@ reeframe_add_unit_test(tst_CommandRegistry)
 reeframe_add_unit_test(tst_KeyRouter)
 reeframe_add_unit_test(tst_ShellViewModel)
 reeframe_add_unit_test(tst_CommandAction)
+reeframe_add_unit_test(tst_StatusInfoViewModel)
 reeframe_add_unit_test(tst_MatrixViewModel)
 reeframe_add_unit_test(tst_PipelineListViewModel
     tests/cpp/FakeBackendServer.cpp tests/cpp/FakeBackendStore.cpp)

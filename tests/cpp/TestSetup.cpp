@@ -28,6 +28,7 @@
 #include "ShellViewModel.h"
 #include "ThemeManager.h"
 #include "SiteManager.h"
+#include "StatusInfoViewModel.h"
 #include "SourceModel.h"
 #include "TestFactory.h"
 #include "TestFiles.h"
@@ -80,6 +81,7 @@ void TestSetup::qmlEngineAvailable(QQmlEngine* engine) {
         addDefaultCommands(m_commands);
         QCoreApplication::instance()->installEventFilter(new KeyRouter(m_commands, this));
         m_shell = new ShellViewModel(m_db, m_commands, this);
+        m_statusInfo = new StatusInfoViewModel(m_siteManager, m_cameraModel, m_videoSinkRegistry, m_exportModel, this);
 
         QObject::connect(m_siteManager, &SiteManager::activeSiteChanged, this, [this]() {
             m_tileLayoutModel->setActiveSiteId(m_siteManager->activeSiteId());
@@ -92,6 +94,7 @@ void TestSetup::qmlEngineAvailable(QQmlEngine* engine) {
     QmlInstance<SiteManager>::set(m_siteManager);
     QmlInstance<CommandRegistry>::set(m_commands);
     QmlInstance<ShellViewModel>::set(m_shell);
+    QmlInstance<StatusInfoViewModel>::set(m_statusInfo);
     // Every test file starts in Live with all panels open.
     m_shell->setModalOpen(false);
     m_shell->setCurrentArea(QStringLiteral("live"));

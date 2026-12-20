@@ -35,6 +35,7 @@ Q_IMPORT_QML_PLUGIN(ReeframePlugin)
 #include "RunModel.h"
 #include "ShellViewModel.h"
 #include "SiteManager.h"
+#include "StatusInfoViewModel.h"
 #include "SourceModel.h"
 #include "ThumbnailCache.h"
 #include "TileLayoutModel.h"
@@ -88,6 +89,7 @@ int main(int argc, char* argv[]) {
     addDefaultCommands(commands);
     app.installEventFilter(new KeyRouter(commands, &app));
     auto* shell = new ShellViewModel(db, commands, &app);
+    auto* statusInfo = new StatusInfoViewModel(siteManager, cameraModel, videoSinkRegistry, exportModel, &app);
 
     QObject::connect(siteManager, &SiteManager::activeSiteChanged,
                      [siteManager, tileLayoutModel]() {
@@ -142,6 +144,7 @@ int main(int argc, char* argv[]) {
     QmlInstance<WindowPrefs>::set(windowPrefs);
     QmlInstance<CommandRegistry>::set(commands);
     QmlInstance<ShellViewModel>::set(shell);
+    QmlInstance<StatusInfoViewModel>::set(statusInfo);
 
     engine.loadFromModule("Reeframe", "Main");
     if (engine.rootObjects().isEmpty())

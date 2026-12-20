@@ -6,6 +6,7 @@
 
 class CommandRegistry;
 class ShellViewModel;
+class StatusInfoViewModel;
 class QQmlEngine;
 class AppDatabase;
 class SiteManager;
@@ -63,4 +64,5 @@ class TestSetup : public QObject {
     TestFiles* m_testFiles = nullptr;
     CommandRegistry* m_commands = nullptr;
     ShellViewModel* m_shell = nullptr;
+    StatusInfoViewModel* m_statusInfo = nullptr;
 };

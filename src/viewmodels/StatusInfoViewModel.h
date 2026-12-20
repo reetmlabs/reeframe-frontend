@@ -1,0 +1,74 @@
+// SPDX-FileCopyrightText: 2026 Reeframe contributors
+// SPDX-License-Identifier: Apache-2.0
+
+#pragma once
+#include "QmlInstance.h"
+
+#include <QObject>
+#include <QPointer>
+#include <QTimer>
+#include <QtQml/qqmlregistration.h>
+
+class CameraModel;
+class ExportModel;
+class SiteManager;
+class VideoSinkRegistry;
+
+// What the status bar says. Each item has a text and a state ("ok",
+// "warning", "danger" or "" for neutral), and is shown only when it matters.
+class StatusInfoViewModel : public QObject {
+    Q_OBJECT
+    QML_NAMED_ELEMENT(StatusInfo)
+    QML_SINGLETON
+    Q_PROPERTY(QString siteText READ siteText NOTIFY siteChanged)
+    Q_PROPERTY(QString siteState READ siteState NOTIFY siteChanged)
+    Q_PROPERTY(QString recordingText READ recordingText NOTIFY camerasChanged)
+    Q_PROPERTY(QString recordingState READ recordingState NOTIFY camerasChanged)
+    Q_PROPERTY(QString streamsText READ streamsText NOTIFY streamsChanged)
+    Q_PROPERTY(bool exportRunning READ exportRunning NOTIFY exportChanged)
+    Q_PROPERTY(QString exportText READ exportText NOTIFY exportChanged)
+    Q_PROPERTY(QString clockText READ clockText NOTIFY clockChanged)
+
+  public:
+    // Live tiles beyond this show a still image instead of video.
+    static constexpr int kMaxStreams = 32;
+
+    static StatusInfoViewModel* create(QQmlEngine*, QJSEngine*) {
+        return QmlInstance<StatusInfoViewModel>::get();
+    }
+
+    StatusInfoViewModel(SiteManager* sites, CameraModel* cameras, VideoSinkRegistry* sinks,
+                        ExportModel* exports, QObject* parent = nullptr);
+
+    QString siteText() const;
+    QString siteState() const;
+    QString recordingText() const;
+    QString recordingState() const;
+    QString streamsText() const;
+    bool exportRunning() const;
+    QString exportText() const;
+    QString clockText() const;
+
+    // For tests: counts the enabled cameras and those recording.
+    int enabledCameras() const { return m_enabled; }
+    int recordingCameras() const { return m_recording; }
+
+  signals:
+    void siteChanged();
+    void camerasChanged();
+    void streamsChanged();
+    void exportChanged();
+    void clockChanged();
+
+  private:
+    void countCameras();
+    void scheduleClock();
+
+    QPointer<SiteManager> m_sites;
+    QPointer<CameraModel> m_cameras;
+    QPointer<VideoSinkRegistry> m_sinks;
+    QPointer<ExportModel> m_exports;
+    QTimer m_clock;
+    int m_enabled = 0;
+    int m_recording = 0;
+};
