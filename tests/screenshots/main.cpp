@@ -12,12 +12,11 @@
 
 #include "ScreenshotComparer.h"
 #include "TestSetup.h"
+#include "ThemeManager.h"
 
 Q_IMPORT_QML_PLUGIN(ReeframePlugin)
 
 namespace {
-
-const char* const kFontFamily = "DejaVu Sans";
 
 // TestSetup plus what makes a screen render the same on every machine: one
 // font, no cursor blinking, and the comparer the tests call.
@@ -26,12 +25,9 @@ class ScreenshotSetup : public TestSetup {
   public slots:
     void qmlEngineAvailable(QQmlEngine* engine) {
         TestSetup::qmlEngineAvailable(engine);
-        if (!QFontDatabase::families().contains(kFontFamily))
-            qFatal("The screenshot tests need the %s font (Debian/Ubuntu: fonts-dejavu-core).",
-                   kFontFamily);
-        QFont font(kFontFamily);
-        font.setHintingPreference(QFont::PreferNoHinting);
-        QGuiApplication::setFont(font);
+        if (!ThemeManager::loadFonts())
+            qFatal("The bundled Inter font did not load.");
+        QGuiApplication::setFont(ThemeManager::instance()->appFont());
         QGuiApplication::styleHints()->setCursorFlashTime(0);
 
         const QString output = qEnvironmentVariable("REEFRAME_SCREENSHOT_OUTPUT",

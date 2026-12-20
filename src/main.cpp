@@ -35,6 +35,7 @@ Q_IMPORT_QML_PLUGIN(ReeframePlugin)
 #include "SourceModel.h"
 #include "ThumbnailCache.h"
 #include "TileLayoutModel.h"
+#include "IconProvider.h"
 #include "ThemeManager.h"
 #include "TrayManager.h"
 #include "VideoSinkRegistry.h"
@@ -106,9 +107,14 @@ int main(int argc, char* argv[]) {
     auto* theme = ThemeManager::instance();
     if (QGuiApplication::primaryScreen())
         theme->setScreenSize(QGuiApplication::primaryScreen()->size());
+    ThemeManager::loadFonts();
+    QGuiApplication::setFont(theme->appFont());
+    QObject::connect(theme, &ThemeManager::scaleChanged, &app,
+                     [theme]() { QGuiApplication::setFont(theme->appFont()); });
 
     QQmlApplicationEngine engine;
     engine.addImportPath(QLibraryInfo::path(QLibraryInfo::QmlImportsPath));
+    engine.addImageProvider(QStringLiteral("icon"), new IconProvider);
     QmlInstance<ThumbnailCache>::set(thumbnailCache);
     QmlInstance<SiteManager>::set(siteManager);
     QmlInstance<CoordinatorManager>::set(coordinatorManager);

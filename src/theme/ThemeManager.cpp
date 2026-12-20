@@ -3,6 +3,7 @@
 
 #include "ThemeManager.h"
 
+#include <QFontDatabase>
 #include <QJSEngine>
 
 ThemeManager::ThemeManager(QObject* parent) : QObject(parent) {
@@ -18,6 +19,22 @@ ThemeManager* ThemeManager::create(QQmlEngine*, QJSEngine*) {
 ThemeManager* ThemeManager::instance() {
     static ThemeManager s_instance;
     return &s_instance;
+}
+
+bool ThemeManager::loadFonts() {
+    bool all = true;
+    for (const char* face : {"Regular", "Medium", "SemiBold"}) {
+        const QString path = QStringLiteral(":/fonts/Inter-%1.ttf").arg(QLatin1String(face));
+        all = QFontDatabase::addApplicationFont(path) >= 0 && all;
+    }
+    return all;
+}
+
+QFont ThemeManager::appFont() const {
+    QFont font(fontFamily());
+    font.setPixelSize(fontM());
+    font.setHintingPreference(QFont::PreferNoHinting);
+    return font;
 }
 
 void ThemeManager::applyPreset(const QString& name) {

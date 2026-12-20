@@ -12,6 +12,7 @@
 #include "CoordinatorManager.h"
 #include "DestinationModel.h"
 #include "FakeBackendServer.h"
+#include "IconProvider.h"
 #include "ExportModel.h"
 #include "MatrixProfileModel.h"
 #include "OverlayPrefs.h"
@@ -89,6 +90,8 @@ void TestSetup::qmlEngineAvailable(QQmlEngine* engine) {
     QmlInstance<EventModel>::set(m_eventModel);
     QmlInstance<ExportModel>::set(m_exportModel);
     QmlInstance<VideoSinkRegistry>::set(m_videoSinkRegistry);
+    if (!engine->imageProvider(QStringLiteral("icon")))
+        engine->addImageProvider(QStringLiteral("icon"), new IconProvider);
     engine->rootContext()->setContextProperty("EmptyBackend", m_emptyBackend);
     engine->rootContext()->setContextProperty("RejectingBackend", m_rejectingBackend);
     engine->rootContext()->setContextProperty("TestFactory", m_testFactory);

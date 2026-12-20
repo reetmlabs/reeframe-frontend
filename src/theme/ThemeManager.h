@@ -3,6 +3,7 @@
 
 #pragma once
 #include <QColor>
+#include <QFont>
 #include <QObject>
 #include <QSize>
 #include <QStringList>
@@ -121,6 +122,11 @@ class ThemeManager : public QObject {
     explicit ThemeManager(QObject* parent = nullptr);
     static ThemeManager* create(QQmlEngine* qmlEngine, QJSEngine* jsEngine);
     static ThemeManager* instance();
+
+    // Registers the bundled Inter faces. Returns false if any is missing.
+    static bool loadFonts();
+    // The application font: Inter at the body size of the current scale.
+    QFont appFont() const;
 
     Q_INVOKABLE void applyPreset(const QString& name);
     Q_INVOKABLE void resetToDefault() { applyPreset(QStringLiteral("dark")); }

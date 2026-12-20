@@ -176,6 +176,8 @@ qt_add_qml_module(reeframe-fe-core
     SOURCES
         src/theme/ThemeManager.h
         src/theme/ThemeManager.cpp
+        src/theme/IconProvider.h
+        src/theme/IconProvider.cpp
         src/backend/ApiTypes.h
         src/backend/BackendClient.h
         src/backend/BackendClient.cpp
@@ -284,6 +286,16 @@ qt_add_resources(reeframe-fe-core "tabler_icons"
         assets/icons/tabler/eye.svg
         assets/icons/tabler/eye-off.svg
         assets/icons/tabler/zoom-reset.svg
+)
+
+# -- Inter font (SIL Open Font License 1.1, see assets/fonts/OFL.txt) --
+qt_add_resources(reeframe-fe-core "fonts"
+    PREFIX "/fonts"
+    BASE "assets/fonts"
+    FILES
+        assets/fonts/Inter-Regular.ttf
+        assets/fonts/Inter-Medium.ttf
+        assets/fonts/Inter-SemiBold.ttf
 )
 
 # -- Desktop application executable --
@@ -435,6 +447,7 @@ endfunction()
 
 reeframe_add_unit_test(tst_SettingsViewModel)
 reeframe_add_unit_test(tst_ThemeManager)
+reeframe_add_unit_test(tst_IconProvider)
 reeframe_add_unit_test(tst_MatrixViewModel)
 reeframe_add_unit_test(tst_PipelineListViewModel
     tests/cpp/FakeBackendServer.cpp tests/cpp/FakeBackendStore.cpp)
