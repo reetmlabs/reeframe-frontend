@@ -5,6 +5,7 @@
 #include <QObject>
 
 class CommandRegistry;
+class ShellViewModel;
 class QQmlEngine;
 class AppDatabase;
 class SiteManager;
@@ -61,4 +62,5 @@ class TestSetup : public QObject {
     TestFactory* m_testFactory = nullptr;
     TestFiles* m_testFiles = nullptr;
     CommandRegistry* m_commands = nullptr;
+    ShellViewModel* m_shell = nullptr;
 };

@@ -24,6 +24,7 @@
 #include "RecordingModel.h"
 #include "EventModel.h"
 #include "RunModel.h"
+#include "ShellViewModel.h"
 #include "SiteManager.h"
 #include "SourceModel.h"
 #include "TestFactory.h"
@@ -72,6 +73,7 @@ void TestSetup::qmlEngineAvailable(QQmlEngine* engine) {
         m_commands = new CommandRegistry(this);
         addDefaultCommands(m_commands);
         QCoreApplication::instance()->installEventFilter(new KeyRouter(m_commands, this));
+        m_shell = new ShellViewModel(m_db, m_commands, this);
 
         QObject::connect(m_siteManager, &SiteManager::activeSiteChanged, this, [this]() {
             m_tileLayoutModel->setActiveSiteId(m_siteManager->activeSiteId());
@@ -83,6 +85,7 @@ void TestSetup::qmlEngineAvailable(QQmlEngine* engine) {
     QmlInstance<ThumbnailCache>::set(m_thumbnailCache);
     QmlInstance<SiteManager>::set(m_siteManager);
     QmlInstance<CommandRegistry>::set(m_commands);
+    QmlInstance<ShellViewModel>::set(m_shell);
     QmlInstance<CoordinatorManager>::set(m_coordinatorManager);
     QmlInstance<CameraModel>::set(m_cameraModel);
     QmlInstance<MatrixProfileModel>::set(m_matrixProfileModel);

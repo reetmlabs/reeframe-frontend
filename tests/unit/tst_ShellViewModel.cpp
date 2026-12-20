@@ -1,0 +1,107 @@
+// SPDX-FileCopyrightText: 2026 Reeframe contributors
+// SPDX-License-Identifier: Apache-2.0
+
+#include "AppDatabase.h"
+#include "CommandCatalog.h"
+#include "CommandRegistry.h"
+#include "ShellViewModel.h"
+
+#include <QSignalSpy>
+#include <QStandardPaths>
+#include <QTest>
+
+class TestShellViewModel : public QObject {
+    Q_OBJECT
+
+  private slots:
+    void initTestCase() {
+        QStandardPaths::setTestModeEnabled(true);
+        QCoreApplication::setApplicationName(QStringLiteral("Reeframe VMS Shell Tests"));
+        m_db = new AppDatabase(this);
+    }
+
+    void init() {
+        for (const char* key : {"shell/area", "shell/sidePanel", "shell/inspector", "shell/timeline"})
+            m_db->setPreference(QLatin1String(key), QString());
+        m_commands = new CommandRegistry(this);
+        addDefaultCommands(m_commands);
+    }
+
+    void cleanup() { delete m_commands; }
+
+    void startsInLiveWithEverythingOpen() {
+        ShellViewModel shell(m_db, m_commands);
+        QCOMPARE(shell.currentArea(), QStringLiteral("live"));
+        QVERIFY(shell.sidePanelVisible() && shell.inspectorVisible() && shell.timelineVisible());
+        QVERIFY(shell.hasTimeline());
+        QCOMPARE(m_commands->activeScopes(), (QStringList{"live", "timeline"}));
+        QVERIFY(m_commands->isChecked(QStringLiteral("view.inspector")));
+    }
+
+    void areaCommandsSwitchAreaAndScopes() {
+        ShellViewModel shell(m_db, m_commands);
+        QSignalSpy spy(&shell, &ShellViewModel::currentAreaChanged);
+        QVERIFY(m_commands->trigger(QStringLiteral("area.cameras")));
+        QCOMPARE(shell.currentArea(), QStringLiteral("cameras"));
+        QCOMPARE(spy.count(), 1);
+        QVERIFY(!shell.hasTimeline());
+        QCOMPARE(m_commands->activeScopes(), QStringList{"list"});
+        QVERIFY(!m_commands->isAvailable(QStringLiteral("tile.snapshot")));
+    }
+
+    void unknownAreaIsIgnored() {
+        ShellViewModel shell(m_db, m_commands);
+        shell.setCurrentArea(QStringLiteral("live"));
+        shell.setCurrentArea(QStringLiteral("nowhere"));
+        QCOMPARE(shell.currentArea(), QStringLiteral("live"));
+    }
+
+    void viewCommandsToggleAndCheck() {
+        ShellViewModel shell(m_db, m_commands);
+        m_commands->trigger(QStringLiteral("view.inspector"));
+        QVERIFY(!shell.inspectorVisible());
+        QVERIFY(!m_commands->isChecked(QStringLiteral("view.inspector")));
+        m_commands->trigger(QStringLiteral("view.sidePanel"));
+        QVERIFY(!shell.sidePanelVisible());
+        m_commands->trigger(QStringLiteral("view.fullScreen"));
+        QVERIFY(shell.fullScreen());
+    }
+
+    void choicesAreKept() {
+        {
+            ShellViewModel shell(m_db, m_commands);
+            shell.setCurrentArea(QStringLiteral("automation"));
+            shell.setTimelineVisible(false);
+        }
+        ShellViewModel again(m_db, m_commands);
+        QCOMPARE(again.currentArea(), QStringLiteral("automation"));
+        QVERIFY(!again.timelineVisible());
+    }
+
+    void modalPausesAreaCommands() {
+        ShellViewModel shell(m_db, m_commands);
+        shell.setCurrentArea(QStringLiteral("live"));
+        shell.setModalOpen(true);
+        QVERIFY(!m_commands->isAvailable(QStringLiteral("tile.snapshot")));
+        QVERIFY(m_commands->isAvailable(QStringLiteral("search.open")));
+        shell.setModalOpen(false);
+        QVERIFY(m_commands->isAvailable(QStringLiteral("tile.snapshot")));
+    }
+
+    void areasListMatchesTheIconColumn() {
+        ShellViewModel shell(m_db, m_commands);
+        const QVariantList areas = shell.areas();
+        QCOMPARE(areas.size(), 9);
+        const QVariantMap first = areas.first().toMap();
+        QCOMPARE(first.value("areaId").toString(), QStringLiteral("live"));
+        QCOMPARE(first.value("shortcut").toString(), QStringLiteral("Ctrl+1"));
+        QCOMPARE(areas.at(3).toMap().value("group").toString(), QStringLiteral("setup"));
+    }
+
+  private:
+    AppDatabase* m_db = nullptr;
+    CommandRegistry* m_commands = nullptr;
+};
+
+QTEST_GUILESS_MAIN(TestShellViewModel)
+#include "tst_ShellViewModel.moc"
