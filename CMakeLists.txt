@@ -110,6 +110,17 @@ qt_add_qml_module(reeframe-fe-core
         qml/ui/UiToolTip.qml
         qml/ui/ToolbarButton.qml
         qml/ui/Keycap.qml
+        qml/shell/RailButton.qml
+        qml/shell/IconRail.qml
+        qml/shell/AreaLayout.qml
+        qml/shell/SectionList.qml
+        qml/shell/ShellTopBar.qml
+        qml/shell/AccountMenu.qml
+        qml/shell/SettingsWindow.qml
+        qml/areas/LiveArea.qml
+        qml/areas/AutomationArea.qml
+        qml/areas/SitesArea.qml
+        qml/areas/PlaceholderArea.qml
         qml/Sidebar.qml
         qml/components/TblIcon.qml
         qml/components/NavItem.qml
@@ -276,6 +287,7 @@ qt_add_resources(reeframe-fe-core "tabler_icons"
         assets/icons/tabler/alert-triangle.svg
         assets/icons/tabler/app-window.svg
         assets/icons/tabler/arrow-back-up.svg
+        assets/icons/tabler/arrow-big-up.svg
         assets/icons/tabler/arrow-forward-up.svg
         assets/icons/tabler/arrow-left.svg
         assets/icons/tabler/arrow-right.svg
