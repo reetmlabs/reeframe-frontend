@@ -35,6 +35,9 @@ struct Builder {
 void addDefaultCommands(CommandRegistry* registry) {
     Builder global{registry, {}, tr("Global")};
     global.add("search.open", "Search everything", "search", {QKeySequence(Qt::CTRL | Qt::Key_K)});
+    registry->setSheetKeys(QStringLiteral("search.open"),
+                           {CommandRegistry::keyCaps(QKeySequence(Qt::CTRL | Qt::Key_K)),
+                            {tr("Shift"), tr("Shift")}});
     global.add("settings.open", "Settings", "settings", {QKeySequence(Qt::CTRL | Qt::Key_Comma)});
     global.add("shortcuts.open", "Keyboard shortcuts", "keyboard", {QKeySequence(Qt::Key_F1)});
     global.add("area.live", "Go to Live", "layout-grid", {QKeySequence(Qt::CTRL | Qt::Key_1)});
@@ -66,11 +69,18 @@ void addDefaultCommands(CommandRegistry* registry) {
         c.scope = live.scope;
         c.group = live.group;
         c.keys = {QKeySequence(Qt::Key(Qt::Key_1 + i))};
+        // One row stands for all nine.
+        c.inSheet = i == 0;
+        if (i == 0) {
+            c.sheetText = tr("Load profile 1 to 9");
+            c.sheetKeys = {{QStringLiteral("1"), QStringLiteral("…"), QStringLiteral("9")}};
+        }
         registry->add(c);
     }
     live.add("tiles.selectAll", "Select all tiles", "select-all", {QKeySequence(Qt::CTRL | Qt::Key_A)});
     live.add("tile.enlarge", "Enlarge or restore", "arrows-maximize",
              {QKeySequence(Qt::Key_Return), QKeySequence(Qt::Key_Enter)});
+    registry->setSheetKeys(QStringLiteral("tile.enlarge"), {{tr("Enter")}});
     live.add("tile.snapshot", "Snapshot", "camera", {QKeySequence(Qt::Key_S)});
     live.add("tile.record", "Start or stop recording", "player-record", {QKeySequence(Qt::Key_R)});
     live.add("tile.live", "Go live", "broadcast", {QKeySequence(Qt::Key_L)});

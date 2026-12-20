@@ -79,6 +79,48 @@ class TestCommandRegistry : public QObject {
         QVERIFY(r.isChecked(QStringLiteral("view.inspector")));
         QCOMPARE(r.shortcutText(QStringLiteral("view.inspector")), QStringLiteral("Ctrl+I"));
     }
+
+    void keyCapsSplitTheChord() {
+        QCOMPARE(CommandRegistry::keyCaps(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_O)),
+                 (QStringList{QStringLiteral("Ctrl"), QStringLiteral("Shift"), QStringLiteral("O")}));
+        QCOMPARE(CommandRegistry::keyCaps(QKeySequence(Qt::CTRL | Qt::Key_Plus)),
+                 (QStringList{QStringLiteral("Ctrl"), QStringLiteral("+")}));
+        QCOMPARE(CommandRegistry::keyCaps(QKeySequence(Qt::Key_F1)), QStringList{QStringLiteral("F1")});
+    }
+
+    void sheetGroupsCommandsAndMarksTheActiveScope() {
+        CommandRegistry registry(nullptr);
+        addDefaultCommands(&registry);
+        registry.setActiveScopes({QStringLiteral("live")});
+        const QVariantList sheet = registry.shortcutSheet();
+        QVERIFY(sheet.size() >= 4);
+
+        const QVariantMap global = sheet.first().toMap();
+        QCOMPARE(global.value("title").toString(), QStringLiteral("Global"));
+        QVERIFY(global.value("active").toBool());
+        const QVariantMap search = global.value("rows").toList().first().toMap();
+        QCOMPARE(search.value("commandId").toString(), QStringLiteral("search.open"));
+        QCOMPARE(search.value("keys").toList().size(), 2);
+
+        bool sawLive = false;
+        for (const QVariant& g : sheet) {
+            const QVariantMap group = g.toMap();
+            const QVariantList rows = group.value("rows").toList();
+            if (group.value("title").toString() == QStringLiteral("Live")) {
+                sawLive = true;
+                QVERIFY(group.value("active").toBool());
+                // The nine profile keys share one row, and 1 still loads profile 1.
+                int profileRows = 0;
+                for (const QVariant& r : rows)
+                    profileRows += r.toMap().value("commandId").toString().startsWith("profile.");
+                QCOMPARE(profileRows, 1);
+            } else if (group.value("title").toString() == QStringLiteral("Pipeline editor")) {
+                QVERIFY(!group.value("active").toBool());
+            }
+        }
+        QVERIFY(sawLive);
+        QCOMPARE(registry.commandForKey(QKeySequence(Qt::Key_1)), QStringLiteral("profile.load1"));
+    }
 };
 
 QTEST_GUILESS_MAIN(TestCommandRegistry)

@@ -169,6 +169,61 @@ QString CommandRegistry::shortcutText(const QString& id) const {
     return c->keys.first().toString(QKeySequence::NativeText);
 }
 
+QStringList CommandRegistry::keyCaps(const QKeySequence& key) {
+    QString text = key.toString(QKeySequence::NativeText);
+    QStringList caps;
+    // A trailing "+" is the plus key itself, as in "Ctrl++".
+    const bool plusKey = text.endsWith(QLatin1String("++")) || text == QLatin1String("+");
+    if (plusKey)
+        text.chop(text == QLatin1String("+") ? 1 : 2);
+    if (!text.isEmpty())
+        caps = text.split(QLatin1Char('+'));
+    if (plusKey)
+        caps << QStringLiteral("+");
+    return caps;
+}
+
+QVariantList CommandRegistry::shortcutSheet() const {
+    QStringList order;
+    QHash<QString, QVariantList> rows;
+    QHash<QString, bool> active;
+    for (const Command& c : m_commands) {
+        if (!c.inSheet || (c.keys.isEmpty() && c.sheetKeys.isEmpty()))
+            continue;
+        if (!rows.contains(c.group)) {
+            order << c.group;
+            active[c.group] = c.scope.isEmpty() || m_activeScopes.contains(c.scope);
+        }
+        QVariantList keys;
+        if (c.sheetKeys.isEmpty()) {
+            for (const QKeySequence& k : c.keys)
+                keys << keyCaps(k);
+        } else {
+            for (const QStringList& caps : c.sheetKeys)
+                keys << caps;
+        }
+        rows[c.group] << QVariantMap{
+            {QStringLiteral("commandId"), c.id},
+            {QStringLiteral("text"), c.sheetText.isEmpty() ? c.text : c.sheetText},
+            {QStringLiteral("keys"), keys},
+        };
+    }
+    QVariantList sheet;
+    for (const QString& group : order)
+        sheet << QVariantMap{
+            {QStringLiteral("title"), group},
+            {QStringLiteral("active"), active.value(group)},
+            {QStringLiteral("rows"), rows.value(group)},
+        };
+    return sheet;
+}
+
+void CommandRegistry::setSheetKeys(const QString& id, const QList<QStringList>& keys) {
+    const int row = indexOf(id);
+    if (row >= 0)
+        m_commands[row].sheetKeys = keys;
+}
+
 void CommandRegistry::setKeysPaused(bool paused) {
     if (paused == m_keysPaused)
         return;

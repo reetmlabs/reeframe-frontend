@@ -24,6 +24,11 @@ struct Command {
     QString disabledReason;
     bool checkable = false;
     bool checked = false;
+    // The shortcut sheet: a row text, the keys to show in place of `keys`
+    // (each a list of key caps), and whether the command has a row of its own.
+    QString sheetText;
+    QList<QStringList> sheetKeys;
+    bool inSheet = true;
 };
 
 // Every command of the app, as a list model for QML. Screens enable, disable
@@ -61,6 +66,8 @@ class CommandRegistry : public QAbstractListModel {
     QHash<int, QByteArray> roleNames() const override;
 
     void add(const Command& command);
+    // What the shortcut sheet shows for a command, e.g. to add double Shift.
+    void setSheetKeys(const QString& id, const QList<QStringList>& keys);
     const Command* find(const QString& id) const;
     const QList<Command>& commands() const { return m_commands; }
 
@@ -83,6 +90,12 @@ class CommandRegistry : public QAbstractListModel {
     Q_INVOKABLE QString disabledReason(const QString& id) const;
     // The first key in the platform's own notation, e.g. "Ctrl+K".
     Q_INVOKABLE QString shortcutText(const QString& id) const;
+    // The shortcut sheet: one entry per group, in the order the groups were
+    // added, as {title, active, rows: [{commandId, text, keys: [[caps]]}]}.
+    // A group is active when it needs no scope or its scope is active.
+    Q_INVOKABLE QVariantList shortcutSheet() const;
+    // "Ctrl+Shift+O" as key caps: ["Ctrl", "Shift", "O"].
+    static QStringList keyCaps(const QKeySequence& key);
 
   signals:
     void triggered(const QString& commandId);
