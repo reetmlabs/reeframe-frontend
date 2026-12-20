@@ -4,6 +4,7 @@
 #include "TestSetup.h"
 
 #include <QCoreApplication>
+#include <QGuiApplication>
 #include <QQmlContext>
 #include <QQmlEngine>
 
@@ -25,6 +26,7 @@
 #include "EventModel.h"
 #include "RunModel.h"
 #include "ShellViewModel.h"
+#include "ThemeManager.h"
 #include "SiteManager.h"
 #include "SourceModel.h"
 #include "TestFactory.h"
@@ -46,6 +48,10 @@ void TestSetup::qmlEngineAvailable(QQmlEngine* engine) {
         // resolves to its own SQLite file instead of the real app.db.
         QCoreApplication::setOrganizationName("Reeframe");
         QCoreApplication::setApplicationName("Reeframe VMS Tests");
+
+        // The app's own font, so text measures the same as in the app.
+        ThemeManager::loadFonts();
+        QGuiApplication::setFont(ThemeManager::instance()->appFont());
 
         m_db = new AppDatabase(this);
         m_thumbnailCache = new ThumbnailCache(this);
@@ -86,6 +92,13 @@ void TestSetup::qmlEngineAvailable(QQmlEngine* engine) {
     QmlInstance<SiteManager>::set(m_siteManager);
     QmlInstance<CommandRegistry>::set(m_commands);
     QmlInstance<ShellViewModel>::set(m_shell);
+    // Every test file starts in Live with all panels open.
+    m_shell->setModalOpen(false);
+    m_shell->setCurrentArea(QStringLiteral("live"));
+    m_shell->setSidePanelVisible(true);
+    m_shell->setInspectorVisible(true);
+    m_shell->setTimelineVisible(true);
+    m_shell->setFullScreen(false);
     QmlInstance<CoordinatorManager>::set(m_coordinatorManager);
     QmlInstance<CameraModel>::set(m_cameraModel);
     QmlInstance<MatrixProfileModel>::set(m_matrixProfileModel);

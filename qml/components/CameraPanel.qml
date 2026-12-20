@@ -12,7 +12,7 @@ Rectangle {
     width: 280
 
     // Set by whatever hosts this panel when it's sharing space with other
-    // dockable panels (see DockController.qml). dockShowPin is only ever
+    // dockable panels. dockShowPin is only ever
     // true when there's actually something to pin against.
     property bool dockShowPin: false
     property bool dockPinned: false

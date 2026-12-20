@@ -32,10 +32,6 @@ TestCase {
         PipelineModel.insertTestPipeline(id, "Undo Pipeline");
         wait(50);
 
-        const stack = findChild(appUnderTest, "overlayStack");
-        verify(stack !== null, "overlay stack not found");
-        stack.clear();
-
         // Navigate and expand the row the same way the command palette does
         // (already proven in tst_CommandPalette.qml) rather than constructing
         // view URLs by hand.
@@ -47,6 +43,8 @@ TestCase {
         const listRow = findChild(appUnderTest, "pipelineRow_" + id);
         verify(listRow !== null, "pipeline row not found in list view");
 
+        const stack = findChild(appUnderTest, "automationStack");
+        verify(stack !== null, "automation stack not found");
         const listView = stack.currentItem;
         verify(listView !== null && listView.expandedId === id,
                "row must be expanded by the command palette jump");

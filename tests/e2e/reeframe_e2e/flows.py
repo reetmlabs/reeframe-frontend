@@ -4,8 +4,13 @@
 """Steps several tests share, written the way a user would do them."""
 
 
+def go_to(app, area):
+    """Opens an area from the icon column, e.g. "Live" or "Automation"."""
+    app.find("page tab", area, within=app.find("page tab list", "Areas")).click()
+
+
 def add_site(app, name, url):
-    app.button("Sites").click()
+    go_to(app, "Sites")
     app.button("+ Add Site").click()
     dialog = app.find("dialog")
     app.field("Display name", within=dialog).type(name)
@@ -24,11 +29,9 @@ def sign_in(app, username, password):
 
 
 def open_pipelines(app):
-    """Opens the pipeline list from the sidebar's Pipelines group."""
-    app.button("Pipelines").click()
-    # The group and its first entry share the name; the entry is listed last.
-    app.wait_until(lambda: len(app.all("push button", "Pipelines")) >= 2)
-    app.all("push button", "Pipelines")[-1].click()
+    """Opens the pipeline list in Automation."""
+    go_to(app, "Automation")
+    app.find("list item", "Pipelines").click()
     return app.button("+ Add Pipeline")
 
 

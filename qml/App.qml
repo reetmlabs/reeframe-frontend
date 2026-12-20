@@ -7,24 +7,14 @@ import QtQuick.Controls.Basic
 Item {
     id: root
 
-    // Shared by both maximize entry points: MatrixView's own tile
-    // double-click, and RecordingsPanel's daily-summary row double-click.
-    function openFullCameraView(params) {
-        const view = stack.push(Qt.resolvedUrl("views/FullCameraView.qml"), params)
-        view.viewRecordingsRequested.connect(function(camId, camName) {
-            recordingsPanel.showCamera(camId, camName)
-            dockController.bringToFront("recordings")
-        })
-        return view
-    }
+    readonly property alias liveArea: liveArea
 
     /* ----- Top bar ----- */
-    TopBar {
+    ShellTopBar {
         id: topBar
         objectName: "topBar"
         anchors { left: parent.left; right: parent.right; top: parent.top }
-        sidebarCollapsed: sidebar.collapsed
-        onSidebarToggleClicked: sidebar.collapsed = !sidebar.collapsed
+        toolbar: root.currentAreaItem ? root.currentAreaItem.toolbar : null
         onSignInRequested: root._maybeShowCoordinatorSignIn()
     }
 
@@ -34,215 +24,118 @@ Item {
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
     }
 
-    /* ----- Sidebar ----- */
-    Sidebar {
-        id: sidebar
+    /* ----- Icon column ----- */
+    IconRail {
+        id: iconRail
+        objectName: "iconRail"
         anchors { left: parent.left; top: topBar.bottom; bottom: statusBar.top }
     }
 
-    /* ----- Right dock -----
-       A persistent icon rail plus a content column showing whichever
-       panels are currently open. One open panel fills the whole column;
-       two overlap with only the front one visible until pinned, at which
-       point they split the column's height evenly. dockController tracks
-       open/front/split state by panel id. This block is the only place
-       that knows "cameras" and "recordings" are the two panels that exist. */
-    DockController { id: dockController; objectName: "rightDockController" }
-
-    Connections {
-        target: OverlayPrefs
-        function onCameraPanelOpenChanged() {
-            dockController.setOpen("cameras", OverlayPrefs.cameraPanelOpen)
-        }
-        function onRecordingsPanelOpenChanged() {
-            dockController.setOpen("recordings", OverlayPrefs.recordingsPanelOpen)
-        }
+    /* ----- Areas -----
+       Live is always there, so its video keeps running in every other area.
+       The others are made the first time they open and then kept. */
+    component AreaSlot: Loader {
+        required property string areaId
+        property bool _made: false
+        anchors.fill: parent
+        visible: Shell.currentArea === areaId
+        active: visible || _made
+        onLoaded: _made = true
     }
 
-    // DockController itself never persists front/back order (see its own
-    // header comment); only OverlayPrefs.cameraPanelOpen/recordingsPanelOpen
-    // are saved. Without this, the front panel would reset on every launch
-    // to whichever one rightDock.Component.onCompleted below adds last.
-    Connections {
-        target: dockController
-        function onOrderChanged() {
-            if (dockController.count > 0)
-                OverlayPrefs.frontDockPanel = dockController.order[dockController.order.length - 1]
+    readonly property AreaLayout currentAreaItem: {
+        if (Shell.currentArea === "live")
+            return liveArea
+        for (let i = 0; i < areasHost.children.length; ++i) {
+            const slot = areasHost.children[i]
+            if (slot !== liveArea && slot.visible)
+                return slot.item as AreaLayout
         }
+        return null
     }
 
     Item {
-        id: rightDock
-        objectName: "rightDock"
-        z: 1
-        anchors { right: parent.right; top: topBar.bottom; bottom: statusBar.top }
-        width: dockRail.width + dockContent.width
+        id: areasHost
+        anchors { left: iconRail.right; right: parent.right; top: topBar.bottom; bottom: statusBar.top }
 
-        function openPanel(id) {
-            if (id === "cameras")
-                OverlayPrefs.cameraPanelOpen = true
-            else if (id === "recordings")
-                OverlayPrefs.recordingsPanelOpen = true
-        }
-
-        function closePanel(id) {
-            if (id === "cameras")
-                OverlayPrefs.cameraPanelOpen = false
-            else if (id === "recordings")
-                OverlayPrefs.recordingsPanelOpen = false
-        }
-
-        function handleRailClick(id) {
-            if (!dockController.isOpen(id))
-                rightDock.openPanel(id)
-            else if (dockController.isFront(id))
-                rightDock.closePanel(id)
-            else
-                dockController.bringToFront(id)
-        }
-
-        Component.onCompleted: {
-            // Captured before either setOpen() call below, since each one
-            // triggers the persist-on-change Connections above and would
-            // otherwise clobber this with "recordings" (the fixed call
-            // order's own last-added panel) before it's ever read.
-            const savedFrontPanel = OverlayPrefs.frontDockPanel
-            dockController.setOpen("cameras", OverlayPrefs.cameraPanelOpen)
-            dockController.setOpen("recordings", OverlayPrefs.recordingsPanelOpen)
-            // The two setOpen() calls above always add "recordings" last
-            // (and therefore front) whenever both are open, so restore
-            // whichever panel was front last time, if it's open now.
-            dockController.bringToFront(savedFrontPanel)
-        }
-
-        Item {
-            id: dockContent
-            anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
-            width: dockController.count > 0 ? 280 : 0
-            clip: true
-
-            readonly property real slotHeight: dockController.count > 0
-                ? height / dockController.count : height
-
-            CameraPanel {
-                id: cameraPanel
-                objectName: "cameraPanel"
-                width: dockContent.width
-                height: dockController.splitMode ? dockContent.slotHeight : dockContent.height
-                y: 0
-                visible: dockController.isOpen("cameras")
-                z: dockController.indexOf("cameras")
-
-                dockShowPin: dockController.count >= 2 && dockController.isFront("cameras")
-                dockPinned: dockController.splitMode
-                onPinToggled: dockController.togglePin()
-            }
-
-            RecordingsPanel {
-                id: recordingsPanel
-                objectName: "recordingsPanel"
-                width: dockContent.width
-                height: dockController.splitMode ? dockContent.slotHeight : dockContent.height
-                y: dockController.splitMode ? dockContent.slotHeight : 0
-                visible: dockController.isOpen("recordings")
-                z: dockController.indexOf("recordings")
-
-                syncedCameraId: cameraPanel.selectedCameraId
-                syncedCameraName: cameraPanel.selectedCameraName
-
-                dockShowPin: dockController.count >= 2 && dockController.isFront("recordings")
-                dockPinned: dockController.splitMode
-                onPinToggled: dockController.togglePin()
-            }
-        }
-
-        DockRail {
-            id: dockRail
-            anchors { right: parent.right; top: parent.top; bottom: parent.bottom }
-            controller: dockController
-            entries: [
-                { id: "cameras", icon: "qrc:/tb/video.svg", label: qsTr("Cameras panel") },
-                { id: "recordings", icon: "qrc:/tb/player-play.svg", label: qsTr("Recordings panel") }
-            ]
-            onEntryClicked: (id) => rightDock.handleRailClick(id)
-        }
-    }
-
-    /* ----- Timeline bar -----
-       Shared by both tile mode (MatrixView) and maximized mode
-       (FullCameraView). It's the one control that drives TimelineController,
-       which every camera tile and FullCameraView read to decide whether to
-       show live video or a resolved recording. Lives outside both of them
-       so it stays put across that switch, and collapses down to a thin
-       strip for more matrix space without affecting either view's own
-       layout. */
-    TimelineBar {
-        id: timelineBar
-        objectName: "timelineBar"
-        anchors { left: sidebar.right; right: rightDock.left; bottom: statusBar.top }
-    }
-
-    /* ----- Content area ----- */
-    Item {
-        id: contentArea
-        anchors { left: sidebar.right; right: rightDock.left; top: topBar.bottom; bottom: timelineBar.top }
-
-        /* MatrixView is permanent (never destroyed), so video keeps running */
-        MatrixView {
-            id: matrixView
-            objectName: "matrixView"
+        LiveArea {
+            id: liveArea
+            objectName: "liveArea"
             anchors.fill: parent
-            selectedCameraId: cameraPanel.selectedCameraId
-            onCameraTileSelected: (cameraId, cameraName) => cameraPanel.selectCamera(cameraId, cameraName)
+            visible: Shell.currentArea === "live"
         }
 
-        /* Overlay stack. Solid background prevents matrix showing through;
-           views are created and destroyed normally via replace() */
-        StackView {
-            id: stack
-            objectName: "overlayStack"
-            anchors.fill: parent
-            visible: depth > 0
-            clip: true
-
-            background: Rectangle { color: Theme.surface }
-
-            replaceEnter: Transition {
-                NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Theme.durationFast; easing.type: Easing.OutCubic }
-            }
-            replaceExit: Transition {
-                NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Theme.durationFast; easing.type: Easing.OutCubic }
+        AreaSlot {
+            areaId: "search"
+            sourceComponent: PlaceholderArea {
+                iconName: "history"
+                title: qsTr("Search")
+                message: qsTr("Find recordings by time, camera and event.")
             }
         }
-
-        Component.onCompleted: {
-            sidebar.navigateTo.connect(function(url) {
-                if (url.toString().indexOf("MatrixView") !== -1)
-                    stack.clear()
-                else if (stack.depth === 0)
-                    stack.push(url)
-                else
-                    stack.replace(url)
-            })
-            matrixView.requestFullScreen.connect(function(params) {
-                root.openFullCameraView(params)
-            })
-            // The day row itself already called TimelineController.seekTo()
-            // scoped to this camera before emitting this (see
-            // RecordingsPanel.qml's day-row double-click handler).
-            recordingsPanel.maximizeCameraRequested.connect(function(camId, camName) {
-                const cam = CameraModel.cameraById(camId)
-                root.openFullCameraView({
-                    cameraId: camId,
-                    cameraName: camName,
-                    subRestreamUrl: cam.cameraSubRestreamUrl || "",
-                    mainRestreamUrl: cam.cameraMainRestreamUrl || "",
-                    isRecording: cam.cameraRecording || false,
-                    hasSubStream: (cam.cameraSubRtspUrl || "").length > 0
-                })
-            })
+        AreaSlot {
+            areaId: "events"
+            sourceComponent: PlaceholderArea {
+                iconName: "bell"
+                title: qsTr("Events")
+                message: qsTr("Alerts and system events that need attention.")
+            }
+        }
+        AreaSlot {
+            areaId: "cameras"
+            sourceComponent: PlaceholderArea {
+                iconName: "video"
+                title: qsTr("Cameras")
+                message: qsTr("Add cameras and set their streams and recording.")
+            }
+        }
+        AreaSlot {
+            id: automationSlot
+            areaId: "automation"
+            sourceComponent: AutomationArea { objectName: "automationArea" }
+        }
+        AreaSlot {
+            areaId: "sites"
+            sourceComponent: SitesArea { objectName: "sitesArea" }
+        }
+        AreaSlot {
+            areaId: "users"
+            sourceComponent: PlaceholderArea {
+                iconName: "users"
+                title: qsTr("Users and roles")
+                message: qsTr("Who can sign in and what they may do.")
+            }
+        }
+        AreaSlot {
+            areaId: "audit"
+            sourceComponent: PlaceholderArea {
+                iconName: "shield-check"
+                title: qsTr("Activity log")
+                message: qsTr("Who did what, and when.")
+            }
+        }
+        AreaSlot {
+            areaId: "health"
+            sourceComponent: PlaceholderArea {
+                iconName: "activity"
+                title: qsTr("System health")
+                message: qsTr("Servers, storage, streams and logs.")
+            }
         }
     }
+
+    function _showAutomationPage(section) {
+        Shell.setSection("automation", section)
+        Shell.currentArea = "automation"
+        const area = automationSlot.item as AutomationArea
+        if (!area)
+            return null
+        if (area.stack.depth > 1)
+            area.stack.replace(null, area.pageFor(section))
+        return area.stack.currentItem
+    }
+
+    SettingsWindow { id: settingsWindow; objectName: "settingsWindow" }
 
     /* ----- Camera drag ghost -----
        Root-level so its coordinate space spans the whole window, crossing
@@ -323,22 +216,20 @@ Item {
         objectName: "commandPalette"
 
         onCameraActivated: (cameraId) => {
-            cameraPanel.flashCamera(cameraId)
-            dockController.bringToFront("cameras")
+            Shell.currentArea = "live"
+            Shell.sidePanelVisible = true
+            if (liveArea.cameraPanel)
+                liveArea.cameraPanel.flashCamera(cameraId)
         }
 
         onPipelineActivated: (pipelineId) => {
-            sidebar.currentIndex = 1
-            sidebar.navigateTo(Qt.resolvedUrl("views/PipelineListView.qml"))
-            const pipelines = stack.currentItem as PipelineListView
+            const pipelines = root._showAutomationPage("pipelines") as PipelineListView
             if (pipelines)
                 pipelines.expandPipeline(pipelineId)
         }
 
         onSourceActivated: (sourceId) => {
-            sidebar.currentIndex = 2
-            sidebar.navigateTo(Qt.resolvedUrl("views/SourceListView.qml"))
-            const sources = stack.currentItem as SourceListView
+            const sources = root._showAutomationPage("sources") as SourceListView
             if (sources)
                 sources.flashSource(sourceId)
         }
@@ -349,6 +240,8 @@ Item {
         function onTriggered(commandId) {
             if (commandId === "search.open")
                 commandPalette.open()
+            else if (commandId === "settings.open")
+                settingsWindow.open()
         }
     }
 

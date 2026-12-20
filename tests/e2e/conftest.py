@@ -71,5 +71,5 @@ def signed_in(app, backend):
     """The app with the fake backend added as a site and signed in."""
     flows.add_site(app, "E2E Site", backend.url)
     flows.sign_in(app, "admin", "e2e-password")
-    app.button("Matrix").click()
+    flows.go_to(app, "Live")
     return app

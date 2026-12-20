@@ -4,15 +4,18 @@
 import QtQuick
 import QtQuick.Controls.Basic
 
+// The main window, with the system's own title bar and frame.
 ApplicationWindow {
     id: root
     width: 1280
     height: 800
-    minimumWidth: 800
-    minimumHeight: 600
+    minimumWidth: 1024
+    minimumHeight: 640
     visible: true
-    color: Theme.surface
-    flags: Qt.FramelessWindowHint | Qt.Window
+    title: SiteManager.activeSiteName.length > 0 ? SiteManager.activeSiteName + " · Reeframe" : "Reeframe"
+    color: Theme.bgApp
+    font.family: Theme.fontFamily
+    font.pixelSize: Theme.fontM
 
     Component.onCompleted: {
         if (WindowPrefs.hasSavedGeometry) {
@@ -25,19 +28,29 @@ ApplicationWindow {
             root.showMaximized()
     }
 
-    // Tracks the last non-hidden visibility, since by the time
-    // onVisibleChanged below fires, visibility has already moved to Hidden
-    // and can no longer distinguish Windowed from Maximized.
+    // The last visibility before hiding or going full screen, since by the
+    // time onVisibleChanged fires it has already moved on.
     property bool _wasMaximized: false
     onVisibilityChanged: {
         if (root.visibility === Window.Maximized)
             root._wasMaximized = true
         else if (root.visibility === Window.Windowed)
             root._wasMaximized = false
+        Shell.fullScreen = root.visibility === Window.FullScreen
+    }
+
+    Connections {
+        target: Shell
+        function onFullScreenChanged() {
+            if (Shell.fullScreen && root.visibility !== Window.FullScreen)
+                root.showFullScreen()
+            else if (!Shell.fullScreen && root.visibility === Window.FullScreen)
+                root._wasMaximized ? root.showMaximized() : root.showNormal()
+        }
     }
 
     function saveGeometry() {
-        if (!root._wasMaximized) {
+        if (!root._wasMaximized && root.visibility !== Window.FullScreen) {
             WindowPrefs.x = root.x
             WindowPrefs.y = root.y
             WindowPrefs.width = root.width
@@ -46,11 +59,8 @@ ApplicationWindow {
         WindowPrefs.maximized = root._wasMaximized
     }
 
-    // Saved only when the window is hidden or the app is about to quit, not
-    // on every x/y/width/height change during a drag/resize (see the resize
-    // handles below). TrayManager hides the window on close instead of
-    // closing it, so onVisibleChanged is what actually catches a normal
-    // titlebar-close click; aboutToQuit covers the tray menu's real quit path.
+    // TrayManager hides the window on close instead of closing it, so this
+    // catches a normal close; aboutToQuit covers quitting from the tray.
     onVisibleChanged: if (!root.visible) root.saveGeometry()
 
     Connections {
@@ -60,73 +70,5 @@ ApplicationWindow {
 
     App {
         anchors.fill: parent
-    }
-
-    /* ----- Window edge border (frameless, so no native shadow) ----- */
-    Rectangle {
-        anchors.fill: parent
-        color: "transparent"
-        border.color: Theme.isDark ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(0, 0, 0, 0.18)
-        border.width: 1
-        z: 200
-        visible: root.visibility !== Window.Maximized
-    }
-
-    /* ----- Resize handles ----- */
-    Item {
-        anchors.fill: parent
-        z: 100
-        visible: root.visibility !== Window.Maximized
-
-        // Corners (declared before edges so they take priority in hit testing)
-        MouseArea {
-            width: 12; height: 12
-            anchors { left: parent.left; top: parent.top }
-            cursorShape: Qt.SizeFDiagCursor
-            onPressed: root.startSystemResize(Qt.LeftEdge | Qt.TopEdge)
-        }
-        MouseArea {
-            width: 12; height: 12
-            anchors { right: parent.right; top: parent.top }
-            cursorShape: Qt.SizeBDiagCursor
-            onPressed: root.startSystemResize(Qt.RightEdge | Qt.TopEdge)
-        }
-        MouseArea {
-            width: 12; height: 12
-            anchors { left: parent.left; bottom: parent.bottom }
-            cursorShape: Qt.SizeBDiagCursor
-            onPressed: root.startSystemResize(Qt.LeftEdge | Qt.BottomEdge)
-        }
-        MouseArea {
-            width: 12; height: 12
-            anchors { right: parent.right; bottom: parent.bottom }
-            cursorShape: Qt.SizeFDiagCursor
-            onPressed: root.startSystemResize(Qt.RightEdge | Qt.BottomEdge)
-        }
-
-        MouseArea {
-            width: 6
-            anchors { left: parent.left; top: parent.top; bottom: parent.bottom; topMargin: 12; bottomMargin: 12 }
-            cursorShape: Qt.SizeHorCursor
-            onPressed: root.startSystemResize(Qt.LeftEdge)
-        }
-        MouseArea {
-            width: 6
-            anchors { right: parent.right; top: parent.top; bottom: parent.bottom; topMargin: 12; bottomMargin: 12 }
-            cursorShape: Qt.SizeHorCursor
-            onPressed: root.startSystemResize(Qt.RightEdge)
-        }
-        MouseArea {
-            height: 6
-            anchors { top: parent.top; left: parent.left; right: parent.right; leftMargin: 12; rightMargin: 12 }
-            cursorShape: Qt.SizeVerCursor
-            onPressed: root.startSystemResize(Qt.TopEdge)
-        }
-        MouseArea {
-            height: 6
-            anchors { bottom: parent.bottom; left: parent.left; right: parent.right; leftMargin: 12; rightMargin: 12 }
-            cursorShape: Qt.SizeVerCursor
-            onPressed: root.startSystemResize(Qt.BottomEdge)
-        }
     }
 }

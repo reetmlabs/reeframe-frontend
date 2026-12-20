@@ -8,14 +8,14 @@ import QtQuick.Controls.Basic
 
 // Docked recordings browser, sharing the right-hand column with CameraPanel.
 // Never full-screen/StackView-pushed, so live playback stays visible while
-// browsing. See DockController.qml for visibility/column-height decisions.
+// browsing.
 Rectangle {
     id: root
 
     height: 260
 
     // Set by whatever hosts this panel when it's sharing space with other
-    // dockable panels (see DockController.qml). dockShowPin is only ever
+    // dockable panels. dockShowPin is only ever
     // true when there's actually something to pin against.
     property bool dockShowPin: false
     property bool dockPinned: false

@@ -105,7 +105,6 @@ qt_add_qml_module(reeframe-fe-core
         qml/PendingDeletes.qml
         qml/TimelineController.qml
         qml/EventTypeColors.qml
-        qml/TopBar.qml
         qml/StatusBar.qml
         qml/ui/UiToolTip.qml
         qml/ui/ToolbarButton.qml
@@ -121,10 +120,7 @@ qt_add_qml_module(reeframe-fe-core
         qml/areas/AutomationArea.qml
         qml/areas/SitesArea.qml
         qml/areas/PlaceholderArea.qml
-        qml/Sidebar.qml
         qml/components/TblIcon.qml
-        qml/components/NavItem.qml
-        qml/components/SubNavItem.qml
         qml/components/StatusDot.qml
         qml/components/RecordingDot.qml
         qml/components/StatusBadge.qml
@@ -142,8 +138,6 @@ qt_add_qml_module(reeframe-fe-core
         qml/components/RecordingCoverageBar.qml
         qml/components/RecordingSessionRow.qml
         qml/components/DateRangeCalendar.qml
-        qml/components/DockController.qml
-        qml/components/DockRail.qml
         qml/components/TimelineBar.qml
         qml/components/CameraTileOverlay.qml
         qml/components/CameraTileHeader.qml

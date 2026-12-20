@@ -4,6 +4,7 @@
 import re
 from pathlib import Path
 
+from reeframe_e2e.atspi import press_key
 from test_live_view import put_on_matrix
 
 REPO = Path(__file__).resolve().parents[2]
@@ -24,7 +25,8 @@ def test_hiding_the_tile_close_button_applies_and_survives_a_restart(signed_in):
     assert toggle.checked
     toggle.click()
     app.button("Apply").click()
-    app.button("Matrix").click()
+    press_key("Escape")
+    app.wait_gone("check box", "Show close button")
     tile = app.find("panel", "Front Door", within=app.find("panel", "Camera matrix"))
     app.button("Expand", within=tile)
     assert not app.exists("push button", "Close", within=tile)
