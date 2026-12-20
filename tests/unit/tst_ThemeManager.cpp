@@ -11,14 +11,14 @@ class TestThemeManager : public QObject {
 
   private slots:
     void startsDark() {
-        ThemeManager theme;
+        ThemeManager theme(nullptr);
         QVERIFY(theme.isDark());
         QCOMPARE(theme.bgPanel(), QColor("#18191D"));
         QCOMPARE(theme.currentPreset(), QStringLiteral("dark"));
     }
 
     void presetsSwapEveryColor() {
-        ThemeManager theme;
+        ThemeManager theme(nullptr);
         QSignalSpy spy(&theme, &ThemeManager::themeChanged);
         theme.applyPreset(QStringLiteral("light"));
         QCOMPARE(spy.count(), 1);
@@ -30,7 +30,7 @@ class TestThemeManager : public QObject {
     }
 
     void unknownPresetChangesNothing() {
-        ThemeManager theme;
+        ThemeManager theme(nullptr);
         QSignalSpy spy(&theme, &ThemeManager::themeChanged);
         theme.applyPreset(QStringLiteral("sepia"));
         QCOMPARE(spy.count(), 0);
@@ -51,7 +51,7 @@ class TestThemeManager : public QObject {
     }
 
     void sizesFollowScreenAndInterfaceSize() {
-        ThemeManager theme;
+        ThemeManager theme(nullptr);
         QCOMPARE(theme.fontM(), 13);
         QCOMPARE(theme.rowHeight(), 32);
         QSignalSpy spy(&theme, &ThemeManager::scaleChanged);

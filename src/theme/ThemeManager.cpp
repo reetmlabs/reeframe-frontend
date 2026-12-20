@@ -17,7 +17,7 @@ ThemeManager* ThemeManager::create(QQmlEngine*, QJSEngine*) {
 }
 
 ThemeManager* ThemeManager::instance() {
-    static ThemeManager s_instance;
+    static ThemeManager s_instance(nullptr);
     return &s_instance;
 }
 

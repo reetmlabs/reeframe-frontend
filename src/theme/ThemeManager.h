@@ -119,7 +119,8 @@ class ThemeManager : public QObject {
         bool dark = true;
     };
 
-    explicit ThemeManager(QObject* parent = nullptr);
+    // No default argument: QML must take the one instance from create().
+    explicit ThemeManager(QObject* parent);
     static ThemeManager* create(QQmlEngine* qmlEngine, QJSEngine* jsEngine);
     static ThemeManager* instance();
 
