@@ -1,0 +1,116 @@
+// SPDX-FileCopyrightText: 2026 Reeframe contributors
+// SPDX-License-Identifier: Apache-2.0
+
+#include "CommandCatalog.h"
+#include "CommandRegistry.h"
+#include "KeyRouter.h"
+
+#include <QKeyEvent>
+#include <QSignalSpy>
+#include <QTest>
+
+namespace {
+
+// Stands in for a focused text field.
+class QQuickTextInput : public QObject {
+    Q_OBJECT
+};
+
+bool press(KeyRouter& router, int key, Qt::KeyboardModifiers mods = Qt::NoModifier) {
+    QKeyEvent event(QEvent::KeyPress, key, mods);
+    return router.handleKey(&event);
+}
+
+void release(KeyRouter& router, int key, Qt::KeyboardModifiers mods = Qt::NoModifier) {
+    QKeyEvent event(QEvent::KeyRelease, key, mods);
+    router.handleKey(&event);
+}
+
+} // namespace
+
+class TestKeyRouter : public QObject {
+    Q_OBJECT
+
+  private slots:
+    void init() {
+        m_registry = new CommandRegistry(this);
+        addDefaultCommands(m_registry);
+        m_router = new KeyRouter(m_registry, this);
+        m_focus = nullptr;
+        m_router->setFocusObjectSource([this] { return m_focus; });
+        m_spy = new QSignalSpy(m_registry, &CommandRegistry::triggered);
+    }
+
+    void cleanup() {
+        delete m_spy;
+        delete m_router;
+        delete m_registry;
+    }
+
+    void shortcutRunsItsCommand() {
+        QVERIFY(press(*m_router, Qt::Key_K, Qt::ControlModifier));
+        QCOMPARE(m_spy->count(), 1);
+        QCOMPARE(m_spy->at(0).at(0).toString(), QStringLiteral("search.open"));
+    }
+
+    void unknownKeyPassesThrough() {
+        QVERIFY(!press(*m_router, Qt::Key_Q, Qt::ControlModifier));
+        QCOMPARE(m_spy->count(), 0);
+    }
+
+    void doubleShiftOpensSearch() {
+        press(*m_router, Qt::Key_Shift, Qt::ShiftModifier);
+        release(*m_router, Qt::Key_Shift);
+        press(*m_router, Qt::Key_Shift, Qt::ShiftModifier);
+        release(*m_router, Qt::Key_Shift);
+        QCOMPARE(m_spy->count(), 1);
+        QCOMPARE(m_spy->at(0).at(0).toString(), QStringLiteral("search.open"));
+    }
+
+    void shiftWithAnotherKeyIsNotATap() {
+        press(*m_router, Qt::Key_Shift, Qt::ShiftModifier);
+        press(*m_router, Qt::Key_A, Qt::ShiftModifier);
+        release(*m_router, Qt::Key_Shift);
+        press(*m_router, Qt::Key_Shift, Qt::ShiftModifier);
+        release(*m_router, Qt::Key_Shift);
+        QCOMPARE(m_spy->count(), 0);
+    }
+
+    void slowShiftTapsDoNothing() {
+        press(*m_router, Qt::Key_Shift, Qt::ShiftModifier);
+        release(*m_router, Qt::Key_Shift);
+        QTest::qWait(KeyRouter::kDoubleShiftMs + 100);
+        press(*m_router, Qt::Key_Shift, Qt::ShiftModifier);
+        release(*m_router, Qt::Key_Shift);
+        QCOMPARE(m_spy->count(), 0);
+    }
+
+    void letterKeysStayInTextFields() {
+        m_registry->setActiveScopes({QStringLiteral("live")});
+        QQuickTextInput field;
+        m_focus = &field;
+        QVERIFY(!press(*m_router, Qt::Key_S));
+        QVERIFY(!press(*m_router, Qt::Key_A, Qt::ControlModifier));
+        // Commands that are not typing still work.
+        QVERIFY(press(*m_router, Qt::Key_K, Qt::ControlModifier));
+        QVERIFY(press(*m_router, Qt::Key_F1));
+        m_focus = nullptr;
+        QVERIFY(press(*m_router, Qt::Key_S));
+        QCOMPARE(m_spy->count(), 3);
+    }
+
+    void shiftedSymbolsMatch() {
+        m_registry->setActiveScopes({QStringLiteral("editor")});
+        QVERIFY(press(*m_router, Qt::Key_Plus, Qt::ShiftModifier));
+        QCOMPARE(m_spy->at(0).at(0).toString(), QStringLiteral("zoom.in"));
+    }
+
+  private:
+    CommandRegistry* m_registry = nullptr;
+    KeyRouter* m_router = nullptr;
+    QObject* m_focus = nullptr;
+    QSignalSpy* m_spy = nullptr;
+};
+
+QTEST_GUILESS_MAIN(TestKeyRouter)
+#include "tst_KeyRouter.moc"

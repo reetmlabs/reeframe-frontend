@@ -4,6 +4,7 @@
 #pragma once
 #include <QObject>
 
+class CommandRegistry;
 class QQmlEngine;
 class AppDatabase;
 class SiteManager;
@@ -59,4 +60,5 @@ class TestSetup : public QObject {
     FakeBackendServer* m_rejectingBackend = nullptr;
     TestFactory* m_testFactory = nullptr;
     TestFiles* m_testFiles = nullptr;
+    CommandRegistry* m_commands = nullptr;
 };

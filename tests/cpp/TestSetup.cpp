@@ -9,6 +9,9 @@
 
 #include "AppDatabase.h"
 #include "CameraModel.h"
+#include "CommandCatalog.h"
+#include "CommandRegistry.h"
+#include "KeyRouter.h"
 #include "CoordinatorManager.h"
 #include "DestinationModel.h"
 #include "FakeBackendServer.h"
@@ -66,6 +69,9 @@ void TestSetup::qmlEngineAvailable(QQmlEngine* engine) {
         m_rejectingBackend = new FakeBackendServer(false, this);
         m_testFactory = new TestFactory(m_db, m_coordinatorManager, this);
         m_testFiles = new TestFiles(this);
+        m_commands = new CommandRegistry(this);
+        addDefaultCommands(m_commands);
+        QCoreApplication::instance()->installEventFilter(new KeyRouter(m_commands, this));
 
         QObject::connect(m_siteManager, &SiteManager::activeSiteChanged, this, [this]() {
             m_tileLayoutModel->setActiveSiteId(m_siteManager->activeSiteId());
@@ -76,6 +82,7 @@ void TestSetup::qmlEngineAvailable(QQmlEngine* engine) {
 
     QmlInstance<ThumbnailCache>::set(m_thumbnailCache);
     QmlInstance<SiteManager>::set(m_siteManager);
+    QmlInstance<CommandRegistry>::set(m_commands);
     QmlInstance<CoordinatorManager>::set(m_coordinatorManager);
     QmlInstance<CameraModel>::set(m_cameraModel);
     QmlInstance<MatrixProfileModel>::set(m_matrixProfileModel);

@@ -178,6 +178,12 @@ qt_add_qml_module(reeframe-fe-core
         src/theme/ThemeManager.cpp
         src/theme/IconProvider.h
         src/theme/IconProvider.cpp
+        src/commands/CommandRegistry.h
+        src/commands/CommandRegistry.cpp
+        src/commands/CommandCatalog.h
+        src/commands/CommandCatalog.cpp
+        src/commands/KeyRouter.h
+        src/commands/KeyRouter.cpp
         src/backend/ApiTypes.h
         src/backend/BackendClient.h
         src/backend/BackendClient.cpp
@@ -239,7 +245,7 @@ qt_add_qml_module(reeframe-fe-core
 )
 
 # -- Include paths --
-target_include_directories(reeframe-fe-core PUBLIC src/theme src/backend src/database src/models src/video src/settings src/viewmodels)
+target_include_directories(reeframe-fe-core PUBLIC src/theme src/commands src/backend src/database src/models src/video src/settings src/viewmodels)
 
 # -- Link --
 target_link_libraries(reeframe-fe-core PUBLIC
@@ -448,6 +454,8 @@ endfunction()
 reeframe_add_unit_test(tst_SettingsViewModel)
 reeframe_add_unit_test(tst_ThemeManager)
 reeframe_add_unit_test(tst_IconProvider)
+reeframe_add_unit_test(tst_CommandRegistry)
+reeframe_add_unit_test(tst_KeyRouter)
 reeframe_add_unit_test(tst_MatrixViewModel)
 reeframe_add_unit_test(tst_PipelineListViewModel
     tests/cpp/FakeBackendServer.cpp tests/cpp/FakeBackendStore.cpp)

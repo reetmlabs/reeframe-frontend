@@ -1,0 +1,112 @@
+// SPDX-FileCopyrightText: 2026 Reeframe contributors
+// SPDX-License-Identifier: Apache-2.0
+
+#include "KeyRouter.h"
+
+#include "CommandRegistry.h"
+
+#include <QGuiApplication>
+#include <QKeyEvent>
+#include <QWindow>
+
+KeyRouter::KeyRouter(CommandRegistry* registry, QObject* parent)
+    : QObject(parent), m_registry(registry),
+      m_focusSource([] { return QGuiApplication::focusObject(); }) {}
+
+bool KeyRouter::isTextInput(const QObject* object) {
+    return object && (object->inherits("QQuickTextInput") || object->inherits("QQuickTextEdit"));
+}
+
+bool KeyRouter::textFieldKeepsKey(const QKeyEvent* event) {
+    const Qt::KeyboardModifiers mods =
+        event->modifiers() & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier);
+    const int key = event->key();
+    if (key >= Qt::Key_F1 && key <= Qt::Key_F35)
+        return false;
+    if (key == Qt::Key_Escape)
+        return true;
+    // Typing, moving the cursor and deleting.
+    if (mods == Qt::NoModifier)
+        return true;
+    if (mods == Qt::ControlModifier) {
+        switch (key) {
+        case Qt::Key_A:
+        case Qt::Key_C:
+        case Qt::Key_V:
+        case Qt::Key_X:
+        case Qt::Key_Z:
+        case Qt::Key_Y:
+        case Qt::Key_Left:
+        case Qt::Key_Right:
+        case Qt::Key_Backspace:
+        case Qt::Key_Delete:
+        case Qt::Key_Home:
+        case Qt::Key_End:
+            return true;
+        default:
+            return false;
+        }
+    }
+    return false;
+}
+
+bool KeyRouter::handleKey(QKeyEvent* event) {
+    if (event->type() == QEvent::KeyRelease) {
+        if (event->key() == Qt::Key_Shift && !event->isAutoRepeat()) {
+            const bool tap = m_shiftDown && !m_otherKeyWhileShift;
+            m_shiftDown = false;
+            if (tap) {
+                if (m_lastShiftTap.isValid() && m_lastShiftTap.elapsed() <= kDoubleShiftMs) {
+                    m_lastShiftTap.invalidate();
+                    return m_registry->trigger(QStringLiteral("search.open"));
+                }
+                m_lastShiftTap.start();
+            }
+        }
+        return false;
+    }
+
+    if (event->type() != QEvent::KeyPress)
+        return false;
+
+    if (event->key() == Qt::Key_Shift) {
+        if (!event->isAutoRepeat()) {
+            m_shiftDown = true;
+            m_otherKeyWhileShift = false;
+        }
+        return false;
+    }
+    if (m_shiftDown)
+        m_otherKeyWhileShift = true;
+    m_lastShiftTap.invalidate();
+
+    switch (event->key()) {
+    case Qt::Key_Control:
+    case Qt::Key_Alt:
+    case Qt::Key_Meta:
+    case Qt::Key_AltGr:
+        return false;
+    default:
+        break;
+    }
+
+    if (isTextInput(m_focusSource()) && textFieldKeepsKey(event))
+        return false;
+
+    Qt::KeyboardModifiers mods = event->modifiers() & ~Qt::KeypadModifier;
+    QString id = m_registry->commandForKey(QKeySequence(QKeyCombination(mods, Qt::Key(event->key()))));
+    // Keys such as "+" or "[" need Shift on some layouts.
+    if (id.isEmpty() && (mods & Qt::ShiftModifier) && !(event->key() >= Qt::Key_A && event->key() <= Qt::Key_Z))
+        id = m_registry->commandForKey(
+            QKeySequence(QKeyCombination(mods & ~Qt::ShiftModifier, Qt::Key(event->key()))));
+    if (id.isEmpty())
+        return false;
+    return m_registry->trigger(id);
+}
+
+bool KeyRouter::eventFilter(QObject* watched, QEvent* event) {
+    if ((event->type() == QEvent::KeyPress || event->type() == QEvent::KeyRelease) &&
+        qobject_cast<QWindow*>(watched))
+        return handleKey(static_cast<QKeyEvent*>(event));
+    return QObject::eventFilter(watched, event);
+}

@@ -21,6 +21,8 @@ Q_IMPORT_QML_PLUGIN(ReeframePlugin)
 
 #include "AppDatabase.h"
 #include "CameraModel.h"
+#include "CommandCatalog.h"
+#include "CommandRegistry.h"
 #include "CoordinatorManager.h"
 #include "DestinationModel.h"
 #include "ExportModel.h"
@@ -36,6 +38,7 @@ Q_IMPORT_QML_PLUGIN(ReeframePlugin)
 #include "ThumbnailCache.h"
 #include "TileLayoutModel.h"
 #include "IconProvider.h"
+#include "KeyRouter.h"
 #include "ThemeManager.h"
 #include "TrayManager.h"
 #include "VideoSinkRegistry.h"
@@ -80,6 +83,9 @@ int main(int argc, char* argv[]) {
     auto* exportModel = new ExportModel(siteManager, &app);
     auto* videoSinkRegistry = new VideoSinkRegistry(&app);
     auto* windowPrefs = new WindowPrefs(db, &app);
+    auto* commands = new CommandRegistry(&app);
+    addDefaultCommands(commands);
+    app.installEventFilter(new KeyRouter(commands, &app));
 
     QObject::connect(siteManager, &SiteManager::activeSiteChanged,
                      [siteManager, tileLayoutModel]() {
@@ -132,6 +138,7 @@ int main(int argc, char* argv[]) {
     QmlInstance<ExportModel>::set(exportModel);
     QmlInstance<VideoSinkRegistry>::set(videoSinkRegistry);
     QmlInstance<WindowPrefs>::set(windowPrefs);
+    QmlInstance<CommandRegistry>::set(commands);
 
     engine.loadFromModule("Reeframe", "Main");
     if (engine.rootObjects().isEmpty())

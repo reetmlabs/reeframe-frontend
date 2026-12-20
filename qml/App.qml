@@ -344,10 +344,12 @@ Item {
         }
     }
 
-    Shortcut {
-        sequence: "Ctrl+K"
-        context: Qt.ApplicationShortcut
-        onActivated: commandPalette.open()
+    Connections {
+        target: CommandRegistry
+        function onTriggered(commandId) {
+            if (commandId === "search.open")
+                commandPalette.open()
+        }
     }
 
     /* ----- Global undo-delete toast -----
