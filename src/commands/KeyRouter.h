@@ -31,6 +31,11 @@ class KeyRouter : public QObject {
     static bool isTextInput(const QObject* object);
     // True if a text field must keep this key.
     static bool textFieldKeepsKey(const QKeyEvent* event);
+    // True if a focused control (button, list, switch ...) must keep this
+    // key: Space, Enter and the arrows activate and move within controls.
+    // An item that wants these keys as commands, such as the camera matrix,
+    // sets the property "commandKeys" to true.
+    static bool controlKeepsKey(const QObject* focus, const QKeyEvent* event);
 
     // Handles one key event. Returns true if it ran a command.
     bool handleKey(QKeyEvent* event);

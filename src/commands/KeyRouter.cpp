@@ -50,6 +50,34 @@ bool KeyRouter::textFieldKeepsKey(const QKeyEvent* event) {
     return false;
 }
 
+bool KeyRouter::controlKeepsKey(const QObject* focus, const QKeyEvent* event) {
+    if (!focus || focus->inherits("QQuickRootItem") || focus->inherits("QWindow"))
+        return false;
+    if (focus->property("commandKeys").toBool())
+        return false;
+    if (event->modifiers() & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier))
+        return false;
+    switch (event->key()) {
+    case Qt::Key_Space:
+    case Qt::Key_Return:
+    case Qt::Key_Enter:
+    case Qt::Key_Up:
+    case Qt::Key_Down:
+    case Qt::Key_Left:
+    case Qt::Key_Right:
+    case Qt::Key_Home:
+    case Qt::Key_End:
+    case Qt::Key_PageUp:
+    case Qt::Key_PageDown:
+    case Qt::Key_Tab:
+    case Qt::Key_Backtab:
+    case Qt::Key_Escape:
+        return true;
+    default:
+        return false;
+    }
+}
+
 bool KeyRouter::handleKey(QKeyEvent* event) {
     if (event->type() == QEvent::KeyRelease) {
         if (event->key() == Qt::Key_Shift && !event->isAutoRepeat()) {
@@ -90,7 +118,8 @@ bool KeyRouter::handleKey(QKeyEvent* event) {
         break;
     }
 
-    if (isTextInput(m_focusSource()) && textFieldKeepsKey(event))
+    QObject* focus = m_focusSource();
+    if (isTextInput(focus) ? textFieldKeepsKey(event) : controlKeepsKey(focus, event))
         return false;
 
     Qt::KeyboardModifiers mods = event->modifiers() & ~Qt::KeypadModifier;

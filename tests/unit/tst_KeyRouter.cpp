@@ -99,6 +99,20 @@ class TestKeyRouter : public QObject {
         QCOMPARE(m_spy->count(), 3);
     }
 
+    void focusedControlsKeepActivationKeys() {
+        m_registry->setActiveScopes({QStringLiteral("live"), QStringLiteral("timeline")});
+        QObject button;
+        m_focus = &button;
+        QVERIFY(!press(*m_router, Qt::Key_Space));
+        QVERIFY(!press(*m_router, Qt::Key_Return));
+        QVERIFY(press(*m_router, Qt::Key_S));
+        QObject matrix;
+        matrix.setProperty("commandKeys", true);
+        m_focus = &matrix;
+        QVERIFY(press(*m_router, Qt::Key_Space));
+        QCOMPARE(m_spy->at(1).at(0).toString(), QStringLiteral("playback.toggle"));
+    }
+
     void shiftedSymbolsMatch() {
         m_registry->setActiveScopes({QStringLiteral("editor")});
         QVERIFY(press(*m_router, Qt::Key_Plus, Qt::ShiftModifier));
