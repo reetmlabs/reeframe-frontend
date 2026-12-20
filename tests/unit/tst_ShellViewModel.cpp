@@ -22,7 +22,7 @@ class TestShellViewModel : public QObject {
 
     void init() {
         for (const char* key : {"shell/area", "shell/sidePanel", "shell/inspector", "shell/timeline"})
-            m_db->setPreference(QLatin1String(key), QString());
+            m_db->setPreference(QLatin1String(key), QStringLiteral(""));
         m_commands = new CommandRegistry(this);
         addDefaultCommands(m_commands);
     }
