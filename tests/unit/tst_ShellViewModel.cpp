@@ -21,7 +21,8 @@ class TestShellViewModel : public QObject {
     }
 
     void init() {
-        for (const char* key : {"shell/area", "shell/sidePanel", "shell/inspector", "shell/timeline"})
+        for (const char* key : {"shell/area", "shell/sidePanel", "shell/inspector", "shell/timeline",
+                                 "shell/section/automation", "shell/section/sites"})
             m_db->setPreference(QLatin1String(key), QStringLiteral(""));
         m_commands = new CommandRegistry(this);
         addDefaultCommands(m_commands);
@@ -86,6 +87,20 @@ class TestShellViewModel : public QObject {
         QVERIFY(m_commands->isAvailable(QStringLiteral("search.open")));
         shell.setModalOpen(false);
         QVERIFY(m_commands->isAvailable(QStringLiteral("tile.snapshot")));
+    }
+
+    void sectionsAreKeptPerArea() {
+        {
+            ShellViewModel shell(m_db, m_commands);
+            QSignalSpy spy(&shell, &ShellViewModel::sectionsChanged);
+            shell.setSection(QStringLiteral("automation"), QStringLiteral("sources"));
+            shell.setSection(QStringLiteral("automation"), QStringLiteral("sources"));
+            shell.setSection(QStringLiteral("nowhere"), QStringLiteral("x"));
+            QCOMPARE(spy.count(), 1);
+        }
+        ShellViewModel again(m_db, m_commands);
+        QCOMPARE(again.section(QStringLiteral("automation")), QStringLiteral("sources"));
+        QCOMPARE(again.section(QStringLiteral("sites")), QString());
     }
 
     void areasListMatchesTheIconColumn() {

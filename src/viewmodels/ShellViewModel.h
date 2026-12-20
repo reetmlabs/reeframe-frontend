@@ -4,6 +4,7 @@
 #pragma once
 #include "QmlInstance.h"
 
+#include <QHash>
 #include <QObject>
 #include <QVariantList>
 #include <QtQml/qqmlregistration.h>
@@ -56,7 +57,13 @@ class ShellViewModel : public QObject {
     static QStringList scopesFor(const QString& area);
     static bool isArea(const QString& area);
 
+    // The section an area shows, such as "pipelines" in Automation. Kept
+    // between runs.
+    Q_INVOKABLE QString section(const QString& area) const;
+    Q_INVOKABLE void setSection(const QString& area, const QString& section);
+
   signals:
+    void sectionsChanged();
     void currentAreaChanged();
     void sidePanelVisibleChanged();
     void inspectorVisibleChanged();
@@ -78,4 +85,5 @@ class ShellViewModel : public QObject {
     bool m_timeline = true;
     bool m_fullScreen = false;
     bool m_modalOpen = false;
+    QHash<QString, QString> m_sections;
 };

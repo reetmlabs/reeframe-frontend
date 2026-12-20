@@ -161,6 +161,22 @@ void ShellViewModel::setModalOpen(bool v) {
     emit modalOpenChanged();
 }
 
+QString ShellViewModel::section(const QString& area) const {
+    const auto it = m_sections.constFind(area);
+    if (it != m_sections.constEnd())
+        return *it;
+    return m_db ? m_db->preference(QStringLiteral("shell/section/") + area) : QString();
+}
+
+void ShellViewModel::setSection(const QString& area, const QString& section) {
+    if (!isArea(area) || this->section(area) == section)
+        return;
+    m_sections.insert(area, section);
+    if (m_db)
+        m_db->setPreference(QStringLiteral("shell/section/") + area, section);
+    emit sectionsChanged();
+}
+
 void ShellViewModel::onCommand(const QString& id) {
     if (id.startsWith(QLatin1String("area."))) {
         setCurrentArea(id.mid(5));
