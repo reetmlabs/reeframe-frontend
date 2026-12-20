@@ -107,6 +107,9 @@ qt_add_qml_module(reeframe-fe-core
         qml/EventTypeColors.qml
         qml/TopBar.qml
         qml/StatusBar.qml
+        qml/ui/UiToolTip.qml
+        qml/ui/ToolbarButton.qml
+        qml/ui/Keycap.qml
         qml/Sidebar.qml
         qml/components/TblIcon.qml
         qml/components/NavItem.qml
