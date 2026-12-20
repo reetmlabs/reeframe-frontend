@@ -110,7 +110,7 @@ Item {
             areaId: "audit"
             sourceComponent: PlaceholderArea {
                 iconName: "shield-check"
-                title: qsTr("Activity log")
+                title: qsTr("Audit")
                 message: qsTr("Who did what, and when.")
             }
         }

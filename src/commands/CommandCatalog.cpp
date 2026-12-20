@@ -47,7 +47,7 @@ void addDefaultCommands(CommandRegistry* registry) {
     global.add("area.automation", "Go to Automation", "route", {QKeySequence(Qt::CTRL | Qt::Key_5)});
     global.add("area.sites", "Go to Sites", "world", {QKeySequence(Qt::CTRL | Qt::Key_6)});
     global.add("area.users", "Go to Users and roles", "users", {QKeySequence(Qt::CTRL | Qt::Key_7)});
-    global.add("area.audit", "Go to Activity log", "shield-check", {QKeySequence(Qt::CTRL | Qt::Key_8)});
+    global.add("area.audit", "Go to Audit", "shield-check", {QKeySequence(Qt::CTRL | Qt::Key_8)});
     global.add("area.health", "Go to System health", "activity", {QKeySequence(Qt::CTRL | Qt::Key_9)});
     global.add("view.sidePanel", "Side panel", "layout-sidebar-left-collapse",
                {QKeySequence(Qt::CTRL | Qt::Key_B)}, true);

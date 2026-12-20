@@ -26,7 +26,7 @@ constexpr Area kAreas[] = {
     {"automation", QT_TRANSLATE_NOOP("Shell", "Automation"), "route", "setup"},
     {"sites", QT_TRANSLATE_NOOP("Shell", "Sites"), "world", "setup"},
     {"users", QT_TRANSLATE_NOOP("Shell", "Users and roles"), "users", "setup"},
-    {"audit", QT_TRANSLATE_NOOP("Shell", "Activity log"), "shield-check", "setup"},
+    {"audit", QT_TRANSLATE_NOOP("Shell", "Audit"), "shield-check", "setup"},
     {"health", QT_TRANSLATE_NOOP("Shell", "System health"), "activity", "setup"},
 };
 
