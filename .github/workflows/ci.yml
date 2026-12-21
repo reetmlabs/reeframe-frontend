@@ -39,13 +39,16 @@ jobs:
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
 
       - name: Build
-        run: cmake --build build --target reeframe-fe-qmltests -j$(nproc)
+        run: cmake --build build --target reeframe-fe-qmltests reeframe-unit-tests -j$(nproc)
 
       - name: Run QML tests
         working-directory: build
         env:
           QT_QPA_PLATFORM: offscreen
         run: ./reeframe-fe-qmltests -txt
+
+      - name: Run view model unit tests
+        run: ctest --test-dir build -R '^tst_' --output-on-failure
 
       # Every qmllint message fails the build, so QML stays lint-clean.
       - name: Lint QML

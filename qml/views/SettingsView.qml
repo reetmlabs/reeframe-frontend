@@ -9,25 +9,13 @@ import QtQuick.Controls.Basic
 Item {
     id: root
 
-    property int currentTab: 0
+    // Which tab is open, kept by the view model.
+    property alias currentTab: vm.currentTab
 
-    property string d_slotTl: ""
-    property string d_slotTc: ""
-    property string d_slotTr: ""
-    property string d_slotBl: ""
-    property string d_slotBc: ""
-    property string d_slotBr: ""
-    property string d_customTl: ""
-    property string d_customTc: ""
-    property string d_customTr: ""
-    property string d_customBl: ""
-    property string d_customBc: ""
-    property string d_customBr: ""
-    property int d_fontSize: 10
-    property string d_textColor: "#ffffff"
-    property real d_bgOpacity: 0.55
-    property bool d_headerShowClose: true
-    property bool d_headerShowExpand: true
+    SettingsViewModel {
+        id: vm
+        prefs: OverlayPrefs
+    }
 
     readonly property var slotOptions: [
         { value: "none", label: qsTr("None") },
@@ -44,65 +32,13 @@ Item {
 
     readonly property var colorPresets: ["#ffffff", "#cccccc", "#ffee55", "#44ddff"]
 
-    function resetDraft() {
-        d_slotTl = OverlayPrefs.slotTl
-        d_slotTc = OverlayPrefs.slotTc
-        d_slotTr = OverlayPrefs.slotTr
-        d_slotBl = OverlayPrefs.slotBl
-        d_slotBc = OverlayPrefs.slotBc
-        d_slotBr = OverlayPrefs.slotBr
-        d_customTl = OverlayPrefs.customTl
-        d_customTc = OverlayPrefs.customTc
-        d_customTr = OverlayPrefs.customTr
-        d_customBl = OverlayPrefs.customBl
-        d_customBc = OverlayPrefs.customBc
-        d_customBr = OverlayPrefs.customBr
-        d_fontSize = OverlayPrefs.fontSize
-        d_textColor = OverlayPrefs.textColor
-        d_bgOpacity = OverlayPrefs.bgOpacity
-        d_headerShowClose = OverlayPrefs.headerShowClose
-        d_headerShowExpand = OverlayPrefs.headerShowExpand
-        showCloseToggle.checked = OverlayPrefs.headerShowClose
-        showExpandToggle.checked = OverlayPrefs.headerShowExpand
-        opacitySlider.value = OverlayPrefs.bgOpacity
-        colorHexField.text = OverlayPrefs.textColor
-        customTlField.text = OverlayPrefs.customTl
-        customTcField.text = OverlayPrefs.customTc
-        customTrField.text = OverlayPrefs.customTr
-        customBlField.text = OverlayPrefs.customBl
-        customBcField.text = OverlayPrefs.customBc
-        customBrField.text = OverlayPrefs.customBr
-    }
-
-    function applyDraft() {
-        OverlayPrefs.slotTl = d_slotTl
-        OverlayPrefs.slotTc = d_slotTc
-        OverlayPrefs.slotTr = d_slotTr
-        OverlayPrefs.slotBl = d_slotBl
-        OverlayPrefs.slotBc = d_slotBc
-        OverlayPrefs.slotBr = d_slotBr
-        OverlayPrefs.customTl = d_customTl
-        OverlayPrefs.customTc = d_customTc
-        OverlayPrefs.customTr = d_customTr
-        OverlayPrefs.customBl = d_customBl
-        OverlayPrefs.customBc = d_customBc
-        OverlayPrefs.customBr = d_customBr
-        OverlayPrefs.fontSize = d_fontSize
-        OverlayPrefs.textColor = d_textColor
-        OverlayPrefs.bgOpacity = d_bgOpacity
-        OverlayPrefs.headerShowClose = d_headerShowClose
-        OverlayPrefs.headerShowExpand = d_headerShowExpand
-    }
-
-    Component.onCompleted: resetDraft()
-
     component SettingCombo: ComboBox {
         id: combo
 
-        property string boundValue: ""
+        property var boundValue
         property var options: []
 
-        signal valueSelected(string value)
+        signal valueSelected(var value)
 
         width: 160
         height: 32
@@ -110,16 +46,8 @@ Item {
         textRole: "label"
         valueRole: "value"
 
-        onBoundValueChanged: {
-            currentIndex = options.findIndex(function (o) {
-                return o.value == boundValue
-            })
-        }
-        Component.onCompleted: {
-            currentIndex = options.findIndex(function (o) {
-                return o.value == boundValue
-            })
-        }
+        onBoundValueChanged: currentIndex = indexOfValue(boundValue)
+        Component.onCompleted: currentIndex = indexOfValue(boundValue)
         onActivated: combo.valueSelected(currentValue)
 
         background: Rectangle {
@@ -190,27 +118,27 @@ Item {
                         Accessible.role: Accessible.PageTab
                         Accessible.name: modelData
                         Accessible.selectable: true
-                        Accessible.selected: root.currentTab === index
+                        Accessible.selected: vm.currentTab === index
 
                         Rectangle {
                             anchors.bottom: parent.bottom
                             width: parent.width
                             height: 2
-                            color: root.currentTab === tab.index ? Theme.accent : "transparent"
+                            color: vm.currentTab === tab.index ? Theme.accent : "transparent"
                         }
 
                         Text {
                             anchors.centerIn: parent
                             text: tab.modelData
                             font.pixelSize: Theme.fontS
-                            font.weight: root.currentTab === tab.index ? Font.Medium : Font.Normal
-                            color: root.currentTab === tab.index ? Theme.textPrimary : Theme.textSecondary
+                            font.weight: vm.currentTab === tab.index ? Font.Medium : Font.Normal
+                            color: vm.currentTab === tab.index ? Theme.textPrimary : Theme.textSecondary
                         }
 
                         MouseArea {
                             anchors.fill: parent
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: root.currentTab = tab.index
+                            onClicked: vm.currentTab = tab.index
                         }
                     }
                 }
@@ -231,7 +159,7 @@ Item {
             Column {
                 width: parent.width
                 spacing: Theme.spaceM
-                visible: root.currentTab === 0
+                visible: vm.currentTab === 0
 
                 Row {
                     width: parent.width
@@ -250,8 +178,9 @@ Item {
                         Accessible.name: qsTr("Show close button")
 
                         anchors.verticalCenter: parent.verticalCenter
-                        checked: root.d_headerShowClose
-                        onToggled: (v) => root.d_headerShowClose = v
+                        // A Binding, since the switch assigns checked itself when clicked.
+                        Binding on checked { value: vm.headerShowClose }
+                        onToggled: (v) => vm.headerShowClose = v
                     }
                 }
 
@@ -272,8 +201,9 @@ Item {
                         Accessible.name: qsTr("Show expand button")
 
                         anchors.verticalCenter: parent.verticalCenter
-                        checked: root.d_headerShowExpand
-                        onToggled: (v) => root.d_headerShowExpand = v
+                        // A Binding, since the switch assigns checked itself when clicked.
+                        Binding on checked { value: vm.headerShowExpand }
+                        onToggled: (v) => vm.headerShowExpand = v
                     }
                 }
             }
@@ -282,7 +212,7 @@ Item {
             Column {
                 width: parent.width
                 spacing: Theme.spaceM
-                visible: root.currentTab === 1
+                visible: vm.currentTab === 1
 
                 Text {
                     text: qsTr("Top row")
@@ -308,25 +238,26 @@ Item {
                         }
 
                         SettingCombo {
-                            boundValue: root.d_slotTl
+                            boundValue: vm.slotTl
                             options: root.slotOptions
-                            onValueSelected: (v) => root.d_slotTl = v
+                            onValueSelected: (v) => vm.slotTl = v
                         }
                     }
 
                     TextField {
                         id: customTlField
+                        text: vm.customTl
 
                         width: parent.width
                         height: 32
-                        visible: root.d_slotTl === "custom"
+                        visible: vm.slotTl === "custom"
                         placeholderText: qsTr("Custom text — top left")
                         color: Theme.textPrimary
                         placeholderTextColor: Theme.textDisabled
                         font.pixelSize: Theme.fontS
                         leftPadding: Theme.spaceM
                         selectionColor: Theme.accent
-                        onEditingFinished: root.d_customTl = text
+                        onEditingFinished: vm.customTl = text
 
                         background: Rectangle {
                             color: Theme.surface
@@ -359,25 +290,26 @@ Item {
                         }
 
                         SettingCombo {
-                            boundValue: root.d_slotTc
+                            boundValue: vm.slotTc
                             options: root.slotOptions
-                            onValueSelected: (v) => root.d_slotTc = v
+                            onValueSelected: (v) => vm.slotTc = v
                         }
                     }
 
                     TextField {
                         id: customTcField
+                        text: vm.customTc
 
                         width: parent.width
                         height: 32
-                        visible: root.d_slotTc === "custom"
+                        visible: vm.slotTc === "custom"
                         placeholderText: qsTr("Custom text — top centre")
                         color: Theme.textPrimary
                         placeholderTextColor: Theme.textDisabled
                         font.pixelSize: Theme.fontS
                         leftPadding: Theme.spaceM
                         selectionColor: Theme.accent
-                        onEditingFinished: root.d_customTc = text
+                        onEditingFinished: vm.customTc = text
 
                         background: Rectangle {
                             color: Theme.surface
@@ -410,25 +342,26 @@ Item {
                         }
 
                         SettingCombo {
-                            boundValue: root.d_slotTr
+                            boundValue: vm.slotTr
                             options: root.slotOptions
-                            onValueSelected: (v) => root.d_slotTr = v
+                            onValueSelected: (v) => vm.slotTr = v
                         }
                     }
 
                     TextField {
                         id: customTrField
+                        text: vm.customTr
 
                         width: parent.width
                         height: 32
-                        visible: root.d_slotTr === "custom"
+                        visible: vm.slotTr === "custom"
                         placeholderText: qsTr("Custom text — top right")
                         color: Theme.textPrimary
                         placeholderTextColor: Theme.textDisabled
                         font.pixelSize: Theme.fontS
                         leftPadding: Theme.spaceM
                         selectionColor: Theme.accent
-                        onEditingFinished: root.d_customTr = text
+                        onEditingFinished: vm.customTr = text
 
                         background: Rectangle {
                             color: Theme.surface
@@ -473,25 +406,26 @@ Item {
                         }
 
                         SettingCombo {
-                            boundValue: root.d_slotBl
+                            boundValue: vm.slotBl
                             options: root.slotOptions
-                            onValueSelected: (v) => root.d_slotBl = v
+                            onValueSelected: (v) => vm.slotBl = v
                         }
                     }
 
                     TextField {
                         id: customBlField
+                        text: vm.customBl
 
                         width: parent.width
                         height: 32
-                        visible: root.d_slotBl === "custom"
+                        visible: vm.slotBl === "custom"
                         placeholderText: qsTr("Custom text — bottom left")
                         color: Theme.textPrimary
                         placeholderTextColor: Theme.textDisabled
                         font.pixelSize: Theme.fontS
                         leftPadding: Theme.spaceM
                         selectionColor: Theme.accent
-                        onEditingFinished: root.d_customBl = text
+                        onEditingFinished: vm.customBl = text
 
                         background: Rectangle {
                             color: Theme.surface
@@ -524,25 +458,26 @@ Item {
                         }
 
                         SettingCombo {
-                            boundValue: root.d_slotBc
+                            boundValue: vm.slotBc
                             options: root.slotOptions
-                            onValueSelected: (v) => root.d_slotBc = v
+                            onValueSelected: (v) => vm.slotBc = v
                         }
                     }
 
                     TextField {
                         id: customBcField
+                        text: vm.customBc
 
                         width: parent.width
                         height: 32
-                        visible: root.d_slotBc === "custom"
+                        visible: vm.slotBc === "custom"
                         placeholderText: qsTr("Custom text — bottom centre")
                         color: Theme.textPrimary
                         placeholderTextColor: Theme.textDisabled
                         font.pixelSize: Theme.fontS
                         leftPadding: Theme.spaceM
                         selectionColor: Theme.accent
-                        onEditingFinished: root.d_customBc = text
+                        onEditingFinished: vm.customBc = text
 
                         background: Rectangle {
                             color: Theme.surface
@@ -575,25 +510,26 @@ Item {
                         }
 
                         SettingCombo {
-                            boundValue: root.d_slotBr
+                            boundValue: vm.slotBr
                             options: root.slotOptions
-                            onValueSelected: (v) => root.d_slotBr = v
+                            onValueSelected: (v) => vm.slotBr = v
                         }
                     }
 
                     TextField {
                         id: customBrField
+                        text: vm.customBr
 
                         width: parent.width
                         height: 32
-                        visible: root.d_slotBr === "custom"
+                        visible: vm.slotBr === "custom"
                         placeholderText: qsTr("Custom text — bottom right")
                         color: Theme.textPrimary
                         placeholderTextColor: Theme.textDisabled
                         font.pixelSize: Theme.fontS
                         leftPadding: Theme.spaceM
                         selectionColor: Theme.accent
-                        onEditingFinished: root.d_customBr = text
+                        onEditingFinished: vm.customBr = text
 
                         background: Rectangle {
                             color: Theme.surface
@@ -629,9 +565,9 @@ Item {
                     }
 
                     SettingCombo {
-                        boundValue: root.d_fontSize
+                        boundValue: vm.fontSize
                         options: root.fontOptions
-                        onValueSelected: (v) => root.d_fontSize = parseInt(v)
+                        onValueSelected: (v) => vm.fontSize = v
                     }
                 }
 
@@ -660,16 +596,13 @@ Item {
                                 height: 28
                                 radius: Theme.radiusS
                                 color: modelData
-                                border.color: root.d_textColor === modelData ? Theme.accent : Theme.border
-                                border.width: root.d_textColor === modelData ? 2 : 1
+                                border.color: vm.textColor === modelData ? Theme.accent : Theme.border
+                                border.width: vm.textColor === modelData ? 2 : 1
 
                                 MouseArea {
                                     anchors.fill: parent
                                     cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        root.d_textColor = swatch.modelData
-                                        colorHexField.text = swatch.modelData
-                                    }
+                                    onClicked: vm.textColor = swatch.modelData
                                 }
 
                                 Behavior on border.color {
@@ -685,19 +618,15 @@ Item {
 
                             width: 90
                             height: 28
-                            text: root.d_textColor
+                            text: vm.textColor
                             color: Theme.textPrimary
                             placeholderTextColor: Theme.textDisabled
                             font.pixelSize: Theme.fontXs
                             font.family: "monospace"
                             leftPadding: Theme.spaceS
                             selectionColor: Theme.accent
-                            onEditingFinished: {
-                                if (/^#[0-9a-fA-F]{6}$/.test(text))
-                                    root.d_textColor = text
-                                else
-                                    text = root.d_textColor
-                            }
+                            // The view model ignores text that isn't a color, which reverts this.
+                            onEditingFinished: vm.textColor = text
 
                             background: Rectangle {
                                 color: Theme.surface
@@ -744,8 +673,8 @@ Item {
                         from: 0
                         to: 1
                         stepSize: 0.05
-                        value: root.d_bgOpacity
-                        onMoved: root.d_bgOpacity = value
+                        value: vm.bgOpacity
+                        onMoved: vm.bgOpacity = value
 
                         background: Rectangle {
                             x: opacitySlider.leftPadding
@@ -781,7 +710,7 @@ Item {
             Column {
                 width: parent.width
                 spacing: Theme.spaceM
-                visible: root.currentTab === 2
+                visible: vm.currentTab === 2
 
                 Row {
                     width: parent.width
@@ -953,7 +882,7 @@ Item {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: root.resetDraft()
+                    onClicked: vm.reset()
                 }
 
                 Behavior on color {
@@ -985,7 +914,7 @@ Item {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: root.applyDraft()
+                    onClicked: vm.apply()
                 }
 
                 Behavior on color {
