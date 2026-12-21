@@ -21,9 +21,6 @@ Popup {
     height: Math.min(parent ? parent.height - Theme.spaceXl * 2 : 640, 640 * Theme.scale)
     padding: 0
 
-    Accessible.role: Accessible.Dialog
-    Accessible.name: qsTr("Keyboard shortcuts")
-
     onAboutToShow: {
         sheet = CommandRegistry.shortcutSheet()
         Shell.modalOpen = true
@@ -40,6 +37,8 @@ Popup {
 
     contentItem: ColumnLayout {
         spacing: 0
+        Accessible.role: Accessible.Dialog
+        Accessible.name: qsTr("Keyboard shortcuts")
 
         RowLayout {
             Layout.fillWidth: true
