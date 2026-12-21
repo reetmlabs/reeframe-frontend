@@ -14,6 +14,10 @@
 
 ### Fixed
 
+- Run history, Run Detail and the pipeline list show their times again,
+  such as run durations and a pipeline's creation date, which read as
+  "1 Jan 1970". The backend sends them as RFC 3339 strings, which were read
+  as numbers.
 - Run Detail lists each node's result, so a failed transcode, watermark or
   merge clips job shows the backend's own message, for example about an AV1
   input or a missing OpenH264 library.
