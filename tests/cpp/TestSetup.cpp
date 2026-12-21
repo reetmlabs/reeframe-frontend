@@ -29,6 +29,7 @@
 #include "ThemeManager.h"
 #include "SiteManager.h"
 #include "StatusInfoViewModel.h"
+#include "AuditViewModel.h"
 #include "SourceModel.h"
 #include "TestFactory.h"
 #include "TestFiles.h"
@@ -75,12 +76,17 @@ void TestSetup::qmlEngineAvailable(QQmlEngine* engine) {
         m_videoSinkRegistry = new VideoSinkRegistry(this);
         m_emptyBackend = new FakeBackendServer(true, this);
         m_rejectingBackend = new FakeBackendServer(false, this);
+        // The end-to-end scenario: a stateful backend with a signed-in user,
+        // its permissions and an activity log.
+        m_scenarioBackend = new FakeBackendServer(
+            QString::fromUtf8(REEFRAME_SCENARIO_PATH), 0, this);
         m_testFactory = new TestFactory(m_db, m_coordinatorManager, this);
         m_testFiles = new TestFiles(this);
         m_commands = new CommandRegistry(this);
         addDefaultCommands(m_commands);
         QCoreApplication::instance()->installEventFilter(new KeyRouter(m_commands, this));
         m_shell = new ShellViewModel(m_db, m_commands, this);
+        m_audit = new AuditViewModel(m_siteManager, this);
         m_statusInfo = new StatusInfoViewModel(m_siteManager, m_cameraModel, m_videoSinkRegistry, m_exportModel, this);
 
         QObject::connect(m_siteManager, &SiteManager::activeSiteChanged, this, [this]() {
@@ -95,6 +101,7 @@ void TestSetup::qmlEngineAvailable(QQmlEngine* engine) {
     QmlInstance<CommandRegistry>::set(m_commands);
     QmlInstance<ShellViewModel>::set(m_shell);
     QmlInstance<StatusInfoViewModel>::set(m_statusInfo);
+    QmlInstance<AuditViewModel>::set(m_audit);
     // Every test file starts in Live with all panels open.
     m_shell->setModalOpen(false);
     m_shell->setCurrentArea(QStringLiteral("live"));
@@ -120,6 +127,7 @@ void TestSetup::qmlEngineAvailable(QQmlEngine* engine) {
         engine->addImageProvider(QStringLiteral("icon"), new IconProvider);
     engine->rootContext()->setContextProperty("EmptyBackend", m_emptyBackend);
     engine->rootContext()->setContextProperty("RejectingBackend", m_rejectingBackend);
+    engine->rootContext()->setContextProperty("ScenarioBackend", m_scenarioBackend);
     engine->rootContext()->setContextProperty("TestFactory", m_testFactory);
     engine->rootContext()->setContextProperty("TestFiles", m_testFiles);
 }

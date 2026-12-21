@@ -124,6 +124,11 @@ qt_add_qml_module(reeframe-fe-core
         qml/areas/AutomationArea.qml
         qml/areas/SitesArea.qml
         qml/areas/PlaceholderArea.qml
+        qml/areas/AuditArea.qml
+        qml/areas/AuditActivityPage.qml
+        qml/areas/AuditTextPage.qml
+        qml/areas/AuditRetentionPage.qml
+        qml/areas/AuditInspector.qml
         qml/components/TblIcon.qml
         qml/components/StatusDot.qml
         qml/components/RecordingDot.qml
@@ -551,6 +556,7 @@ target_link_libraries(reeframe-fe-qmltests PRIVATE
 
 target_compile_definitions(reeframe-fe-qmltests PRIVATE
     QUICK_TEST_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/qml"
+    REEFRAME_SCENARIO_PATH="${CMAKE_CURRENT_SOURCE_DIR}/tests/e2e/scenario.json"
 )
 
 add_test(NAME qml_tests COMMAND reeframe-fe-qmltests)
@@ -599,6 +605,9 @@ qt_add_executable(reeframe-fe-screenshots
     tests/cpp/TestFiles.cpp
 )
 target_include_directories(reeframe-fe-screenshots PRIVATE tests/cpp)
+target_compile_definitions(reeframe-fe-screenshots PRIVATE
+    REEFRAME_SCENARIO_PATH="${CMAKE_CURRENT_SOURCE_DIR}/tests/e2e/scenario.json"
+)
 target_link_libraries(reeframe-fe-screenshots PRIVATE
     reeframe-fe-core
     reeframe-fe-coreplugin

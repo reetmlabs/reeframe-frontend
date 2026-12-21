@@ -7,6 +7,7 @@
 class CommandRegistry;
 class ShellViewModel;
 class StatusInfoViewModel;
+class AuditViewModel;
 class QQmlEngine;
 class AppDatabase;
 class SiteManager;
@@ -60,9 +61,11 @@ class TestSetup : public QObject {
     VideoSinkRegistry* m_videoSinkRegistry = nullptr;
     FakeBackendServer* m_emptyBackend = nullptr;
     FakeBackendServer* m_rejectingBackend = nullptr;
+    FakeBackendServer* m_scenarioBackend = nullptr;
     TestFactory* m_testFactory = nullptr;
     TestFiles* m_testFiles = nullptr;
     CommandRegistry* m_commands = nullptr;
     ShellViewModel* m_shell = nullptr;
     StatusInfoViewModel* m_statusInfo = nullptr;
+    AuditViewModel* m_audit = nullptr;
 };

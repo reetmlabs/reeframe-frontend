@@ -108,11 +108,7 @@ Item {
         }
         AreaSlot {
             areaId: "audit"
-            sourceComponent: PlaceholderArea {
-                iconName: "shield-check"
-                title: qsTr("Audit")
-                message: qsTr("Who did what, and when.")
-            }
+            sourceComponent: AuditArea { objectName: "auditArea" }
         }
         AreaSlot {
             areaId: "health"
@@ -257,6 +253,11 @@ Item {
         id: globalToast
         objectName: "globalToast"
         z: 1500
+    }
+
+    Connections {
+        target: Audit
+        function onToast(message) { globalToast.show(message, 3000) }
     }
 
     Connections {

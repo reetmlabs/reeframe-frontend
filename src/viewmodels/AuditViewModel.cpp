@@ -163,6 +163,8 @@ void AuditViewModel::watchClient() {
 QString AuditViewModel::emptyText() const {
     if (m_loading || m_events.rowCount() > 0)
         return {};
+    if (!m_client || !m_client->hasSession())
+        return tr("Connect to a site and sign in to see its activity log.");
     if (!canRead())
         return tr("Your role does not include the activity log.");
     if (!m_query.isEmpty() || !m_actionFilter.isEmpty() || !m_resultFilter.isEmpty())
