@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Mohammad Armoun
 // SPDX-License-Identifier: Apache-2.0
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
-import QtQuick.Controls.Basic
 
 // Manages Coordinator connections. Mirrors SiteManagerView's shape
 // deliberately (same header/list/empty-state structure) but without its

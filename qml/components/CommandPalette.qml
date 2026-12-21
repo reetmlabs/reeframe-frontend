@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Mohammad Armoun
 // SPDX-License-Identifier: Apache-2.0
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
-import QtQuick.Controls.Basic
 
 // Global "jump to" overlay. Ctrl+K opens this and searches cameras,
 // pipelines, and sources by name at once. Declared at App.qml's root so it
@@ -143,6 +144,7 @@ Item {
                 boundsBehavior: Flickable.StopAtBounds
 
                 delegate: Rectangle {
+                    id: resultRow
                     required property var modelData
                     required property int index
 
@@ -153,7 +155,7 @@ Item {
 
                     TblIcon {
                         id: resultIcon
-                        source: root.typeIcon(modelData.type)
+                        source: root.typeIcon(resultRow.modelData.type)
                         size: 16
                         color: Theme.textSecondary
                         anchors { left: parent.left; leftMargin: Theme.spaceS; verticalCenter: parent.verticalCenter }
@@ -161,7 +163,7 @@ Item {
 
                     Text {
                         id: typeLabel
-                        text: root.typeLabel(modelData.type)
+                        text: root.typeLabel(resultRow.modelData.type)
                         font.pixelSize: Theme.fontXs
                         color: Theme.textDisabled
                         anchors { right: parent.right; rightMargin: Theme.spaceS; verticalCenter: parent.verticalCenter }
@@ -175,15 +177,15 @@ Item {
                         }
 
                         Text {
-                            text: modelData.name
+                            text: resultRow.modelData.name
                             font.pixelSize: Theme.fontS
                             color: Theme.textPrimary
                             elide: Text.ElideRight
                             width: parent.width
                         }
                         Text {
-                            visible: modelData.subtitle.length > 0
-                            text: modelData.subtitle
+                            visible: resultRow.modelData.subtitle.length > 0
+                            text: resultRow.modelData.subtitle
                             font.pixelSize: Theme.fontXs
                             color: Theme.textDisabled
                             elide: Text.ElideRight
@@ -195,8 +197,8 @@ Item {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onEntered: root.highlightedIndex = index
-                        onClicked: root.activateResult(index)
+                        onEntered: root.highlightedIndex = resultRow.index
+                        onClicked: root.activateResult(resultRow.index)
                     }
                 }
             }

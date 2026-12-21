@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import QtQuick
-import QtQuick.Controls.Basic
+// Provides the StackView attached property, a use qmllint does not count.
+import QtQuick.Controls.Basic // qmllint disable unused-imports
 import QtMultimedia
 
 Item {

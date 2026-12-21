@@ -1,8 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Mohammad Armoun
 // SPDX-License-Identifier: Apache-2.0
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
-import QtQuick.Controls.Basic
+// Provides the StackView attached property, a use qmllint does not count.
+import QtQuick.Controls.Basic // qmllint disable unused-imports
 import "../components"
 
 Item {
@@ -89,8 +92,8 @@ Item {
     }
 
     readonly property var selectedNode: {
-        const _ = PipelineGraphModel.nodes
-        if (canvas.selectedId === "") return ({})
+        // Reading nodes re-evaluates this whenever the graph changes.
+        if (PipelineGraphModel.nodes.length < 0 || canvas.selectedId === "") return ({})
         return PipelineGraphModel.nodeById(canvas.selectedId)
     }
 

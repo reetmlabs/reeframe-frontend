@@ -27,14 +27,10 @@ Item {
     property var liveNodePos: ({})
 
     /* Re-evaluate whenever nodes move, not just when edges change. */
-    readonly property var fromNode: {
-        const _ = PipelineGraphModel.nodes
-        return PipelineGraphModel.nodeById(edgeData.fromNodeId || "")
-    }
-    readonly property var toNode: {
-        const _ = PipelineGraphModel.nodes
-        return PipelineGraphModel.nodeById(edgeData.toNodeId || "")
-    }
+    readonly property var fromNode: PipelineGraphModel.nodes.length >= 0
+        ? PipelineGraphModel.nodeById(edgeData.fromNodeId || "") : null
+    readonly property var toNode: PipelineGraphModel.nodes.length >= 0
+        ? PipelineGraphModel.nodeById(edgeData.toNodeId || "") : null
 
     readonly property bool valid: {
         const fn = fromNode

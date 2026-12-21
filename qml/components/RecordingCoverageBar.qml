@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Mohammad Armoun
 // SPDX-License-Identifier: Apache-2.0
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 
 // Horizontal bar for one calendar day: x-axis spans local 00:00-24:00,

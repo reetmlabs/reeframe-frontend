@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Mohammad Armoun
 // SPDX-License-Identifier: Apache-2.0
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls.Basic
 
@@ -42,8 +44,8 @@ Rectangle {
     // Depends on SourceModel.count purely to establish a binding: refresh()/
     // createSource()/deleteSource() only bump count, not a dedicated signal.
     readonly property var sourceOptions: {
-        const _trackCount = SourceModel.count
         const out = [{ value: "", text: qsTr("Any source") }]
+        if (SourceModel.count < 0) return out
         for (const s of SourceModel.searchableEntries())
             out.push({ value: s.id, text: s.subtitle ? (s.name + " (" + s.subtitle + ")") : s.name })
         return out
@@ -161,8 +163,8 @@ Rectangle {
 
                 onEditingFinished: {
                     const t = text.trim()
-                    if (t !== "" && nodeData.id)
-                        PipelineGraphModel.updateNodeLabel(nodeData.id, t)
+                    if (t !== "" && panelRoot.nodeData.id)
+                        PipelineGraphModel.updateNodeLabel(panelRoot.nodeData.id, t)
                 }
             }
         }

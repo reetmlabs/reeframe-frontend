@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Mohammad Armoun
 // SPDX-License-Identifier: Apache-2.0
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
-import QtQuick.Controls.Basic
 
 Item {
     id: root
@@ -20,8 +21,9 @@ Item {
     property var _deleteRequested: ({})
 
     function isSitePendingDelete(id) {
-        const _ = pendingDeletes.version // force re-evaluation, see PendingDeleteQueue.qml
-        return pendingDeletes.isPending(id) || root._deleteRequested[id] === true
+        // Reading version re-evaluates callers' bindings, see PendingDeleteQueue.qml.
+        return pendingDeletes.version >= 0
+            && (pendingDeletes.isPending(id) || root._deleteRequested[id] === true)
     }
 
     function requestRemoveSite(id, name) {

@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Mohammad Armoun
 // SPDX-License-Identifier: Apache-2.0
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls.Basic
 
@@ -138,6 +140,7 @@ Popup {
         /* ----- Day grid: 6 rows x 7 columns, including leading/trailing
            days from adjacent months so the grid is always fully populated. */
         Grid {
+            id: dayGrid
             columns: 7
             width: parent.width
 
@@ -151,8 +154,8 @@ Popup {
                 delegate: Rectangle {
                     id: cell
                     required property int index
-                    readonly property date cellDate: new Date(parent.gridStart.getFullYear(),
-                        parent.gridStart.getMonth(), parent.gridStart.getDate() + index)
+                    readonly property date cellDate: new Date(dayGrid.gridStart.getFullYear(),
+                        dayGrid.gridStart.getMonth(), dayGrid.gridStart.getDate() + index)
                     readonly property string cellKey: root.toKey(cellDate)
                     readonly property bool inCurrentMonth: cellDate.getMonth() === root.viewMonth.getMonth()
                     readonly property bool selectable: root.isSelectable(cellKey)

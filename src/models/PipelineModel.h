@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #pragma once
+#include "QmlInstance.h"
+#include <QtQml/qqmlregistration.h>
 #include "ApiTypes.h"
 #include <QAbstractListModel>
 #include <QList>
@@ -12,9 +14,14 @@ class SiteManager;
 
 class PipelineModel : public QAbstractListModel {
     Q_OBJECT
+    QML_ELEMENT
+    QML_SINGLETON
     Q_PROPERTY(bool loading READ loading NOTIFY loadingChanged)
     Q_PROPERTY(int count READ rowCount NOTIFY countChanged)
   public:
+    // QML's PipelineModel singleton is the instance main() created.
+    static PipelineModel* create(QQmlEngine*, QJSEngine*) { return QmlInstance<PipelineModel>::get(); }
+
     enum Role {
         PipelineIdRole = Qt::UserRole + 1,
         PipelineNameRole,

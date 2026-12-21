@@ -1,8 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Mohammad Armoun
 // SPDX-License-Identifier: Apache-2.0
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
-import QtQuick.Controls.Basic
+// Provides the StackView attached property, a use qmllint does not count.
+import QtQuick.Controls.Basic // qmllint disable unused-imports
 import "../components"
 
 Item {
@@ -18,18 +21,12 @@ Item {
     // Re-read from RunModel whenever it refreshes (RunModel.count changes on
     // every poll tick, even when the row count itself doesn't) instead of
     // staying frozen at whatever this page's push params captured on open.
-    readonly property var liveRun: {
-        const _ = RunModel.count
-        return RunModel.runById(root.runId)
-    }
+    readonly property var liveRun: RunModel.count >= 0 ? RunModel.runById(root.runId) : ({})
     readonly property string liveStatus: liveRun.runStatus !== undefined ? liveRun.runStatus : root.runStatus
     readonly property int liveCompletedAt: liveRun.runCompletedAt !== undefined ? liveRun.runCompletedAt : root.runCompletedAt
     readonly property string liveError: liveRun.runError !== undefined ? liveRun.runError : root.runError
 
-    readonly property var liveNodeResults: {
-        const _ = RunModel.count
-        return RunModel.nodeResultsForRun(root.runId)
-    }
+    readonly property var liveNodeResults: RunModel.count >= 0 ? RunModel.nodeResultsForRun(root.runId) : []
 
     function loadNodeResults() {
         RunModel.fetchRunDetail(root.pipelineId, root.runId)
@@ -117,6 +114,7 @@ Item {
                     ]
 
                     delegate: Rectangle {
+                        id: summaryRow
                         required property var modelData
                         required property int index
                         width: parent.width - Theme.spaceXl * 2
@@ -130,7 +128,7 @@ Item {
                             : (modelData.value || "—")
 
                         Text {
-                            text: modelData.label
+                            text: summaryRow.modelData.label
                             font.pixelSize: Theme.fontS; color: Theme.textSecondary
                             width: 100
                             anchors { left: parent.left; verticalCenter: parent.verticalCenter }
@@ -138,15 +136,15 @@ Item {
 
                         /* Status badge */
                         RunStatusBadge {
-                            visible: modelData.special === "status"
+                            visible: summaryRow.modelData.special === "status"
                             status: root.liveStatus
                             anchors { left: parent.left; leftMargin: 100; verticalCenter: parent.verticalCenter }
                         }
 
                         /* Plain text */
                         Text {
-                            visible: modelData.special === "text"
-                            text: modelData.value || "—"
+                            visible: summaryRow.modelData.special === "text"
+                            text: summaryRow.modelData.value || "—"
                             font.pixelSize: Theme.fontS; color: Theme.textPrimary
                             anchors { left: parent.left; leftMargin: 100; right: parent.right; verticalCenter: parent.verticalCenter }
                             elide: Text.ElideRight
@@ -155,7 +153,7 @@ Item {
                         /* Error, selectable so it can be copied to the clipboard */
                         TextEdit {
                             id: errorText
-                            visible: modelData.special === "error"
+                            visible: summaryRow.modelData.special === "error"
                             text: root.liveError
                             readOnly: true
                             selectByMouse: true
@@ -198,11 +196,13 @@ Item {
                 model: root.liveNodeResults
 
                 delegate: Column {
+                    id: nodeResultItem
+                    required property var modelData
                     width: pageContent.width
 
                     NodeResultRow {
                         width: parent.width
-                        nodeResult: modelData
+                        nodeResult: nodeResultItem.modelData
                     }
 
                     Rectangle { width: parent.width; height: 1; color: Theme.border; opacity: 0.5 }

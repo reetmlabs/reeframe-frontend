@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #pragma once
+#include "QmlInstance.h"
+#include <QtQml/qqmlregistration.h>
 #include "ApiTypes.h"
 #include <QAbstractListModel>
 #include <QHash>
@@ -15,9 +17,14 @@ class AuthenticatedRecordingDevice;
 
 class RecordingModel : public QAbstractListModel {
     Q_OBJECT
+    QML_ELEMENT
+    QML_SINGLETON
     Q_PROPERTY(bool loading READ loading NOTIFY loadingChanged)
     Q_PROPERTY(int count READ rowCount NOTIFY countChanged)
   public:
+    // QML's RecordingModel singleton is the instance main() created.
+    static RecordingModel* create(QQmlEngine*, QJSEngine*) { return QmlInstance<RecordingModel>::get(); }
+
     enum Role {
         RecordingIdRole = Qt::UserRole + 1,
         ChunkIndexRole,

@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Mohammad Armoun
 // SPDX-License-Identifier: Apache-2.0
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls.Basic
 
@@ -85,8 +87,9 @@ Rectangle {
     property var _deleteRequested: ({})
 
     function isCameraPendingDelete(id) {
-        const _ = pendingDeletes.version // force re-evaluation, see PendingDeleteQueue.qml
-        return pendingDeletes.isPending(id) || root._deleteRequested[id] === true
+        // Reading version re-evaluates callers' bindings, see PendingDeleteQueue.qml.
+        return pendingDeletes.version >= 0
+            && (pendingDeletes.isPending(id) || root._deleteRequested[id] === true)
     }
 
     function requestDeleteCamera(id, name) {
@@ -622,12 +625,13 @@ Rectangle {
         // menu below).
         function open(prefill) {
             active = true
-            item.prefillName = prefill ? prefill.name : ""
-            item.prefillLocation = prefill ? prefill.location : ""
-            item.prefillRtspUrl = prefill ? prefill.rtspUrl : ""
-            item.prefillSubRtspUrl = prefill ? prefill.subRtspUrl : ""
-            item.prefillEnabled = prefill ? prefill.enabled : true
-            item.open()
+            const dialog = item as AddCameraDialog
+            dialog.prefillName = prefill ? prefill.name : ""
+            dialog.prefillLocation = prefill ? prefill.location : ""
+            dialog.prefillRtspUrl = prefill ? prefill.rtspUrl : ""
+            dialog.prefillSubRtspUrl = prefill ? prefill.subRtspUrl : ""
+            dialog.prefillEnabled = prefill ? prefill.enabled : true
+            dialog.open()
         }
     }
 

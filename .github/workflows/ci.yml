@@ -47,6 +47,26 @@ jobs:
           QT_QPA_PLATFORM: offscreen
         run: ./reeframe-fe-qmltests -txt
 
+      # Every qmllint message fails the build, so QML stays lint-clean.
+      - name: Lint QML
+        run: |
+          cmake --build build --target all_qmllint 2>&1 | tee qmllint.log
+          if grep -qE '^(Warning|Info|Error):' qmllint.log; then
+            echo "qmllint reported the messages above"
+            exit 1
+          fi
+
+      - name: Check for new JavaScript functions in QML
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ -n "$BASE_REF" ]; then
+            git fetch --depth=1 origin "$BASE_REF"
+            python3 tools/check-qml-functions.py --base FETCH_HEAD
+          else
+            python3 tools/check-qml-functions.py
+          fi
+
   # Drives the real app like a user, through its accessibility tree, against
   # the fake backend, and compares key screens with their baselines. See
   # tests/e2e/README.md and tests/screenshots/README.md.

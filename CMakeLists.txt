@@ -93,6 +93,11 @@ set_source_files_properties(qml/EventTypeColors.qml PROPERTIES
 qt_add_qml_module(reeframe-fe-core
     URI "Reeframe"
     VERSION 1.0
+    # Ends in the URI so qmllint and qmlls find the module's qmldir.
+    OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/Reeframe"
+    # Lets qmllint resolve the QtQuick and QtCore types the C++ types use,
+    # such as QColor.
+    DEPENDENCIES QtQuick
     QML_FILES
         qml/Main.qml
         qml/App.qml
@@ -199,6 +204,7 @@ qt_add_qml_module(reeframe-fe-core
         src/models/PipelineGraphModel.h
         src/models/PipelineGraphModel.cpp
         src/models/JsonTime.h
+        src/models/QmlInstance.h
         src/models/RunModel.h
         src/models/RunModel.cpp
         src/models/RecordingModel.h

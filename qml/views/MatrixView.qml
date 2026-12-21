@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Mohammad Armoun
 // SPDX-License-Identifier: Apache-2.0
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls.Basic
 
@@ -63,7 +65,7 @@ Item {
 
                 onActivated: (idx) => {
                     if (idx >= 0 && idx < profileList.length)
-                        TileLayoutModel.setActiveProfileId(profileList[idx].id)
+                        TileLayoutModel.activeProfileId = profileList[idx].id
                 }
 
                 background: Rectangle {
@@ -112,6 +114,7 @@ Item {
                 }
 
                 delegate: ItemDelegate {
+                    id: profileItem
                     required property var modelData
                     required property int index
                     width: profileCombo.width - 8
@@ -119,13 +122,13 @@ Item {
                     padding: 0
 
                     background: Rectangle {
-                        color: parent.highlighted ? Theme.surfaceHover : "transparent"
+                        color: profileItem.highlighted ? Theme.surfaceHover : "transparent"
                         radius: Theme.radiusS
                     }
 
                     contentItem: Text {
                         leftPadding: Theme.spaceS
-                        text: parent.modelData.name
+                        text: profileItem.modelData.name
                         font.pixelSize: Theme.fontS
                         color: Theme.textPrimary
                         verticalAlignment: Text.AlignVCenter
@@ -786,11 +789,12 @@ Item {
         }
 
         onLoaded: {
-            item.confirmed.connect(function(name) {
-                if (item.mode === "create") {
+            const dialog = item as SaveProfileDialog
+            dialog.confirmed.connect(function(name) {
+                if (dialog.mode === "create") {
                     const newId = TileLayoutModel.createProfile(name)
                     if (newId.length > 0)
-                        TileLayoutModel.setActiveProfileId(newId)
+                        TileLayoutModel.activeProfileId = newId
                 } else {
                     TileLayoutModel.renameProfile(TileLayoutModel.activeProfileId, name)
                 }
@@ -813,7 +817,7 @@ Item {
         }
 
         onLoaded: {
-            item.confirmed.connect(function() {
+            (item as ConfirmDialog).confirmed.connect(function() {
                 TileLayoutModel.deleteProfile(TileLayoutModel.activeProfileId)
             })
         }
@@ -868,8 +872,9 @@ Item {
                     model: SiteManager
 
                     Rectangle {
+                        id: siteOption
                         Accessible.role: Accessible.Button
-                        Accessible.name: siteName
+                        Accessible.name: siteOption.siteName
                         required property string siteId
                         required property string siteName
 
@@ -880,7 +885,7 @@ Item {
 
                         Text {
                             anchors { left: parent.left; leftMargin: Theme.spaceM; verticalCenter: parent.verticalCenter }
-                            text: siteName
+                            text: siteOption.siteName
                             font.pixelSize: Theme.fontS
                             color: Theme.textPrimary
                         }
@@ -891,7 +896,7 @@ Item {
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
-                                TileLayoutModel.assignProfileToSite(TileLayoutModel.activeProfileId, siteId)
+                                TileLayoutModel.assignProfileToSite(TileLayoutModel.activeProfileId, siteOption.siteId)
                                 sitePicker.close()
                             }
                         }
