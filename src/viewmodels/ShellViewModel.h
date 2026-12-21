@@ -6,11 +6,15 @@
 
 #include <QHash>
 #include <QObject>
+#include <QPointer>
+#include <QStringList>
 #include <QVariantList>
 #include <QtQml/qqmlregistration.h>
 
 class AppDatabase;
+class BackendClient;
 class CommandRegistry;
+class SiteManager;
 
 // The main window's state: which area is shown, which of the side panel,
 // inspector and timeline are open, and whether the window is full screen.
@@ -22,7 +26,8 @@ class ShellViewModel : public QObject {
     QML_SINGLETON
     Q_PROPERTY(QString currentArea READ currentArea WRITE setCurrentArea NOTIFY currentAreaChanged)
     Q_PROPERTY(QString currentAreaTitle READ currentAreaTitle NOTIFY currentAreaChanged)
-    Q_PROPERTY(QVariantList areas READ areas CONSTANT)
+    // The areas the user's permissions allow, in icon column order.
+    Q_PROPERTY(QVariantList areas READ areas NOTIFY areasChanged)
     // Area id to its open section, for bindings: Shell.sections.automation
     Q_PROPERTY(QVariantMap sections READ sections NOTIFY sectionsChanged)
     Q_PROPERTY(bool hasTimeline READ hasTimeline NOTIFY currentAreaChanged)
@@ -58,6 +63,14 @@ class ShellViewModel : public QObject {
     // The commands an area offers besides the global ones.
     static QStringList scopesFor(const QString& area);
     static bool isArea(const QString& area);
+    // The permission an area needs, or "" when everyone may use it.
+    static QString permissionFor(const QString& area);
+    // Hides the areas these permissions don't cover. Unknown permissions
+    // (known false) hide nothing: the server still refuses what isn't allowed.
+    void setPermissions(const QStringList& permissions, bool known);
+    // Follows the permissions of the active site's signed-in user.
+    void followSite(SiteManager* sites);
+    Q_INVOKABLE bool isAreaAllowed(const QString& area) const;
 
     // The section an area shows, such as "pipelines" in Automation. Kept
     // between runs.
@@ -73,12 +86,15 @@ class ShellViewModel : public QObject {
     void timelineVisibleChanged();
     void fullScreenChanged();
     void modalOpenChanged();
+    void areasChanged();
 
   private:
     void onCommand(const QString& id);
     void updateScopes();
     void updateChecks();
     void save(const QString& key, bool value);
+    void updateAreaCommands();
+    void watchActiveClient();
 
     AppDatabase* m_db;
     CommandRegistry* m_commands;
@@ -89,4 +105,8 @@ class ShellViewModel : public QObject {
     bool m_fullScreen = false;
     bool m_modalOpen = false;
     QHash<QString, QString> m_sections;
+    QStringList m_permissions;
+    bool m_permissionsKnown = false;
+    QPointer<SiteManager> m_sites;
+    QPointer<BackendClient> m_client;
 };

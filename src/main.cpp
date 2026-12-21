@@ -89,6 +89,7 @@ int main(int argc, char* argv[]) {
     addDefaultCommands(commands);
     app.installEventFilter(new KeyRouter(commands, &app));
     auto* shell = new ShellViewModel(db, commands, &app);
+    shell->followSite(siteManager);
     auto* statusInfo = new StatusInfoViewModel(siteManager, cameraModel, videoSinkRegistry, exportModel, &app);
 
     QObject::connect(siteManager, &SiteManager::activeSiteChanged,

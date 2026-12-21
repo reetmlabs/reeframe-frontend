@@ -30,16 +30,14 @@ Rectangle {
                 width: parent.width
 
                 Rectangle {
-                    visible: entry.index > 0 && entry.modelData.group === "setup"
-                             && Shell.areas[entry.index - 1].group === "watch"
+                    visible: entry.modelData.dividerBefore
                     width: Theme.iconL + Theme.spaceS
                     height: 1
                     color: Theme.border
                     anchors.horizontalCenter: parent.horizontalCenter
                 }
 
-                Item { width: 1; height: Theme.spaceXs; visible: entry.index > 0 && entry.modelData.group === "setup"
-                       && Shell.areas[entry.index - 1].group === "watch" }
+                Item { width: 1; height: Theme.spaceXs; visible: entry.modelData.dividerBefore }
 
                 RailButton {
                     objectName: "railButton_" + entry.modelData.areaId

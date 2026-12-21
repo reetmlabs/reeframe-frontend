@@ -112,6 +112,37 @@ class TestShellViewModel : public QObject {
         QCOMPARE(first.value("areaId").toString(), QStringLiteral("live"));
         QCOMPARE(first.value("shortcut").toString(), QStringLiteral("Ctrl+1"));
         QCOMPARE(areas.at(3).toMap().value("group").toString(), QStringLiteral("setup"));
+        QVERIFY(areas.at(3).toMap().value("dividerBefore").toBool());
+        QVERIFY(!areas.at(4).toMap().value("dividerBefore").toBool());
+    }
+
+    void permissionsHideAreas() {
+        ShellViewModel shell(m_db, m_commands);
+        shell.setCurrentArea(QStringLiteral("audit"));
+        QCOMPARE(shell.currentArea(), QStringLiteral("audit"));
+        QSignalSpy spy(&shell, &ShellViewModel::areasChanged);
+
+        // A viewer: the setup areas it can't read disappear, and so does the
+        // one it was on.
+        shell.setPermissions({QStringLiteral("cameras.read"), QStringLiteral("live.view"),
+                              QStringLiteral("recordings.read"), QStringLiteral("events.read"),
+                              QStringLiteral("layouts.read")},
+                             true);
+        QCOMPARE(spy.count(), 1);
+        QStringList ids;
+        for (const QVariant& a : shell.areas())
+            ids << a.toMap().value("areaId").toString();
+        QCOMPARE(ids, (QStringList{"live", "search", "events", "cameras", "sites"}));
+        QCOMPARE(shell.currentArea(), QStringLiteral("live"));
+        QVERIFY(!m_commands->isEnabled(QStringLiteral("area.audit")));
+        QVERIFY(m_commands->disabledReason(QStringLiteral("area.audit")).contains("Audit"));
+        shell.setCurrentArea(QStringLiteral("users"));
+        QCOMPARE(shell.currentArea(), QStringLiteral("live"));
+
+        // Unknown permissions (an older backend) hide nothing.
+        shell.setPermissions({}, false);
+        QCOMPARE(shell.areas().size(), 9);
+        QVERIFY(m_commands->isEnabled(QStringLiteral("area.audit")));
     }
 
   private:

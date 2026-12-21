@@ -4,7 +4,9 @@
 #include "ShellViewModel.h"
 
 #include "AppDatabase.h"
+#include "BackendClient.h"
 #include "CommandRegistry.h"
+#include "SiteManager.h"
 
 #include <QCoreApplication>
 
@@ -15,19 +17,20 @@ struct Area {
     const char* title;
     const char* icon;
     const char* group;
+    const char* permission; // "" when every role may use it
 };
 
 // In icon column order. "watch" areas come first, then a divider, then "setup".
 constexpr Area kAreas[] = {
-    {"live", QT_TRANSLATE_NOOP("Shell", "Live"), "layout-grid", "watch"},
-    {"search", QT_TRANSLATE_NOOP("Shell", "Search"), "history", "watch"},
-    {"events", QT_TRANSLATE_NOOP("Shell", "Events"), "bell", "watch"},
-    {"cameras", QT_TRANSLATE_NOOP("Shell", "Cameras"), "video", "setup"},
-    {"automation", QT_TRANSLATE_NOOP("Shell", "Automation"), "route", "setup"},
-    {"sites", QT_TRANSLATE_NOOP("Shell", "Sites"), "world", "setup"},
-    {"users", QT_TRANSLATE_NOOP("Shell", "Users and roles"), "users", "setup"},
-    {"audit", QT_TRANSLATE_NOOP("Shell", "Audit"), "shield-check", "setup"},
-    {"health", QT_TRANSLATE_NOOP("Shell", "System health"), "activity", "setup"},
+    {"live", QT_TRANSLATE_NOOP("Shell", "Live"), "layout-grid", "watch", "live.view"},
+    {"search", QT_TRANSLATE_NOOP("Shell", "Search"), "history", "watch", "recordings.read"},
+    {"events", QT_TRANSLATE_NOOP("Shell", "Events"), "bell", "watch", "events.read"},
+    {"cameras", QT_TRANSLATE_NOOP("Shell", "Cameras"), "video", "setup", "cameras.read"},
+    {"automation", QT_TRANSLATE_NOOP("Shell", "Automation"), "route", "setup", "pipelines.read"},
+    {"sites", QT_TRANSLATE_NOOP("Shell", "Sites"), "world", "setup", ""},
+    {"users", QT_TRANSLATE_NOOP("Shell", "Users and roles"), "users", "setup", "users.read"},
+    {"audit", QT_TRANSLATE_NOOP("Shell", "Audit"), "shield-check", "setup", "audit.read"},
+    {"health", QT_TRANSLATE_NOOP("Shell", "System health"), "activity", "setup", "settings.read"},
 };
 
 const QString kAreaKey = QStringLiteral("shell/area");
@@ -81,8 +84,75 @@ QStringList ShellViewModel::scopesFor(const QString& area) {
     return {QStringLiteral("list")};
 }
 
+QString ShellViewModel::permissionFor(const QString& area) {
+    for (const Area& a : kAreas)
+        if (area == QLatin1String(a.id))
+            return QLatin1String(a.permission);
+    return {};
+}
+
+bool ShellViewModel::isAreaAllowed(const QString& area) const {
+    if (!isArea(area))
+        return false;
+    const QString permission = permissionFor(area);
+    return !m_permissionsKnown || permission.isEmpty() || m_permissions.contains(permission);
+}
+
+void ShellViewModel::setPermissions(const QStringList& permissions, bool known) {
+    if (permissions == m_permissions && known == m_permissionsKnown)
+        return;
+    m_permissions = permissions;
+    m_permissionsKnown = known;
+    updateAreaCommands();
+    emit areasChanged();
+    if (!isAreaAllowed(m_area)) {
+        // Sites is open to every role, so there is always somewhere to go.
+        for (const Area& a : kAreas) {
+            if (isAreaAllowed(QLatin1String(a.id))) {
+                m_area = QLatin1String(a.id);
+                updateScopes();
+                emit currentAreaChanged();
+                break;
+            }
+        }
+    }
+}
+
+void ShellViewModel::followSite(SiteManager* sites) {
+    m_sites = sites;
+    if (m_sites)
+        connect(m_sites, &SiteManager::activeSiteChanged, this, &ShellViewModel::watchActiveClient);
+    watchActiveClient();
+}
+
+void ShellViewModel::watchActiveClient() {
+    BackendClient* c = m_sites ? m_sites->clientForSite(m_sites->activeSiteId()) : nullptr;
+    if (c != m_client) {
+        if (m_client)
+            disconnect(m_client, nullptr, this, nullptr);
+        m_client = c;
+        if (m_client)
+            connect(m_client, &BackendClient::permissionsChanged, this, &ShellViewModel::watchActiveClient);
+    }
+    setPermissions(m_client ? m_client->permissions() : QStringList(),
+                   m_client && m_client->permissionsKnown());
+}
+
+void ShellViewModel::updateAreaCommands() {
+    if (!m_commands)
+        return;
+    for (const Area& a : kAreas) {
+        const QString id = QLatin1String(a.id);
+        const bool allowed = isAreaAllowed(id);
+        m_commands->setEnabled(QStringLiteral("area.") + id, allowed,
+                               allowed ? QString()
+                                       : QCoreApplication::translate("Shell", "Your role does not include %1")
+                                             .arg(QCoreApplication::translate("Shell", a.title)));
+    }
+}
+
 void ShellViewModel::setCurrentArea(const QString& area) {
-    if (area == m_area || !isArea(area))
+    if (area == m_area || !isAreaAllowed(area))
         return;
     m_area = area;
     if (m_db)
@@ -100,9 +170,16 @@ QString ShellViewModel::currentAreaTitle() const {
 
 QVariantList ShellViewModel::areas() const {
     QVariantList list;
+    QString previousGroup;
     for (const Area& a : kAreas) {
+        if (!isAreaAllowed(QLatin1String(a.id)))
+            continue;
         const QString command = QStringLiteral("area.") + QLatin1String(a.id);
+        // A divider where the watch areas end and the setup areas begin.
+        const bool divider = previousGroup == QLatin1String("watch") && QLatin1String(a.group) == QLatin1String("setup");
+        previousGroup = QLatin1String(a.group);
         list.append(QVariantMap{
+            {QStringLiteral("dividerBefore"), divider},
             {QStringLiteral("areaId"), QLatin1String(a.id)},
             {QStringLiteral("title"), QCoreApplication::translate("Shell", a.title)},
             {QStringLiteral("icon"), QLatin1String(a.icon)},
