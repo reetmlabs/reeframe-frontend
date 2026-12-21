@@ -136,6 +136,11 @@ void RunModel::startPolling(const QString& pipelineId) {
     m_pollTimer.start();
 }
 
+void RunModel::pipelineTriggered(const QString& pipelineId) {
+    if (pipelineId == m_currentPipelineId)
+        startPolling(pipelineId);
+}
+
 void RunModel::stopPolling() {
     m_pollTimer.stop();
     m_pollingPipelineId.clear();

@@ -116,6 +116,7 @@ Popup {
             Text { text: qsTr("Type"); font.pixelSize: Theme.fontXs; color: Theme.textSecondary }
             ComboBox {
                 id: typeCombo
+                Accessible.name: qsTr("Type")
                 objectName: "sourceTypeCombo"
                 width: parent.width; height: 36
                 enabled: !root.isEditMode
@@ -150,6 +151,7 @@ Popup {
             Text { text: qsTr("Name *"); font.pixelSize: Theme.fontXs; color: Theme.textSecondary }
             TextField {
                 id: nameField
+                Accessible.name: qsTr("Name")
                 objectName: "sourceNameField"
                 width: parent.width; height: 36
                 placeholderText: qsTr("e.g. Living room sensor")
@@ -171,6 +173,7 @@ Popup {
                 Text { text: qsTr("Broker URL *"); font.pixelSize: Theme.fontXs; color: Theme.textSecondary }
                 TextField {
                     id: brokerField
+                    Accessible.name: qsTr("Broker URL")
                     objectName: "sourceMqttBrokerField"
                     width: parent.width; height: 36
                     placeholderText: "mqtt://192.168.1.100:1883"
@@ -182,6 +185,7 @@ Popup {
                 Text { text: qsTr("Topic *"); font.pixelSize: Theme.fontXs; color: Theme.textSecondary }
                 TextField {
                     id: topicField
+                    Accessible.name: qsTr("Topic")
                     objectName: "sourceMqttTopicField"
                     width: parent.width; height: 36
                     placeholderText: "sensors/#"
@@ -197,6 +201,7 @@ Popup {
                         Text { text: qsTr("Username"); font.pixelSize: Theme.fontXs; color: Theme.textSecondary }
                         TextField {
                             id: mqttUserField
+                            Accessible.name: qsTr("Username")
                             objectName: "sourceMqttUserField"
                             width: parent.width; height: 36
                             color: Theme.textPrimary; placeholderTextColor: Theme.textDisabled
@@ -209,6 +214,7 @@ Popup {
                         Text { text: qsTr("Password"); font.pixelSize: Theme.fontXs; color: Theme.textSecondary }
                         TextField {
                             id: mqttPassField
+                            Accessible.name: qsTr("Password")
                             objectName: "sourceMqttPassField"
                             width: parent.width; height: 36
                             echoMode: TextInput.Password
@@ -227,6 +233,7 @@ Popup {
                 Text { text: qsTr("HA URL *"); font.pixelSize: Theme.fontXs; color: Theme.textSecondary }
                 TextField {
                     id: haUrlField
+                    Accessible.name: qsTr("HA URL")
                     width: parent.width; height: 36
                     placeholderText: "http://192.168.1.100:8123"
                     color: Theme.textPrimary; placeholderTextColor: Theme.textDisabled
@@ -237,6 +244,7 @@ Popup {
                 Text { text: qsTr("Long-lived access token *"); font.pixelSize: Theme.fontXs; color: Theme.textSecondary }
                 TextField {
                     id: haTokenField
+                    Accessible.name: qsTr("Long-lived access token")
                     width: parent.width; height: 36
                     echoMode: TextInput.Password
                     color: Theme.textPrimary; placeholderTextColor: Theme.textDisabled
@@ -261,6 +269,7 @@ Popup {
                 Text { text: qsTr("URL to poll *"); font.pixelSize: Theme.fontXs; color: Theme.textSecondary }
                 TextField {
                     id: pollerUrlField
+                    Accessible.name: qsTr("URL to poll")
                     width: parent.width; height: 36
                     placeholderText: "https://api.example.com/status"
                     color: Theme.textPrimary; placeholderTextColor: Theme.textDisabled
@@ -271,6 +280,7 @@ Popup {
                 Text { text: qsTr("Interval (seconds)"); font.pixelSize: Theme.fontXs; color: Theme.textSecondary }
                 TextField {
                     id: pollerIntervalField
+                    Accessible.name: qsTr("Interval (seconds)")
                     width: parent.width; height: 36
                     text: "60"
                     inputMethodHints: Qt.ImhDigitsOnly
@@ -287,6 +297,7 @@ Popup {
                 Text { text: qsTr("Directory path *"); font.pixelSize: Theme.fontXs; color: Theme.textSecondary }
                 TextField {
                     id: watcherPathField
+                    Accessible.name: qsTr("Directory path")
                     width: parent.width; height: 36
                     placeholderText: "/var/data/drops"
                     color: Theme.textPrimary; placeholderTextColor: Theme.textDisabled
@@ -297,6 +308,7 @@ Popup {
                 Text { text: qsTr("File pattern"); font.pixelSize: Theme.fontXs; color: Theme.textSecondary }
                 TextField {
                     id: watcherPatternField
+                    Accessible.name: qsTr("File pattern")
                     width: parent.width; height: 36
                     text: "*"
                     color: Theme.textPrimary
@@ -323,6 +335,8 @@ Popup {
                 width: parent.width
 
                 Rectangle {
+                    Accessible.role: Accessible.Button
+                    Accessible.name: root.isEditMode ? qsTr("Save") : qsTr("Add")
                     width: 80; height: 32; radius: Theme.radiusS
                     color: addMouse.containsMouse ? Qt.darker(Theme.accent, 1.1) : Theme.accent
                     enabled: nameField.text.trim().length > 0
@@ -376,6 +390,8 @@ Popup {
                 }
 
                 Rectangle {
+                    Accessible.role: Accessible.Button
+                    Accessible.name: qsTr("Cancel")
                     width: 80; height: 32; radius: Theme.radiusS
                     color: cancelMouse.containsMouse ? Theme.surfaceHover : "transparent"
                     border.color: Theme.border

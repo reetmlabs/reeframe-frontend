@@ -4,19 +4,24 @@
 #include "FakeBackendServer.h"
 
 #include <QDateTime>
+#include <QHash>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QTcpSocket>
 
 namespace {
 
-QByteArray httpResponse(int status, const QByteArray& body) {
-    const QByteArray reason = status == 200 ? "OK" : status == 404 ? "Not Found" : "Unauthorized";
-    return "HTTP/1.1 " + QByteArray::number(status) + " " + reason +
-           "\r\n"
-           "Content-Type: application/json\r\n"
-           "Content-Length: " +
-           QByteArray::number(body.size()) +
+QByteArray httpResponse(int status, const QByteArray& body,
+                        const QByteArray& contentType = "application/json") {
+    static const QHash<int, QByteArray> reasons{
+        {200, "OK"},          {201, "Created"},  {204, "No Content"},
+        {401, "Unauthorized"}, {404, "Not Found"}, {405, "Method Not Allowed"},
+        {409, "Conflict"}};
+    QByteArray head = "HTTP/1.1 " + QByteArray::number(status) + " " +
+                      reasons.value(status, "Error") + "\r\n";
+    if (!contentType.isEmpty())
+        head += "Content-Type: " + contentType + "\r\n";
+    return head + "Content-Length: " + QByteArray::number(body.size()) +
            "\r\n"
            "Connection: close\r\n"
            "\r\n" +
@@ -30,6 +35,20 @@ FakeBackendServer::FakeBackendServer(bool acceptsTokens, QObject* parent)
     connect(&m_server, &QTcpServer::newConnection, this, &FakeBackendServer::onNewConnection);
     m_server.listen(QHostAddress::LocalHost, 0);
 }
+
+FakeBackendServer::FakeBackendServer(const QString& scenarioPath, quint16 port, QObject* parent)
+    : QObject(parent), m_acceptsTokens(true), m_store(std::make_unique<FakeBackendStore>()) {
+    connect(&m_server, &QTcpServer::newConnection, this, &FakeBackendServer::onNewConnection);
+    QString error;
+    if (!m_store->load(scenarioPath, &error))
+        qFatal("FakeBackendServer: can't load scenario %s: %s", qPrintable(scenarioPath),
+               qPrintable(error));
+    if (!m_server.listen(QHostAddress::LocalHost, port))
+        qFatal("FakeBackendServer: can't listen on port %d", port);
+    m_store->setBaseUrl(url());
+}
+
+FakeBackendServer::~FakeBackendServer() = default;
 
 QString FakeBackendServer::url() const {
     return QStringLiteral("http://127.0.0.1:%1").arg(m_server.serverPort());
@@ -55,8 +74,21 @@ void FakeBackendServer::onNewConnection() {
                 return;
             socket->readAll();
             // Request line: "GET /cameras HTTP/1.1"
-            const QByteArray path = request.left(request.indexOf("\r\n")).split(' ').value(1);
-            socket->write(respond(path));
+            const QList<QByteArray> requestLine = request.left(request.indexOf("\r\n")).split(' ');
+            const QByteArray path = requestLine.value(1);
+            if (m_store) {
+                QByteArray authorization;
+                for (const QByteArray& line : request.left(headersEnd).split('\n')) {
+                    if (line.trimmed().toLower().startsWith("authorization:"))
+                        authorization = line.trimmed().mid(14).trimmed();
+                }
+                const auto response =
+                    m_store->handle(requestLine.value(0), path,
+                                    request.mid(headersEnd + 4, bodyLength), authorization);
+                socket->write(httpResponse(response.status, response.body, response.contentType));
+            } else {
+                socket->write(respond(path));
+            }
             socket->disconnectFromHost();
         });
     }

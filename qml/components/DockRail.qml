@@ -33,6 +33,10 @@ Rectangle {
             delegate: Item {
                 id: entryItem
                 required property var modelData
+                Accessible.role: Accessible.Button
+                Accessible.name: modelData.label || ""
+                Accessible.checkable: true
+                Accessible.checked: entryItem.open
 
                 readonly property bool open: root.controller ? root.controller.isOpen(modelData.id) : false
 

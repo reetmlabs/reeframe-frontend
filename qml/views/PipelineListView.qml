@@ -79,6 +79,8 @@ Item {
         }
 
         Rectangle {
+            Accessible.role: Accessible.Button
+            Accessible.name: qsTr("+ Add Pipeline")
             width: 120; height: 30; radius: Theme.radiusS
             color: addMouse.containsMouse ? Qt.darker(Theme.accent, 1.1) : Theme.accent
             anchors { right: parent.right; rightMargin: Theme.spaceL; verticalCenter: parent.verticalCenter }
@@ -181,6 +183,9 @@ Item {
                 id: summary
                 width: parent.width
                 height: 52
+                Accessible.role: Accessible.Button
+                Accessible.name: rowItem.pipelineName
+                Accessible.description: rowItem.pipelineDescription
                 color: rowMouse.containsMouse ? Theme.surfaceHover : (rowItem.expanded ? Theme.surfaceHover : "transparent")
 
                 // Declared before rightZone's ToggleSwitch (not after) so the
@@ -277,6 +282,8 @@ Item {
                 readonly property bool fullyExpanded: rowItem.expanded && height === detailContent.implicitHeight
                 width: parent.width
                 height: rowItem.expanded ? detailContent.implicitHeight : 0
+                // Hidden once collapsed, so screen readers skip its controls.
+                visible: height > 0
                 clip: true
                 color: Theme.surface
                 border.color: rowItem.expanded ? Theme.border : "transparent"
@@ -345,6 +352,8 @@ Item {
                         spacing: Theme.spaceS
 
                         Rectangle {
+                            Accessible.role: Accessible.Button
+                            Accessible.name: qsTr("Edit graph")
                             objectName: "pipelineEditGraphButton_" + rowItem.pipelineId
                             width: 90; height: 32; radius: Theme.radiusS
                             color: graphMouse.containsMouse ? Theme.surfaceHover : "transparent"; border.color: Theme.border
@@ -361,6 +370,8 @@ Item {
                         }
 
                         Rectangle {
+                            Accessible.role: Accessible.Button
+                            Accessible.name: qsTr("Edit")
                             width: 70; height: 32; radius: Theme.radiusS
                             color: editMouse.containsMouse ? Theme.surfaceHover : "transparent"; border.color: Theme.border
                             Text { anchors.centerIn: parent; text: qsTr("Edit"); font.pixelSize: Theme.fontS; color: Theme.textPrimary }
@@ -378,6 +389,8 @@ Item {
                         }
 
                         Rectangle {
+                            Accessible.role: Accessible.Button
+                            Accessible.name: qsTr("Delete")
                             width: 70; height: 32; radius: Theme.radiusS
                             color: deleteMouse.containsMouse ? Qt.rgba(Theme.error.r, Theme.error.g, Theme.error.b, 0.15) : "transparent"
                             border.color: deleteMouse.containsMouse ? Theme.error : Theme.border
@@ -395,6 +408,8 @@ Item {
                         }
 
                         Rectangle {
+                            Accessible.role: Accessible.Button
+                            Accessible.name: qsTr("Trigger →")
                             width: 90; height: 32; radius: Theme.radiusS
                             color: triggerMouse.containsMouse ? Qt.darker(Theme.accent, 1.1) : Theme.accent
                             Text { anchors.centerIn: parent; text: qsTr("Trigger →"); font.pixelSize: Theme.fontS; font.weight: Font.Medium; color: Theme.textOnAccent }
@@ -410,6 +425,8 @@ Item {
                     Rectangle { width: parent.width; height: 1; color: Theme.border }
 
                     Rectangle {
+                        Accessible.role: Accessible.Button
+                        Accessible.name: qsTr("Run History")
                         width: parent.width; height: 36; color: "transparent"
 
                         Row {
@@ -473,6 +490,10 @@ Item {
                             width: detailContent.width
                             height: 40
                             color: runMouse.containsMouse ? Theme.surfaceHover : "transparent"
+                            Accessible.role: Accessible.Button
+                            Accessible.name: qsTr("%1 run at %2").arg(runRow.runStatus)
+                                .arg(root.formatTime(runRow.runTriggeredAt))
+                            Accessible.description: root.formatDuration(runRow.runTriggeredAt, runRow.runCompletedAt)
 
                             Row {
                                 anchors { left: parent.left; leftMargin: Theme.spaceXl; verticalCenter: parent.verticalCenter }

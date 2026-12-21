@@ -16,6 +16,8 @@ Item {
 
     component PaletteEntry: Rectangle {
         id: entry
+        Accessible.role: Accessible.Button
+        Accessible.name: entry.entryLabel
 
         required property string nodeType
         required property string entryLabel
@@ -133,6 +135,8 @@ Item {
 
         Rectangle {
             id: backBtn
+            Accessible.role: Accessible.Button
+            Accessible.name: qsTr("← Back")
             width: 72; height: 30; radius: Theme.radiusS
             color: backMouse.containsMouse ? Theme.surfaceHover : "transparent"
             anchors { left: parent.left; leftMargin: Theme.spaceL; verticalCenter: parent.verticalCenter }
@@ -192,6 +196,8 @@ Item {
             }
 
             Rectangle {
+                Accessible.role: Accessible.Button
+                Accessible.name: PipelineGraphModel.loading ? "…" : qsTr("Save")
                 width: 70; height: 30; radius: Theme.radiusS
                 color: saveMouse.containsMouse ? Qt.darker(Theme.accent, 1.1) : Theme.accent
                 opacity: PipelineGraphModel.loading ? 0.5 : 1.0

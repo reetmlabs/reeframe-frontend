@@ -73,6 +73,8 @@ Item {
 
         Rectangle {
             id: addBtn
+            Accessible.role: Accessible.Button
+            Accessible.name: qsTr("+ Add Site")
             objectName: "addSiteButton"
             width: 100
             height: 30
@@ -164,6 +166,8 @@ Item {
 
                 // Retry, only shown on error
                 Rectangle {
+                    Accessible.role: Accessible.Button
+                    Accessible.name: qsTr("Retry")
                     visible: row.siteWorstStatus === 3
                     width: visible ? 56 : 0
                     height: 28

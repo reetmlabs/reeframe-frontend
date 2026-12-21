@@ -46,3 +46,45 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
         run: ./reeframe-fe-qmltests -txt
+
+  # Drives the real app like a user, through its accessibility tree, against
+  # the fake backend. See tests/e2e/README.md.
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@a9c63c7c123f3069cff414e7e482d95dfa9d8125 # v4.4.1
+        with:
+          version: "6.8.*"
+          modules: "qtmultimedia"
+          cache: true
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgl1-mesa-dev libxkbcommon-dev \
+            xvfb dbus at-spi2-core python3-gi gir1.2-atspi-2.0 python3-pytest imagemagick \
+            libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 \
+            libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xkb1
+
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
+
+      - name: Build
+        run: cmake --build build --target reeframe-fe reeframe-fe-fakebackend -j$(nproc)
+
+      - name: Run end-to-end tests
+        env:
+          PYTHON: /usr/bin/python3
+          REEFRAME_E2E_ARTIFACTS: ${{ runner.temp }}/e2e-artifacts
+        run: tests/e2e/run.sh build -v
+
+      - name: Upload screenshots and logs of failed tests
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-failures
+          path: ${{ runner.temp }}/e2e-artifacts
+          if-no-files-found: ignore

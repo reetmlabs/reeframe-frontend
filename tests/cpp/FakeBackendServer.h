@@ -5,6 +5,9 @@
 #include <QHash>
 #include <QObject>
 #include <QTcpServer>
+#include <memory>
+
+#include "FakeBackendStore.h"
 
 // Minimal local HTTP server standing in for a backend with no cameras, so QML
 // tests can point a site at something reachable. /health always answers 200,
@@ -13,6 +16,8 @@
 // refresh token would. Every other route answers 200 with an empty JSON array
 // while acceptsTokens is on, and 401 while it's off, except
 // /restream/credentials, which answers 404 unless restreamPassword is set.
+// Built with a scenario file instead, it serves FakeBackendStore's stateful
+// API, which the end-to-end tests run the real app against.
 class FakeBackendServer : public QObject {
     Q_OBJECT
     Q_PROPERTY(QString url READ url CONSTANT)
@@ -24,6 +29,9 @@ class FakeBackendServer : public QObject {
     Q_PROPERTY(int requestCount READ requestCount NOTIFY requestCountChanged)
   public:
     explicit FakeBackendServer(bool acceptsTokens, QObject* parent = nullptr);
+    // Serves the scenario on port, or on any free port when port is 0.
+    FakeBackendServer(const QString& scenarioPath, quint16 port, QObject* parent = nullptr);
+    ~FakeBackendServer() override;
     QString url() const;
     int requestCount() const { return m_requestCount; }
     // Requests to one path, /health included.
@@ -52,4 +60,5 @@ class FakeBackendServer : public QObject {
     QHash<QString, int> m_requestCountByPath;
     int m_requestCount = 0;
     int m_issuedTokens = 0;
+    std::unique_ptr<FakeBackendStore> m_store;
 };

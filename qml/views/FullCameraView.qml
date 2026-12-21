@@ -293,6 +293,8 @@ Item {
             anchors.centerIn: parent
             text: root.connectionState === "idle" ? qsTr("No live view — start restream from the camera list")
                 :                                   qsTr("Connecting…")
+            Accessible.role: Accessible.StaticText
+            Accessible.name: text
             font.pixelSize: Theme.fontM
             color: "white"
         }
@@ -354,6 +356,8 @@ Item {
         Rectangle {
             id: backBtn
             objectName: "minimizeButton"
+            Accessible.role: Accessible.Button
+            Accessible.name: qsTr("Minimize")
             width: 96; height: 32; radius: Theme.radiusS
             color: backMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.15) : "transparent"
             anchors { left: parent.left; leftMargin: Theme.spaceM; verticalCenter: parent.verticalCenter }
@@ -395,6 +399,8 @@ Item {
         /* Camera name */
         Text {
             text: root.cameraName
+            Accessible.role: Accessible.Heading
+            Accessible.name: text
             font.pixelSize: Theme.fontM
             font.weight: Font.Medium
             color: "white"
@@ -410,6 +416,8 @@ Item {
         Rectangle {
             id: recordingsBtn
             objectName: "viewRecordingsButton"
+            Accessible.role: Accessible.Button
+            Accessible.name: qsTr("Recordings")
             width: 128; height: 32; radius: Theme.radiusS
             color: recordingsMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.15) : "transparent"
             border.color: Qt.rgba(1, 1, 1, 0.4)
@@ -450,6 +458,8 @@ Item {
         Rectangle {
             id: recBtn
             width: 160; height: 32; radius: Theme.radiusS
+            Accessible.role: Accessible.Button
+            Accessible.name: root.recording ? qsTr("Stop Recording") : qsTr("Start Recording")
             enabled: !root.recordingInFlight && root._showingLive
             anchors { right: parent.right; rightMargin: Theme.spaceM; verticalCenter: parent.verticalCenter }
 

@@ -1,0 +1,2 @@
+# SPDX-FileCopyrightText: 2026 Reeframe contributors
+# SPDX-License-Identifier: Apache-2.0

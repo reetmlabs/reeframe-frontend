@@ -31,6 +31,9 @@ Column {
     Rectangle {
         width: parent.width; height: 44
         color: headerMouse.containsMouse ? Theme.surfaceHover : "transparent"
+        Accessible.role: Accessible.Button
+        Accessible.name: qsTr("Node %1, %2").arg(root.nodeResult.nodeId || "").arg(root.nodeResult.status || "pending")
+        Accessible.description: root.formatDuration(root.nodeResult.startedAt, root.nodeResult.completedAt)
 
         Row {
             anchors { left: parent.left; leftMargin: Theme.spaceL; verticalCenter: parent.verticalCenter }
@@ -89,6 +92,7 @@ Column {
     Item {
         width: parent.width
         height: root.expanded ? outputArea.implicitHeight + Theme.spaceM * 2 : 0
+        visible: height > 0
         clip: true
 
         Behavior on height { NumberAnimation { duration: Theme.durationFast; easing.type: Easing.OutCubic } }
@@ -99,6 +103,7 @@ Column {
             height: Math.min(implicitHeight, 160)
 
             TextArea {
+                Accessible.name: root.hasError ? qsTr("Node error") : qsTr("Node output")
                 text: root.hasError ? root.nodeResult.error : (root.nodeResult.output || "No output")
                 readOnly: true
                 wrapMode: TextArea.Wrap

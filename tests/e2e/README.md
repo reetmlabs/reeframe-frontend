@@ -1,0 +1,63 @@
+<!--
+SPDX-FileCopyrightText: 2026 Reeframe contributors
+SPDX-License-Identifier: Apache-2.0
+-->
+
+# End-to-end tests
+
+These tests start the real `reeframe-fe` binary and use it the way a person
+would. They find controls in the accessibility tree (AT-SPI) by role and name,
+click them with the mouse pointer, type with key events, and read what is on
+screen. The app talks to `reeframe-fe-fakebackend`, which serves
+`scenario.json` through `tests/cpp/FakeBackendServer` and keeps what the app
+saves, so a camera added in one step is listed in the next.
+
+Nothing here is installed or shipped.
+
+## Running them
+
+Build the app and the fake backend, then run the suite on a virtual display:
+
+```sh
+cmake --build build --target reeframe-fe reeframe-fe-fakebackend
+tests/e2e/run.sh build            # all tests
+tests/e2e/run.sh build -k camera  # pytest arguments pass through
+```
+
+`run.sh` starts Xvfb, a D-Bus session and the accessibility bus, and gives each
+test its own HOME, so tests never touch your settings. On Debian or Ubuntu it
+needs:
+
+```sh
+sudo apt-get install xvfb dbus at-spi2-core python3-gi gir1.2-atspi-2.0 python3-pytest
+```
+
+ImageMagick is optional. With it installed and `REEFRAME_E2E_ARTIFACTS` set to
+a directory, a failing test leaves a screenshot and the app's log there. CI
+uploads them as the `e2e-failures` artifact.
+
+## Writing a test
+
+- Use the fixtures in `conftest.py`: `app` is a fresh app, `backend` the fake
+  backend, and `signed_in` the app with the fake backend added as a site and
+  signed in. `app.session.relaunch()` restarts the app with the same HOME.
+- Find things the way a screen reader would: `app.button("Save")`,
+  `app.field("Name", within=dialog)`, `app.find("list item", "Front Door")`.
+  Searches only see controls that are showing and wait up to ten seconds.
+- Check what the app sent with `backend.requests("PATCH", "/cameras/cam-yard")`.
+- Steps several tests share live in `reeframe_e2e/flows.py`.
+
+When a control has no accessible name, add one in the QML rather than finding
+it by position: `Accessible.name` on text fields and combo boxes, and
+`Accessible.role: Accessible.Button` plus `Accessible.name` on hand-built
+buttons. Labels the tests read get `Accessible.role: Accessible.StaticText`.
+`python3 -m reeframe_e2e.dump <pid>` prints the tree of a running app.
+
+## The fake backend
+
+`scenario.json` holds the user, cameras, sources, destinations, a pipeline
+with its nodes and runs, recordings and events. Strings such as
+`{{now-3600}}` and `{{date-0}}` become times relative to the start of the
+test. Every collection supports list, get, create, patch and delete. Like the
+real backend, every route except `/health` and `/auth/*` needs a token the
+fake issued, and a failed request answers `{"error": "..."}`.

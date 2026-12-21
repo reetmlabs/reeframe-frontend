@@ -38,6 +38,9 @@ class RunModel : public QAbstractListModel {
     Q_INVOKABLE void refresh(const QString& pipelineId, int limit = 50);
     Q_INVOKABLE void startPolling(const QString& pipelineId);
     Q_INVOKABLE void stopPolling();
+    // Polls again when the pipeline whose runs are loaded was just triggered,
+    // so its new run shows up. Connected to PipelineModel::triggered.
+    void pipelineTriggered(const QString& pipelineId);
     Q_INVOKABLE QVariantList nodeResultsForRun(const QString& runId) const;
     // Loads one run's node results, with each failed node's own error
     // message, from GET /pipelines/{id}/runs/{run_id}. The run list carries none.

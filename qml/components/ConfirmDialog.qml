@@ -65,6 +65,8 @@ Popup {
                 width: parent.width
 
                 Rectangle {
+                    Accessible.role: Accessible.Button
+                    Accessible.name: root.confirmLabel
                     width: 90
                     height: 32
                     radius: Theme.radiusS
@@ -90,6 +92,8 @@ Popup {
                 }
 
                 Rectangle {
+                    Accessible.role: Accessible.Button
+                    Accessible.name: qsTr("Cancel")
                     width: 80
                     height: 32
                     radius: Theme.radiusS

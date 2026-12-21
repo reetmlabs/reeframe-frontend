@@ -101,6 +101,8 @@ Popup {
                 width: parent.width
 
                 Rectangle {
+                    Accessible.role: Accessible.Button
+                    Accessible.name: qsTr("Trigger")
                     width: 90; height: 32; radius: Theme.radiusS
                     color: triggerMouse.containsMouse ? Qt.darker(Theme.accent, 1.1) : Theme.accent
 
@@ -134,6 +136,8 @@ Popup {
                 }
 
                 Rectangle {
+                    Accessible.role: Accessible.Button
+                    Accessible.name: qsTr("Cancel")
                     width: 80; height: 32; radius: Theme.radiusS
                     color: cancelMouse.containsMouse ? Theme.surfaceHover : "transparent"
                     border.color: Theme.border

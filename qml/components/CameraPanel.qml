@@ -196,6 +196,7 @@ Rectangle {
 
                 variant: "flat"
                 text: "+"
+                Accessible.name: qsTr("Add Camera")
                 fontSize: Theme.fontM
                 showBorder: containsMouse
                 borderColor: Theme.accent
@@ -264,6 +265,8 @@ Rectangle {
 
             ListView {
                 id: cameraList
+                Accessible.role: Accessible.List
+                Accessible.name: qsTr("Cameras")
                 model: CameraModel
                 visible: !CameraModel.authRejected
                 clip: true
@@ -276,6 +279,9 @@ Rectangle {
                 delegate: Rectangle {
                     id: row
                     objectName: "cameraRow_" + cameraId
+                    Accessible.role: Accessible.ListItem
+                    Accessible.name: row.cameraName
+                    Accessible.description: row.cameraRecording ? qsTr("Recording") : ""
 
                     required property string cameraId
                     required property string cameraName
@@ -507,6 +513,7 @@ Rectangle {
                             width: 24; height: 24
                             variant: "destructive"
                             text: "×"
+                            Accessible.name: qsTr("Delete")
                             fontSize: Theme.fontM
                             // Distinct enough from the ambient background to
                             // avoid the fill-flicker risk noted in HoverButton.qml.
