@@ -228,6 +228,8 @@ qt_add_qml_module(reeframe-fe-core
         src/settings/OverlayPrefs.cpp
         src/settings/WindowPrefs.h
         src/settings/WindowPrefs.cpp
+        src/viewmodels/MatrixViewModel.h
+        src/viewmodels/MatrixViewModel.cpp
         src/viewmodels/SettingsViewModel.h
         src/viewmodels/SettingsViewModel.cpp
 )
@@ -429,6 +431,7 @@ function(reeframe_add_unit_test name)
 endfunction()
 
 reeframe_add_unit_test(tst_SettingsViewModel)
+reeframe_add_unit_test(tst_MatrixViewModel)
 
 # Screenshot comparison of key screens in dark and light, see
 # tests/screenshots/README.md. Test-only, never installed.

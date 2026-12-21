@@ -1,0 +1,240 @@
+// SPDX-FileCopyrightText: 2026 Reeframe contributors
+// SPDX-License-Identifier: Apache-2.0
+
+#include "AppDatabase.h"
+#include "CameraModel.h"
+#include "CoordinatorManager.h"
+#include "MatrixViewModel.h"
+#include "SiteManager.h"
+#include "TileLayoutModel.h"
+
+#include <QAbstractItemModelTester>
+#include <QCoreApplication>
+#include <QSignalSpy>
+#include <QTemporaryDir>
+#include <QTest>
+#include <QTimer>
+
+namespace {
+
+// Records stream requests instead of sending them to a backend.
+class RecordingMatrixViewModel : public MatrixViewModel {
+  public:
+    QStringList requests;
+
+  protected:
+    void requestStream(const QString& cameraId, bool start) override {
+        requests.append((start ? QStringLiteral("start ") : QStringLiteral("stop ")) + cameraId);
+    }
+};
+
+} // namespace
+
+class TestMatrixViewModel : public QObject {
+    Q_OBJECT
+
+  private slots:
+    void initTestCase() {
+        m_db = new AppDatabase(this);
+        m_coordinators = new CoordinatorManager(m_db, this);
+        m_sites = new SiteManager(m_db, m_coordinators, this);
+    }
+
+    void init() {
+        m_cameras = new CameraModel(m_sites, this);
+        m_cameras->insertTestCamera(QStringLiteral("cam-front"), QStringLiteral("Front Door"), true);
+        m_cameras->insertTestCamera(QStringLiteral("cam-yard"), QStringLiteral("Back Yard"));
+        m_layout = new TileLayoutModel(m_db, this);
+        // A fresh site gets a fresh, empty default profile.
+        m_layout->setActiveSiteId(QStringLiteral("unit-site-%1").arg(++m_siteCounter));
+        m_vm = new RecordingMatrixViewModel;
+        m_tester = new QAbstractItemModelTester(m_vm);
+        m_vm->setCameras(m_cameras);
+        m_vm->setTileLayout(m_layout);
+    }
+
+    void cleanup() {
+        delete m_tester;
+        delete m_vm;
+        delete m_layout;
+        delete m_cameras;
+    }
+
+    void aTileShowsItsCamerasData() {
+        const QString tileId = m_layout->addTile();
+        m_layout->assignCamera(tileId, QStringLiteral("cam-front"));
+        const QModelIndex tile = tileIndex(tileId);
+        QCOMPARE(tile.data(MatrixViewModel::HasCameraRole).toBool(), true);
+        QCOMPARE(tile.data(MatrixViewModel::CameraNameRole).toString(), QStringLiteral("Front Door"));
+        QCOMPARE(tile.data(MatrixViewModel::CameraRecordingRole).toBool(), true);
+        QCOMPARE(m_vm->roleNames().value(MatrixViewModel::CameraNameRole), "tileCameraName");
+    }
+
+    void assigningACameraUpdatesTheTilesData() {
+        const QString tileId = m_layout->addTile();
+        QSignalSpy spy(m_vm, &QAbstractItemModel::dataChanged);
+        m_layout->assignCamera(tileId, QStringLiteral("cam-yard"));
+        bool sawName = false;
+        for (const auto& args : spy)
+            sawName |= args.at(2).value<QList<int>>().contains(MatrixViewModel::CameraNameRole);
+        QVERIFY(sawName);
+        QCOMPARE(tileIndex(tileId).data(MatrixViewModel::CameraNameRole).toString(),
+                 QStringLiteral("Back Yard"));
+    }
+
+    void tilesLoadedWithACameraAskForTheirStream() {
+        const QString tileId = m_layout->addTile();
+        m_layout->assignCamera(tileId, QStringLiteral("cam-front"));
+        RecordingMatrixViewModel fresh;
+        fresh.setCameras(m_cameras);
+        fresh.setTileLayout(m_layout);
+        QVERIFY(fresh.requests.contains(QStringLiteral("start cam-front")));
+    }
+
+    void droppingOnTheGridPlacesTheCameraInThatCell() {
+        m_vm->dropOnGrid(QStringLiteral("cam-yard"), 800 * 3 / 8.0, 170 * 1.2, 800, 170);
+        QCOMPARE(m_vm->rowCount(), 1);
+        const QModelIndex tile = m_vm->index(0, 0);
+        QCOMPARE(tile.data(TileLayoutModel::TileColRole).toInt(), 3);
+        QCOMPARE(tile.data(TileLayoutModel::TileRowRole).toInt(), 1);
+        QCOMPARE(tile.data(TileLayoutModel::TileCameraIdRole).toString(), QStringLiteral("cam-yard"));
+        QCOMPARE(m_vm->requests, QStringList{QStringLiteral("start cam-yard")});
+
+        m_vm->dropOnGrid(QStringLiteral("cam-yard"), 0, 0, 800, 170);
+        QCOMPARE(m_vm->rowCount(), 1);
+    }
+
+    void droppingOnATileReplacesItsCamera() {
+        const QString tileId = m_layout->addTile();
+        m_layout->assignCamera(tileId, QStringLiteral("cam-front"));
+        m_vm->requests.clear();
+        m_vm->dropOnTile(tileId, QStringLiteral("cam-yard"));
+        QCOMPARE(m_vm->requests,
+                 (QStringList{QStringLiteral("stop cam-front"), QStringLiteral("start cam-yard")}));
+        QCOMPARE(tileIndex(tileId).data(TileLayoutModel::TileCameraIdRole).toString(),
+                 QStringLiteral("cam-yard"));
+    }
+
+    void aFailedRequestIsRetriedWithBackoff() {
+        const QString tileId = m_layout->addTile();
+        m_layout->assignCamera(tileId, QStringLiteral("cam-front"));
+
+        const QList<int> expected = {2000, 4000, 8000, 10000, 10000};
+        for (int delay : expected) {
+            emit m_cameras->restreamStartFailed(QStringLiteral("cam-front"), true);
+            QCOMPARE(retryTimer()->interval(), delay);
+        }
+        QCOMPARE(tileIndex(tileId).data(MatrixViewModel::AwaitingRestreamRole).toBool(), true);
+
+        m_vm->requests.clear();
+        retryTimer()->start(1);
+        QTRY_COMPARE(m_vm->requests, QStringList{QStringLiteral("start cam-front")});
+        QCOMPARE(tileIndex(tileId).data(MatrixViewModel::AwaitingRestreamRole).toBool(), false);
+    }
+
+    void aStreamCancelsTheRetryAndResetsTheBackoff() {
+        const QString tileId = m_layout->addTile();
+        m_layout->assignCamera(tileId, QStringLiteral("cam-front"));
+        emit m_cameras->restreamStartFailed(QStringLiteral("cam-front"), true);
+        emit m_cameras->restreamStartFailed(QStringLiteral("cam-front"), true);
+
+        m_cameras->setRestreamUrlForTest(QStringLiteral("cam-front"), QStringLiteral("rtsp://r/1"),
+                                         true);
+        QVERIFY(!retryTimer()->isActive());
+        QCOMPARE(tileIndex(tileId).data(MatrixViewModel::RestreamUrlRole).toString(),
+                 QStringLiteral("rtsp://r/1"));
+
+        emit m_cameras->restreamStartFailed(QStringLiteral("cam-front"), true);
+        QCOMPARE(retryTimer()->interval(), 2000);
+    }
+
+    void failuresOfOtherCamerasOrMainStreamsAreIgnored() {
+        const QString tileId = m_layout->addTile();
+        m_layout->assignCamera(tileId, QStringLiteral("cam-front"));
+        emit m_cameras->restreamStartFailed(QStringLiteral("cam-yard"), true);
+        emit m_cameras->restreamStartFailed(QStringLiteral("cam-front"), false);
+        QCOMPARE(m_vm->findChildren<QTimer*>().size(), 0);
+    }
+
+    void theSameUrlAgainStillReopensTheTile() {
+        const QString tileId = m_layout->addTile();
+        m_layout->assignCamera(tileId, QStringLiteral("cam-front"));
+        m_cameras->setRestreamUrlForTest(QStringLiteral("cam-front"), QStringLiteral("rtsp://r/1"),
+                                         true);
+        QStringList seen;
+        connect(m_vm, &QAbstractItemModel::dataChanged, this,
+                [&](const QModelIndex& index, const QModelIndex&, const QList<int>& roles) {
+                    if (roles.contains(MatrixViewModel::RestreamUrlRole))
+                        seen.append(index.data(MatrixViewModel::RestreamUrlRole).toString());
+                });
+        m_cameras->setRestreamUrlForTest(QStringLiteral("cam-front"), QStringLiteral("rtsp://r/1"),
+                                         true);
+        QCOMPARE(seen, (QStringList{QString(), QStringLiteral("rtsp://r/1")}));
+    }
+
+    void aRecoveredBackendGetsAskedForEveryTile() {
+        m_layout->assignCamera(m_layout->addTile(), QStringLiteral("cam-front"));
+        m_layout->assignCamera(m_layout->addTile(), QStringLiteral("cam-yard"));
+        m_vm->requests.clear();
+        emit m_cameras->backendRecovered();
+        QCOMPARE(m_vm->requests,
+                 (QStringList{QStringLiteral("start cam-front"), QStringLiteral("start cam-yard")}));
+    }
+
+    void closingATileStopsItsStream() {
+        const QString tileId = m_layout->addTile();
+        m_layout->assignCamera(tileId, QStringLiteral("cam-yard"));
+        m_vm->requests.clear();
+        m_vm->closeTile(tileId);
+        QCOMPARE(m_vm->requests, QStringList{QStringLiteral("stop cam-yard")});
+        QCOMPARE(m_vm->rowCount(), 0);
+    }
+
+    void fullScreenParamsDescribeTheCamera() {
+        const QString tileId = m_layout->addTile();
+        m_layout->assignCamera(tileId, QStringLiteral("cam-front"));
+        m_cameras->setRestreamUrlForTest(QStringLiteral("cam-front"), QStringLiteral("rtsp://r/s"),
+                                         true);
+        const QVariantMap params = m_vm->fullScreenParams(tileId);
+        QCOMPARE(params.value("cameraId").toString(), QStringLiteral("cam-front"));
+        QCOMPARE(params.value("cameraName").toString(), QStringLiteral("Front Door"));
+        QCOMPARE(params.value("subRestreamUrl").toString(), QStringLiteral("rtsp://r/s"));
+        QCOMPARE(params.value("isRecording").toBool(), true);
+    }
+
+  private:
+    QModelIndex tileIndex(const QString& tileId) const {
+        for (int row = 0; row < m_vm->rowCount(); ++row) {
+            const QModelIndex idx = m_vm->index(row, 0);
+            if (idx.data(TileLayoutModel::TileIdRole).toString() == tileId)
+                return idx;
+        }
+        return {};
+    }
+
+    QTimer* retryTimer() const {
+        const auto timers = m_vm->findChildren<QTimer*>();
+        return timers.size() == 1 ? timers.first() : nullptr;
+    }
+
+    AppDatabase* m_db = nullptr;
+    CoordinatorManager* m_coordinators = nullptr;
+    SiteManager* m_sites = nullptr;
+    CameraModel* m_cameras = nullptr;
+    TileLayoutModel* m_layout = nullptr;
+    RecordingMatrixViewModel* m_vm = nullptr;
+    QAbstractItemModelTester* m_tester = nullptr;
+    int m_siteCounter = 0;
+};
+
+int main(int argc, char** argv) {
+    // The app database goes to a directory that is removed afterwards.
+    QTemporaryDir data;
+    qputenv("XDG_DATA_HOME", data.path().toUtf8());
+    QCoreApplication app(argc, argv);
+    QCoreApplication::setApplicationName(QStringLiteral("Reeframe VMS Unit Tests"));
+    TestMatrixViewModel test;
+    return QTest::qExec(&test, argc, argv);
+}
+
+#include "tst_MatrixViewModel.moc"
