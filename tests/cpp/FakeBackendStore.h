@@ -15,6 +15,9 @@
 // the app saves is what it reads back. Routes with their own behavior (auth,
 // restream, recordings, export, runs) are handled before the generic ones.
 // GET /__fake/requests returns every request seen so far, for assertions.
+// /auth/me answers the scenario user's role and permissions; /audit/* serves
+// the scenario's activity log with filters and cursor paging, retention up to
+// max_retention_days, and pro_required for the Pro actions, like Community.
 // Like the real backend, it answers 401 to requests without a token it issued.
 class FakeBackendStore {
   public:
@@ -36,6 +39,11 @@ class FakeBackendStore {
 
   private:
     Response handleAuth(const QString& path, const QJsonObject& body);
+    Response handleSignedInAuth(const QString& path);
+    Response handleAudit(const QByteArray& method, const QString& path,
+                         const QHash<QString, QString>& query, const QJsonObject& body);
+    QStringList permissions() const;
+    void logAudit(const QString& action, const QString& label, const QString& result);
     Response handleCamera(const QByteArray& method, const QStringList& parts,
                           const QHash<QString, QString>& query);
     Response handlePipeline(const QByteArray& method, const QStringList& parts,
@@ -60,6 +68,11 @@ class FakeBackendStore {
     QString m_baseUrl;
     QString m_username;
     QString m_password;
+    QString m_role = QStringLiteral("admin");
+    QJsonArray m_auditEvents;
+    QJsonArray m_auditActions;
+    int m_retentionDays = 90;
+    int m_maxRetentionDays = 90;
     QJsonObject m_health;
     QJsonArray m_settings;
     QHash<QString, QJsonArray> m_collections;

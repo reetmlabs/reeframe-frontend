@@ -41,6 +41,13 @@ bool FakeBackendStore::load(const QString& scenarioPath, QString* error) {
     const QJsonObject user = root["user"].toObject();
     m_username = user["username"].toString();
     m_password = user["password"].toString();
+    if (user.contains("role"))
+        m_role = user["role"].toString();
+    const QJsonObject audit = root["audit"].toObject();
+    m_auditEvents = audit["events"].toArray();
+    m_auditActions = audit["actions"].toArray();
+    m_retentionDays = audit["settings"].toObject().value("retention_days").toInt(90);
+    m_maxRetentionDays = audit["settings"].toObject().value("max_retention_days").toInt(90);
     m_health = root["health"].toObject();
     m_settings = root["settings"].toArray();
 
@@ -84,7 +91,8 @@ FakeBackendStore::Response FakeBackendStore::handle(const QByteArray& method,
     m_requests.append(logged);
 
     const QStringList parts = path.split('/', Qt::SkipEmptyParts);
-    if (parts.value(0) == "auth")
+    const bool signedInAuth = path == "/auth/me" || path == "/auth/logout";
+    if (parts.value(0) == "auth" && !signedInAuth)
         return handleAuth(path, body);
     if (parts.value(0) == "__fake" && parts.value(1) == "exports")
         return {200, QByteArray("fake mp4 export data\n"), "video/mp4"};
@@ -92,6 +100,10 @@ FakeBackendStore::Response FakeBackendStore::handle(const QByteArray& method,
     if (!authorization.startsWith(bearer) ||
         !m_issuedTokenSet.contains(QString::fromLatin1(authorization.mid(bearer.size()))))
         return json(401, QJsonObject{{"error", "missing or invalid token"}});
+    if (signedInAuth)
+        return handleSignedInAuth(path);
+    if (parts.value(0) == "audit")
+        return handleAudit(method, path, query, body);
     if (path == "/restream/credentials")
         return json(404, QJsonObject{{"error", "not found"}});
     if (path == "/system/settings")
@@ -116,9 +128,137 @@ FakeBackendStore::Response FakeBackendStore::handleAuth(const QString& path,
         return json(401, QJsonObject{{"error", "invalid username or password"}});
     if (path != "/auth/login" && path != "/auth/refresh")
         return notFound();
+    if (path == "/auth/login")
+        logAudit("auth.sign_in", "Signed in", "success");
     return json(200, QJsonObject{{"access_token", issueToken()},
                                  {"refresh_token", "refresh-" + QString::number(m_issuedTokens)},
-                                 {"user", QJsonObject{{"username", m_username}, {"role", "admin"}}}});
+                                 {"user", QJsonObject{{"username", m_username}, {"role", m_role}}}});
+}
+
+QStringList FakeBackendStore::permissions() const {
+    // The backend's fixed role table.
+    QStringList p{"cameras.read", "live.view", "recordings.read", "events.read", "layouts.read"};
+    if (m_role == "admin" || m_role == "operator")
+        p << "recordings.export" << "events.acknowledge" << "pipelines.run";
+    if (m_role != "viewer")
+        p << "pipelines.read" << "sources.read" << "destinations.read" << "contacts.read";
+    if (m_role == "admin" || m_role == "auditor")
+        p << "settings.read" << "users.read" << "audit.read";
+    if (m_role == "admin")
+        p << "cameras.write" << "pipelines.write" << "sources.write" << "destinations.write"
+          << "contacts.write" << "layouts.write" << "settings.write" << "users.manage";
+    return p;
+}
+
+void FakeBackendStore::logAudit(const QString& action, const QString& label,
+                                const QString& result) {
+    m_auditEvents.prepend(QJsonObject{
+        {"id", nextId("audit")},
+        {"occurred_at", QDateTime::currentDateTimeUtc().toString(Qt::ISODate)},
+        {"user_id", "user-1"}, {"user_name", m_username}, {"user_role", m_role},
+        {"action", action}, {"action_label", label}, {"target_type", "user"},
+        {"target_id", QJsonValue::Null}, {"result", result}, {"client_addr", "127.0.0.1"},
+        {"detail", QJsonObject{}}});
+}
+
+FakeBackendStore::Response FakeBackendStore::handleSignedInAuth(const QString& path) {
+    if (path == "/auth/logout") {
+        logAudit("auth.sign_out", "Signed out", "success");
+        return {204, {}};
+    }
+    return json(200, QJsonObject{{"id", "user-1"}, {"username", m_username}, {"role", m_role},
+                                 {"enabled", true},
+                                 {"permissions", QJsonArray::fromStringList(permissions())}});
+}
+
+FakeBackendStore::Response FakeBackendStore::handleAudit(const QByteArray& method,
+                                                         const QString& path,
+                                                         const QHash<QString, QString>& query,
+                                                         const QJsonObject& body) {
+    auto forbidden = [](const QString& permission) {
+        return json(403, QJsonObject{{"error", "your role does not allow this"},
+                                     {"code", "forbidden"}, {"permission", permission}});
+    };
+    auto proRequired = [](const QString& feature, const QString& message) {
+        return json(403, QJsonObject{{"code", "pro_required"}, {"message", message},
+                                     {"feature", feature}});
+    };
+    const QStringList granted = permissions();
+    const bool writes = (path == "/audit/settings" && method == "PATCH") ||
+                        path == "/audit/redactions";
+    if (!granted.contains("audit.read"))
+        return forbidden("audit.read");
+    if (writes && !granted.contains("settings.write"))
+        return forbidden("settings.write");
+
+    if (path == "/audit/actions")
+        return json(200, m_auditActions);
+    if (path == "/audit/settings") {
+        if (method == "PATCH") {
+            const int days = body["retention_days"].toInt();
+            if (days < 1)
+                return json(400, QJsonObject{{"error", "retention_days must be at least 1"}});
+            if (days > m_maxRetentionDays)
+                return proRequired("audit.long_retention",
+                                   QString("Keeping the activity log longer than %1 days needs "
+                                           "Reeframe Pro.").arg(m_maxRetentionDays));
+            m_retentionDays = days;
+        }
+        return json(200, QJsonObject{{"retention_days", m_retentionDays},
+                                     {"max_retention_days", m_maxRetentionDays},
+                                     {"tamper_proof", false}});
+    }
+    if (path == "/audit/export")
+        return proRequired("audit.export", "Exporting the activity log needs Reeframe Pro.");
+    if (path == "/audit/reports")
+        return proRequired("audit.compliance_reports", "Compliance reports need Reeframe Pro.");
+    if (path == "/audit/redactions")
+        return proRequired("audit.redaction", "Redacting activity log entries needs Reeframe Pro.");
+    if (path != "/audit/events")
+        return notFound();
+
+    bool limitOk = true;
+    const int limit = query.contains("limit") ? query.value("limit").toInt(&limitOk) : 50;
+    if (!limitOk || limit < 1 || limit > 200)
+        return json(400, QJsonObject{{"error", "limit must be between 1 and 200"}});
+    const QDateTime from = QDateTime::fromString(query.value("from"), Qt::ISODate);
+    const QDateTime to = QDateTime::fromString(query.value("to"), Qt::ISODate);
+    const QStringList actions = query.value("action").split(',', Qt::SkipEmptyParts);
+    const QString q = query.value("q");
+    QJsonArray matching;
+    for (const QJsonValue& v : m_auditEvents) {
+        const QJsonObject e = v.toObject();
+        const QDateTime at = QDateTime::fromString(e["occurred_at"].toString(), Qt::ISODate);
+        if ((from.isValid() && at < from) || (to.isValid() && at >= to))
+            continue;
+        if (query.contains("user") && e["user_id"].toString() != query.value("user") &&
+            e["user_name"].toString() != query.value("user"))
+            continue;
+        if (!actions.isEmpty() && !actions.contains(e["action"].toString()))
+            continue;
+        if (query.contains("result") && e["result"].toString() != query.value("result"))
+            continue;
+        if (query.contains("target_type") && e["target_type"].toString() != query.value("target_type"))
+            continue;
+        if (query.contains("target_id") && e["target_id"].toString() != query.value("target_id"))
+            continue;
+        if (!q.isEmpty()) {
+            const QString hay = QStringList{e["user_name"].toString(), e["action"].toString(),
+                                            e["action_label"].toString(), e["target_id"].toString(),
+                                            e["client_addr"].toString()}.join('\n');
+            if (!hay.contains(q, Qt::CaseInsensitive))
+                continue;
+        }
+        matching.append(e);
+    }
+    const int offset = query.value("cursor").toInt();
+    QJsonArray page;
+    for (int i = offset; i < matching.size() && page.size() < limit; ++i)
+        page.append(matching.at(i));
+    const int next = offset + page.size();
+    return json(200, QJsonObject{{"events", page},
+                                 {"next_cursor", next < matching.size() ? QJsonValue(QString::number(next))
+                                                                        : QJsonValue(QJsonValue::Null)}});
 }
 
 FakeBackendStore::Response FakeBackendStore::handleCamera(const QByteArray& method,
