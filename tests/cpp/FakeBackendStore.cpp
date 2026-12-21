@@ -101,7 +101,8 @@ FakeBackendStore::Response FakeBackendStore::handle(const QByteArray& method,
     if (parts.value(0) == "recordings" || parts.value(0) == "export-jobs")
         return handleExport(method, parts, body);
     if (parts.value(0) == "pipelines" && parts.size() >= 3 &&
-        (parts.value(2) == "trigger" || (parts.value(2) == "runs" && parts.size() == 4)))
+        (parts.value(2) == "trigger" || parts.value(2) == "enable" || parts.value(2) == "disable" ||
+         (parts.value(2) == "runs" && parts.size() == 4)))
         return handlePipeline(method, parts, body);
     return handleCollection(method, path, body);
 }
@@ -160,6 +161,16 @@ FakeBackendStore::Response FakeBackendStore::handlePipeline(const QByteArray& me
                                                             const QJsonObject& body) {
     const QString pipelineId = parts.value(1);
     const QString runs = "/pipelines/" + pipelineId + "/runs";
+    if ((parts.value(2) == "enable" || parts.value(2) == "disable") && method == "POST") {
+        const int index = indexOf("/pipelines", pipelineId);
+        if (index < 0)
+            return notFound();
+        QJsonArray& pipelines = m_collections["/pipelines"];
+        QJsonObject pipeline = pipelines.at(index).toObject();
+        pipeline["enabled"] = parts.value(2) == "enable";
+        pipelines.replace(index, pipeline);
+        return json(200, pipeline);
+    }
     if (parts.value(2) == "trigger" && method == "POST") {
         const QString now = rfc3339(QDateTime::currentDateTimeUtc());
         const QJsonObject run{{"id", nextId("run")},

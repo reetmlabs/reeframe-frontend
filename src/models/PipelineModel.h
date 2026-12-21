@@ -69,6 +69,8 @@ class PipelineModel : public QAbstractListModel {
     void loadingChanged();
     void countChanged();
     void enableRollback(const QString& id, bool previousValue, const QString& message);
+    // The backend took a setEnabled() change.
+    void enableConfirmed(const QString& id);
     void triggered(const QString& pipelineId);
     void updatePipelineSucceeded(const QString& id, const QString& name, const QString& description);
     void updatePipelineFailed(const QString& message);
