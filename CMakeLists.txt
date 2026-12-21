@@ -198,6 +198,8 @@ qt_add_qml_module(reeframe-fe-core
         src/backend/ApiTypes.h
         src/backend/BackendClient.h
         src/backend/BackendClient.cpp
+        src/backend/ApiError.h
+        src/backend/ApiError.cpp
         src/backend/SiteManager.h
         src/backend/SiteManager.cpp
         src/backend/CoordinatorManager.h
@@ -257,6 +259,8 @@ qt_add_qml_module(reeframe-fe-core
         src/viewmodels/ShellViewModel.cpp
         src/viewmodels/StatusInfoViewModel.h
         src/viewmodels/StatusInfoViewModel.cpp
+        src/viewmodels/AuditViewModel.h
+        src/viewmodels/AuditViewModel.cpp
 )
 
 # -- Include paths --
@@ -568,6 +572,8 @@ reeframe_add_unit_test(tst_CommandAction)
 reeframe_add_unit_test(tst_StatusInfoViewModel)
 reeframe_add_unit_test(tst_MatrixViewModel)
 reeframe_add_unit_test(tst_PipelineListViewModel
+    tests/cpp/FakeBackendServer.cpp tests/cpp/FakeBackendStore.cpp)
+reeframe_add_unit_test(tst_AuditViewModel
     tests/cpp/FakeBackendServer.cpp tests/cpp/FakeBackendStore.cpp)
 
 # Screenshot comparison of key screens in dark and light, see
