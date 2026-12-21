@@ -109,6 +109,9 @@ qt_add_qml_module(reeframe-fe-core
         qml/ui/UiToolTip.qml
         qml/ui/ToolbarButton.qml
         qml/ui/Keycap.qml
+        qml/ui/ProNotice.qml
+        qml/ui/UiComboBox.qml
+        qml/ui/UiSpinBox.qml
         qml/shell/RailButton.qml
         qml/shell/IconRail.qml
         qml/shell/AreaLayout.qml
@@ -287,6 +290,7 @@ qt_add_resources(reeframe-fe-core "tabler_icons"
         assets/icons/tabler/alert-circle.svg
         assets/icons/tabler/alert-triangle.svg
         assets/icons/tabler/app-window.svg
+        assets/icons/tabler/archive.svg
         assets/icons/tabler/arrow-back-up.svg
         assets/icons/tabler/arrow-big-up.svg
         assets/icons/tabler/arrow-forward-up.svg
@@ -327,6 +331,7 @@ qt_add_resources(reeframe-fe-core "tabler_icons"
         assets/icons/tabler/external-link.svg
         assets/icons/tabler/eye-off.svg
         assets/icons/tabler/eye.svg
+        assets/icons/tabler/file-report.svg
         assets/icons/tabler/file-text.svg
         assets/icons/tabler/filter-cog.svg
         assets/icons/tabler/filter.svg
