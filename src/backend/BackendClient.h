@@ -20,6 +20,11 @@ class BackendClient : public QObject {
     Q_PROPERTY(bool hasSession READ hasSession NOTIFY sessionChanged)
     Q_PROPERTY(QString username READ username NOTIFY sessionChanged)
     Q_PROPERTY(QString role READ role NOTIFY sessionChanged)
+    // What the signed-in user may do, from GET /auth/me. Until it is known
+    // (or against a backend without /auth/me) permissionsKnown is false and
+    // nothing is hidden: the backend still refuses what isn't allowed.
+    Q_PROPERTY(QStringList permissions READ permissions NOTIFY permissionsChanged)
+    Q_PROPERTY(bool permissionsKnown READ permissionsKnown NOTIFY permissionsChanged)
     // True when the backend answered 401 to a token that was just issued, so
     // fetching another one would only be rejected again.
     Q_PROPERTY(bool tokenRejected READ tokenRejected NOTIFY tokenRejectedChanged)
@@ -54,11 +59,16 @@ class BackendClient : public QObject {
 
     bool hasSession() const { return !m_accessToken.isEmpty(); }
     QString username() const { return m_username; }
-    // Only known after a live signIn(). A session restored from disk reads
-    // empty until the next real sign-in. Display-only, never used for any
-    // access decision on the FE side.
+    // From the sign-in answer, or from /auth/me for a restored session.
+    // Display only: access decisions use permissions(), never the role name.
     QString role() const { return m_role; }
     bool tokenRejected() const { return m_tokenRejected; }
+    QStringList permissions() const { return m_permissions; }
+    bool permissionsKnown() const { return m_permissionsKnown; }
+    // True when the permission is granted, or while permissions are unknown.
+    Q_INVOKABLE bool allows(const QString& permission) const {
+        return !m_permissionsKnown || m_permissions.contains(permission);
+    }
     bool hasRestreamCredentials() const { return !m_restreamUsername.isEmpty(); }
     // The restream login, for the video player only. Deliberately not exposed
     // to QML, so the password never reaches the UI.
@@ -132,6 +142,7 @@ class BackendClient : public QObject {
     void refreshFailed(const QString& message);
     void tokenRejectedChanged();
     void restreamCredentialsChanged();
+    void permissionsChanged();
 
   private:
     // transferTimeoutMs of 0 leaves the request without a timeout.
@@ -150,6 +161,8 @@ class BackendClient : public QObject {
     void handleUnauthorized(const QString& sentToken);
     void setTokenRejected(bool rejected);
     void clearSession();
+    void fetchPermissions();
+    void setPermissions(const QStringList& permissions, bool known);
     void setRestreamCredentials(const QString& username, const QString& password);
 
     // Schedules refreshAccessToken() to run shortly before
@@ -167,6 +180,10 @@ class BackendClient : public QObject {
     QString m_version;
     QString m_username;
     QString m_role;
+    QStringList m_permissions;
+    bool m_permissionsKnown = false;
+    // The token permissions were last fetched with.
+    QString m_permissionsToken;
     QString m_accessToken;
     QString m_refreshToken;
     qint64 m_accessTokenExpiresAt = 0;

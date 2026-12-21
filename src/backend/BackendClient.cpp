@@ -3,6 +3,7 @@
 
 #include "BackendClient.h"
 #include <QDateTime>
+#include <QJsonArray>
 #include <QJsonObject>
 #include <QPointer>
 #include <QRestReply>
@@ -34,6 +35,7 @@ BackendClient::BackendClient(const QString& nodeId, const QUrl& baseUrl, QObject
 
     m_expiryTimer.setSingleShot(true);
     connect(&m_expiryTimer, &QTimer::timeout, this, &BackendClient::refreshAccessToken);
+    connect(this, &BackendClient::sessionChanged, this, &BackendClient::fetchPermissions);
 
     // Always running, not just while unhealthy: the same timer must catch an
     // Online-to-Error mid-session drop, not only an Error-to-Online recovery.
@@ -274,7 +276,53 @@ void BackendClient::refreshAccessToken() {
     });
 }
 
-void BackendClient::logout() { clearSession(); }
+void BackendClient::logout() {
+    // Tell the backend first, so the sign-out is logged. The request already
+    // carries the token, so the session can be dropped at once.
+    if (!m_accessToken.isEmpty())
+        post(QStringLiteral("/auth/logout"), QJsonDocument(), this, [](QRestReply&) {});
+    clearSession();
+}
+
+void BackendClient::fetchPermissions() {
+    if (m_accessToken.isEmpty()) {
+        m_permissionsToken.clear();
+        setPermissions({}, false);
+        return;
+    }
+    if (m_accessToken == m_permissionsToken)
+        return;
+    m_permissionsToken = m_accessToken;
+    get(QStringLiteral("/auth/me"), this, [this, sent = m_accessToken](QRestReply& reply) {
+        if (sent != m_accessToken)
+            return;
+        const auto doc = reply.isSuccess() ? reply.readJson() : std::nullopt;
+        const QJsonObject me = doc && doc->isObject() ? doc->object() : QJsonObject();
+        if (!me.contains(QLatin1String("permissions"))) {
+            // An older backend, or a failed request: hide nothing.
+            setPermissions({}, false);
+            return;
+        }
+        QStringList permissions;
+        for (const QJsonValue& p : me.value(QLatin1String("permissions")).toArray())
+            permissions << p.toString();
+        setPermissions(permissions, true);
+        if (m_role.isEmpty() && me.contains(QLatin1String("role"))) {
+            m_role = me.value(QLatin1String("role")).toString();
+            if (m_username.isEmpty())
+                m_username = me.value(QLatin1String("username")).toString();
+            emit sessionChanged();
+        }
+    });
+}
+
+void BackendClient::setPermissions(const QStringList& permissions, bool known) {
+    if (permissions == m_permissions && known == m_permissionsKnown)
+        return;
+    m_permissions = permissions;
+    m_permissionsKnown = known;
+    emit permissionsChanged();
+}
 
 void BackendClient::applySessionFromAuthResponse(QRestReply& reply) {
     const auto doc = reply.readJson();
