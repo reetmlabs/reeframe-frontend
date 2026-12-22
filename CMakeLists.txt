@@ -586,6 +586,7 @@ reeframe_add_unit_test(tst_PipelineListViewModel
     tests/cpp/FakeBackendServer.cpp tests/cpp/FakeBackendStore.cpp)
 reeframe_add_unit_test(tst_AuditViewModel
     tests/cpp/FakeBackendServer.cpp tests/cpp/FakeBackendStore.cpp)
+reeframe_add_unit_test(tst_FakeBackendStore tests/cpp/FakeBackendStore.cpp)
 
 # Screenshot comparison of key screens in dark and light, see
 # tests/screenshots/README.md. Test-only, never installed.

@@ -86,15 +86,26 @@
       { "id": "evt-1", "event_type": "motion", "occurred_at": "{{now-5000}}", "payload": {} }
     ]
   },
+  "storage": { "recording_dir": "/var/lib/reeframe/recordings", "total_bytes": 2000000000000, "available_bytes": 1400000000000 },
+  "logs": [
+    { "seq": 3, "at": "{{now-60}}", "level": "warn", "target": "vms_media::manager", "message": "camera reconnecting", "fields": { "camera_id": "cam-yard" } },
+    { "seq": 2, "at": "{{now-300}}", "level": "info", "target": "vms_api", "message": "listening", "fields": {} },
+    { "seq": 1, "at": "{{now-301}}", "level": "debug", "target": "vms_core::db", "message": "migrations up to date", "fields": {} }
+  ],
   "audit": {
     "settings": { "retention_days": 90, "max_retention_days": 90 },
     "actions": [
       { "name": "auth.sign_in", "label": "Signed in", "target_type": "user" },
       { "name": "auth.sign_out", "label": "Signed out", "target_type": "user" },
       { "name": "user.update", "label": "User changed", "target_type": "user" },
+      { "name": "role.create", "label": "Role created", "target_type": "role" },
       { "name": "camera.update", "label": "Camera changed", "target_type": "camera" },
+      { "name": "live.view", "label": "Live view started", "target_type": "camera" },
+      { "name": "playback.view", "label": "Playback started", "target_type": "camera" },
       { "name": "recording.start", "label": "Recording started", "target_type": "camera" },
       { "name": "recording.stop", "label": "Recording stopped", "target_type": "camera" },
+      { "name": "ptz.move", "label": "Camera moved (PTZ)", "target_type": "camera" },
+      { "name": "event.acknowledge", "label": "Event acknowledged", "target_type": "event" },
       { "name": "recording.export", "label": "Export started", "target_type": "export" },
       { "name": "pipeline.run", "label": "Pipeline run", "target_type": "pipeline" },
       { "name": "settings.update", "label": "Settings changed", "target_type": "settings" },
@@ -102,22 +113,22 @@
     ],
     "events": [
       { "id": "audit-1", "occurred_at": "{{now-600}}", "user_id": "user-admin", "user_name": "admin", "user_role": "admin",
-        "action": "recording.export", "action_label": "Export started", "target_type": "export", "target_id": "cam-front",
+        "action": "recording.export", "action_label": "Export started", "target_type": "export", "target_id": "export-1", "target_name": "Front Door",
         "result": "success", "client_addr": "10.0.4.21", "detail": {} },
       { "id": "audit-2", "occurred_at": "{{now-1800}}", "user_id": "user-admin", "user_name": "admin", "user_role": "admin",
-        "action": "camera.update", "action_label": "Camera changed", "target_type": "camera", "target_id": "cam-yard",
+        "action": "camera.update", "action_label": "Camera changed", "target_type": "camera", "target_id": "cam-yard", "target_name": "Back Yard",
         "result": "success", "client_addr": "10.0.4.21", "detail": { "fields": ["name", "recording"] } },
       { "id": "audit-3", "occurred_at": "{{now-3600}}", "user_id": "user-op", "user_name": "operator", "user_role": "operator",
-        "action": "recording.stop", "action_label": "Recording stopped", "target_type": "camera", "target_id": "cam-yard",
+        "action": "recording.stop", "action_label": "Recording stopped", "target_type": "camera", "target_id": "cam-yard", "target_name": "Back Yard",
         "result": "success", "client_addr": "10.0.4.21", "detail": {} },
       { "id": "audit-4", "occurred_at": "{{now-5400}}", "user_id": "user-guest", "user_name": "guest", "user_role": "viewer",
-        "action": "settings.update", "action_label": "Settings changed", "target_type": "settings", "target_id": null,
+        "action": "settings.update", "action_label": "Settings changed", "target_type": "settings", "target_id": null, "target_name": null,
         "result": "denied", "client_addr": "10.0.4.21", "detail": { "reason": "settings.write" } },
       { "id": "audit-5", "occurred_at": "{{now-7200}}", "user_id": null, "user_name": "intruder", "user_role": null,
-        "action": "auth.sign_in", "action_label": "Signed in", "target_type": "user", "target_id": null,
+        "action": "auth.sign_in", "action_label": "Signed in", "target_type": "user", "target_id": null, "target_name": "intruder",
         "result": "failed", "client_addr": "10.0.4.21", "detail": { "reason": "invalid username or password" } },
       { "id": "audit-6", "occurred_at": "{{now-9000}}", "user_id": "user-admin", "user_name": "admin", "user_role": "admin",
-        "action": "auth.sign_in", "action_label": "Signed in", "target_type": "user", "target_id": "user-admin",
+        "action": "auth.sign_in", "action_label": "Signed in", "target_type": "user", "target_id": "user-admin", "target_name": "admin",
         "result": "success", "client_addr": "10.0.4.21", "detail": {} }
     ]
   }

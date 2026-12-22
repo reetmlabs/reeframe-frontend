@@ -3,6 +3,8 @@
 
 #include "FakeBackendStore.h"
 
+#include <algorithm>
+
 #include <QDateTime>
 #include <QFile>
 #include <QJsonDocument>
@@ -48,6 +50,8 @@ bool FakeBackendStore::load(const QString& scenarioPath, QString* error) {
     m_auditActions = audit["actions"].toArray();
     m_retentionDays = audit["settings"].toObject().value("retention_days").toInt(90);
     m_maxRetentionDays = audit["settings"].toObject().value("max_retention_days").toInt(90);
+    m_storage = root["storage"].toObject();
+    m_logs = root["logs"].toArray();
     m_health = root["health"].toObject();
     m_settings = root["settings"].toArray();
 
@@ -108,6 +112,17 @@ FakeBackendStore::Response FakeBackendStore::handle(const QByteArray& method,
         return json(404, QJsonObject{{"error", "not found"}});
     if (path == "/system/settings")
         return json(200, m_settings);
+    if (path == "/system/health" || path == "/system/logs")
+        return handleSystem(path, query);
+    if (parts.value(0) == "roles")
+        return handleRoles(method, path);
+    if (parts.value(0) == "events")
+        return handleEvents(parts, query, body);
+    if (parts.value(0) == "cameras" && parts.value(2) == "ptz" && method == "POST") {
+        if (!permissions().contains("ptz.control"))
+            return forbidden("ptz.control");
+        return json(501, QJsonObject{{"error", "PTZ control isn't implemented yet"}});
+    }
     if (parts.value(0) == "cameras" && parts.size() >= 3)
         return handleCamera(method, parts, query);
     if (parts.value(0) == "recordings" || parts.value(0) == "export-jobs")
@@ -135,16 +150,20 @@ FakeBackendStore::Response FakeBackendStore::handleAuth(const QString& path,
                                  {"user", QJsonObject{{"username", m_username}, {"role", m_role}}}});
 }
 
-QStringList FakeBackendStore::permissions() const {
+QStringList FakeBackendStore::permissionsFor(const QString& role) {
     // The backend's fixed role table.
     QStringList p{"cameras.read", "live.view", "recordings.read", "events.read", "layouts.read"};
-    if (m_role == "admin" || m_role == "operator")
+    if (role == "admin" || role == "operator")
         p << "recordings.export" << "events.acknowledge" << "pipelines.run";
-    if (m_role != "viewer")
+    if (role != "viewer")
         p << "pipelines.read" << "sources.read" << "destinations.read" << "contacts.read";
-    if (m_role == "admin" || m_role == "auditor")
+    if (role == "admin" || role == "auditor")
         p << "settings.read" << "users.read" << "audit.read";
-    if (m_role == "admin")
+    if (role != "viewer")
+        p << "health.read";
+    if (role == "admin" || role == "operator")
+        p << "ptz.control";
+    if (role == "admin")
         p << "cameras.write" << "pipelines.write" << "sources.write" << "destinations.write"
           << "contacts.write" << "layouts.write" << "settings.write" << "users.manage";
     return p;
@@ -157,7 +176,8 @@ void FakeBackendStore::logAudit(const QString& action, const QString& label,
         {"occurred_at", QDateTime::currentDateTimeUtc().toString(Qt::ISODate)},
         {"user_id", "user-1"}, {"user_name", m_username}, {"user_role", m_role},
         {"action", action}, {"action_label", label}, {"target_type", "user"},
-        {"target_id", QJsonValue::Null}, {"result", result}, {"client_addr", "127.0.0.1"},
+        {"target_id", "user-1"}, {"target_name", m_username}, {"result", result},
+        {"client_addr", "127.0.0.1"},
         {"detail", QJsonObject{}}});
 }
 
@@ -171,18 +191,160 @@ FakeBackendStore::Response FakeBackendStore::handleSignedInAuth(const QString& p
                                  {"permissions", QJsonArray::fromStringList(permissions())}});
 }
 
+FakeBackendStore::Response FakeBackendStore::forbidden(const QString& permission) const {
+    return json(403, QJsonObject{{"error", "your role does not allow this"},
+                                 {"code", "forbidden"}, {"permission", permission}});
+}
+
+FakeBackendStore::Response FakeBackendStore::proRequired(const QString& feature,
+                                                         const QString& message) {
+    return json(403, QJsonObject{{"code", "pro_required"}, {"message", message},
+                                 {"feature", feature}});
+}
+
+FakeBackendStore::Response FakeBackendStore::handleRoles(const QByteArray& method,
+                                                         const QString& path) {
+    const bool writes = method != "GET";
+    if (!permissions().contains(writes ? "users.manage" : "users.read"))
+        return forbidden(writes ? "users.manage" : "users.read");
+    if (writes)
+        return proRequired("roles.custom", "Custom roles need Reeframe Pro.");
+    // The backend's fixed roles, each with the permissions of its role table.
+    QJsonArray roles;
+    const QList<std::pair<QString, QString>> fixed{
+        {"admin", "Everything, including users and settings."},
+        {"auditor", "Reads everything, changes nothing."},
+        {"operator", "Watches, exports and runs pipelines."},
+        {"viewer", "Watches live and recorded video."}};
+    for (const auto& [id, description] : fixed) {
+        QString name = id;
+        name[0] = name[0].toUpper();
+        roles.append(QJsonObject{{"id", id}, {"name", name}, {"description", description},
+                                 {"built_in", true},
+                                 {"permissions", QJsonArray::fromStringList(permissionsFor(id))}});
+    }
+    if (path == "/roles")
+        return json(200, roles);
+    const QString id = path.section('/', 2, 2);
+    for (const QJsonValue& r : roles)
+        if (r["id"].toString() == id)
+            return json(200, r);
+    return notFound();
+}
+
+FakeBackendStore::Response FakeBackendStore::handleSystem(const QString& path,
+                                                          const QHash<QString, QString>& query) {
+    if (!permissions().contains("health.read"))
+        return forbidden("health.read");
+    if (path == "/system/health") {
+        QJsonArray cameras;
+        for (const QJsonValue& v : m_collections.value("/cameras")) {
+            const QJsonObject c = v.toObject();
+            const bool enabled = c.value("enabled").toBool(true);
+            cameras.append(QJsonObject{{"id", c["id"]}, {"name", c["name"]}, {"enabled", enabled},
+                                       {"running", enabled},
+                                       {"recording", c.value("recording").toBool()}});
+        }
+        return json(200, QJsonObject{
+            {"status", "ok"}, {"version", m_health.value("version").toString()},
+            {"uptime_secs", m_startedAt.secsTo(QDateTime::currentDateTimeUtc())},
+            {"database", QJsonObject{{"ok", true}, {"error", QJsonValue::Null}}},
+            {"storage", m_storage.isEmpty() ? QJsonValue::Null : QJsonValue(m_storage)},
+            {"cameras", cameras}});
+    }
+    static const QStringList levels{"error", "warn", "info", "debug", "trace"};
+    const int least = levels.indexOf(query.value("level", "info"));
+    bool limitOk = true;
+    const int limit = query.contains("limit") ? query.value("limit").toInt(&limitOk) : 200;
+    if (least < 0 || !limitOk || limit < 1 || limit > 1000)
+        return json(400, QJsonObject{{"error", "bad level or limit"}});
+    const qint64 after = query.value("after", "-1").toLongLong();
+    QJsonArray lines;
+    for (const QJsonValue& v : m_logs) {  // the scenario keeps them newest first
+        const QJsonObject line = v.toObject();
+        if (levels.indexOf(line["level"].toString()) > least ||
+            line["seq"].toInteger() <= after)
+            continue;
+        if (lines.size() == limit)
+            break;
+        lines.append(line);
+    }
+    return json(200, QJsonObject{{"lines", lines}});
+}
+
+FakeBackendStore::Response FakeBackendStore::handleEvents(const QStringList& parts,
+                                                          const QHash<QString, QString>& query,
+                                                          const QJsonObject& body) {
+    const bool acknowledge = parts.last() == "acknowledge";
+    if (!permissions().contains(acknowledge ? "events.acknowledge" : "events.read"))
+        return forbidden(acknowledge ? "events.acknowledge" : "events.read");
+    const QJsonObject ack{{"at", QDateTime::currentDateTimeUtc().toString(Qt::ISODate)},
+                          {"user_id", "user-1"}, {"user_name", m_username},
+                          {"note", body.value("note").isString() ? body["note"] : QJsonValue()}};
+    // Acknowledges the event with this id if it exists; its first one stays.
+    auto mark = [this, &ack](const QString& id, QJsonObject* found) {
+        for (auto it = m_events.begin(); it != m_events.end(); ++it)
+            for (int i = 0; i < it->size(); ++i) {
+                QJsonObject e = it->at(i).toObject();
+                if (e["id"].toString() != id)
+                    continue;
+                if (e.value("acknowledgement").isNull() || !e.contains("acknowledgement"))
+                    e["acknowledgement"] = ack;
+                e["camera_id"] = it.key();
+                it->replace(i, e);
+                if (found)
+                    *found = e;
+                return true;
+            }
+        return false;
+    };
+    if (acknowledge && parts.size() == 3) {
+        QJsonObject event;
+        if (!mark(parts.value(1), &event))
+            return notFound();
+        logAudit("event.acknowledge", "Event acknowledged", "success");
+        return json(200, event);
+    }
+    if (acknowledge) {
+        if (!body.value("event_ids").isArray())
+            return json(400, QJsonObject{{"error", "event_ids is required"}});
+        QJsonArray done, missing;
+        for (const QJsonValue& id : body["event_ids"].toArray())
+            (mark(id.toString(), nullptr) ? done : missing).append(id);
+        logAudit("event.acknowledge", "Event acknowledged", "success");
+        return json(200, QJsonObject{{"acknowledged", done}, {"not_found", missing}});
+    }
+    if (parts.size() != 1)
+        return notFound();
+    const QStringList cameras = query.value("camera_id").split(',', Qt::SkipEmptyParts);
+    QList<QJsonObject> all;
+    for (auto it = m_events.cbegin(); it != m_events.cend(); ++it) {
+        if (!cameras.isEmpty() && !cameras.contains(it.key()))
+            continue;
+        for (const QJsonValue& v : *it) {
+            QJsonObject e = v.toObject();
+            e["camera_id"] = it.key();
+            if (!e.contains("acknowledgement"))
+                e["acknowledgement"] = QJsonValue::Null;
+            const bool acked = !e["acknowledgement"].isNull();
+            if (query.contains("acknowledged") && acked != (query.value("acknowledged") == "true"))
+                continue;
+            all.append(e);
+        }
+    }
+    std::sort(all.begin(), all.end(), [](const QJsonObject& a, const QJsonObject& b) {
+        return a["occurred_at"].toString() > b["occurred_at"].toString();
+    });
+    QJsonArray page;
+    for (const QJsonObject& e : all)
+        page.append(e);
+    return json(200, QJsonObject{{"events", page}, {"next_cursor", QJsonValue::Null}});
+}
+
 FakeBackendStore::Response FakeBackendStore::handleAudit(const QByteArray& method,
                                                          const QString& path,
                                                          const QHash<QString, QString>& query,
                                                          const QJsonObject& body) {
-    auto forbidden = [](const QString& permission) {
-        return json(403, QJsonObject{{"error", "your role does not allow this"},
-                                     {"code", "forbidden"}, {"permission", permission}});
-    };
-    auto proRequired = [](const QString& feature, const QString& message) {
-        return json(403, QJsonObject{{"code", "pro_required"}, {"message", message},
-                                     {"feature", feature}});
-    };
     const QStringList granted = permissions();
     const bool writes = (path == "/audit/settings" && method == "PATCH") ||
                         path == "/audit/redactions";
@@ -208,10 +370,21 @@ FakeBackendStore::Response FakeBackendStore::handleAudit(const QByteArray& metho
                                      {"max_retention_days", m_maxRetentionDays},
                                      {"tamper_proof", false}});
     }
-    if (path == "/audit/export")
+    if (path == "/audit/export") {
+        static const QStringList known{"from", "to", "user", "action", "target_type",
+                                       "target_id", "result", "q", "format"};
+        for (auto it = body.begin(); it != body.end(); ++it)
+            if (!known.contains(it.key()))
+                return json(400, QJsonObject{{"error", "unknown field " + it.key()}});
+        const QString format = body.value("format").toString("csv");
+        if (format != "csv" && format != "json")
+            return json(400, QJsonObject{{"error", "format must be csv or json"}});
         return proRequired("audit.export", "Exporting the activity log needs Reeframe Pro.");
+    }
     if (path == "/audit/reports")
         return proRequired("audit.compliance_reports", "Compliance reports need Reeframe Pro.");
+    if (path == "/audit/redactions" && !body.value("event_ids").isArray())
+        return json(400, QJsonObject{{"error", "event_ids is required"}});
     if (path == "/audit/redactions")
         return proRequired("audit.redaction", "Redacting activity log entries needs Reeframe Pro.");
     if (path != "/audit/events")
@@ -245,6 +418,7 @@ FakeBackendStore::Response FakeBackendStore::handleAudit(const QByteArray& metho
         if (!q.isEmpty()) {
             const QString hay = QStringList{e["user_name"].toString(), e["action"].toString(),
                                             e["action_label"].toString(), e["target_id"].toString(),
+                                            e["target_name"].toString(),
                                             e["client_addr"].toString()}.join('\n');
             if (!hay.contains(q, Qt::CaseInsensitive))
                 continue;

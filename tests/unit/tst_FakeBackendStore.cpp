@@ -1,0 +1,135 @@
+// SPDX-FileCopyrightText: 2026 Reeframe contributors
+// SPDX-License-Identifier: Apache-2.0
+
+#include "../cpp/FakeBackendStore.h"
+
+#include <QJsonDocument>
+#include <QTemporaryDir>
+#include <QTest>
+
+// The fake backend's routes for health, logs, roles, PTZ and events answer
+// the shapes and refusals of the backend's API spec.
+class TestFakeBackendStore : public QObject {
+    Q_OBJECT
+
+  private:
+    QTemporaryDir m_dir;
+    FakeBackendStore m_store;
+    QByteArray m_auth;
+
+    void start(const QString& role) {
+        const QString path = QFINDTESTDATA("../e2e/scenario.json");
+        QFile f(path);
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        QJsonObject root = QJsonDocument::fromJson(f.readAll()).object();
+        QJsonObject user = root["user"].toObject();
+        user["role"] = role;
+        root["user"] = user;
+        const QString copy = m_dir.filePath(role + ".json");
+        QFile out(copy);
+        QVERIFY(out.open(QIODevice::WriteOnly));
+        out.write(QJsonDocument(root).toJson());
+        out.close();
+        m_store = FakeBackendStore();
+        QString error;
+        QVERIFY2(m_store.load(copy, &error), qPrintable(error));
+        const QJsonObject login{{"username", user["username"]}, {"password", user["password"]}};
+        const auto r = m_store.handle("POST", "/auth/login", QJsonDocument(login).toJson(), {});
+        QCOMPARE(r.status, 200);
+        m_auth = "Bearer " + QJsonDocument::fromJson(r.body)["access_token"].toString().toUtf8();
+    }
+
+    QJsonDocument call(const QByteArray& method, const QByteArray& target, int status,
+                       const QJsonObject& body = {}) {
+        const auto r = m_store.handle(method, target,
+                                      body.isEmpty() ? QByteArray() : QJsonDocument(body).toJson(),
+                                      m_auth);
+        if (r.status != status)
+            qWarning() << method << target << r.status << r.body;
+        [&] { QCOMPARE(r.status, status); }();
+        return QJsonDocument::fromJson(r.body);
+    }
+
+  private slots:
+    void permissionsFollowTheRoleTable() {
+        start("operator");
+        const QJsonArray p = call("GET", "/auth/me", 200)["permissions"].toArray();
+        QVERIFY(p.contains("health.read"));
+        QVERIFY(p.contains("ptz.control"));
+        QVERIFY(!p.contains("audit.read"));
+        start("auditor");
+        const QJsonArray a = call("GET", "/auth/me", 200)["permissions"].toArray();
+        QVERIFY(a.contains("health.read"));
+        QVERIFY(!a.contains("ptz.control"));
+    }
+
+    void systemHealthAndLogs() {
+        start("operator");
+        const QJsonObject h = call("GET", "/system/health", 200).object();
+        QCOMPARE(h["status"].toString(), QStringLiteral("ok"));
+        QVERIFY(h["database"]["ok"].toBool());
+        QVERIFY(h["storage"]["total_bytes"].toDouble() > 0);
+        QCOMPARE(h["cameras"].toArray().size(), 2);
+        QCOMPARE(call("GET", "/system/logs", 200)["lines"].toArray().size(), 2);
+        QCOMPARE(call("GET", "/system/logs?level=debug", 200)["lines"].toArray().size(), 3);
+        const QJsonArray newer = call("GET", "/system/logs?after=2", 200)["lines"].toArray();
+        QCOMPARE(newer.size(), 1);
+        QCOMPARE(newer.at(0)["seq"].toInt(), 3);
+        call("GET", "/system/logs?limit=0", 400);
+        start("viewer");
+        QCOMPARE(call("GET", "/system/health", 403)["permission"].toString(),
+                 QStringLiteral("health.read"));
+    }
+
+    void customRolesAreProOnly() {
+        start("admin");
+        QCOMPARE(call("GET", "/roles", 200).array().size(), 4);
+        const QJsonObject refused = call("POST", "/roles", 403,
+                                         {{"name", "Night shift"}, {"permissions", QJsonArray{}}})
+                                        .object();
+        QCOMPARE(refused["code"].toString(), QStringLiteral("pro_required"));
+        QCOMPARE(refused["feature"].toString(), QStringLiteral("roles.custom"));
+        start("auditor");
+        call("GET", "/roles/viewer", 200);
+        QCOMPARE(call("POST", "/roles", 403, {{"name", "x"}})["code"].toString(),
+                 QStringLiteral("forbidden"));
+    }
+
+    void ptzNeedsItsPermission() {
+        start("operator");
+        call("POST", "/cameras/cam-front/ptz", 501, {{"mode", "preset"}, {"preset_id", 1}});
+        start("auditor");
+        call("POST", "/cameras/cam-front/ptz", 403, {{"mode", "preset"}, {"preset_id", 1}});
+    }
+
+    void eventsAreAcknowledgedOnce() {
+        start("operator");
+        QJsonObject e = call("GET", "/events?acknowledged=false", 200)["events"][0].toObject();
+        QCOMPARE(e["camera_id"].toString(), QStringLiteral("cam-front"));
+        e = call("POST", "/events/evt-1/acknowledge", 200, {{"note", "checked"}}).object();
+        QCOMPARE(e["acknowledgement"].toObject()["note"].toString(), QStringLiteral("checked"));
+        e = call("POST", "/events/evt-1/acknowledge", 200, {{"note", "again"}}).object();
+        QCOMPARE(e["acknowledgement"].toObject()["note"].toString(), QStringLiteral("checked"));
+        QVERIFY(call("GET", "/events?acknowledged=false", 200)["events"].toArray().isEmpty());
+        const QJsonObject many = call("POST", "/events/acknowledge", 200,
+                                      {{"event_ids", QJsonArray{"evt-1", "nope"}}}).object();
+        QCOMPARE(many["not_found"].toArray(), QJsonArray{"nope"});
+        start("auditor");
+        call("POST", "/events/evt-1/acknowledge", 403, {{"note", "x"}});
+    }
+
+    void auditExportChecksItsBody() {
+        start("admin");
+        QCOMPARE(call("POST", "/audit/export", 403, {{"format", "json"}})["feature"].toString(),
+                 QStringLiteral("audit.export"));
+        call("POST", "/audit/export", 400, {{"format", "pdf"}});
+        call("POST", "/audit/export", 400, {{"colour", "red"}});
+        call("POST", "/audit/redactions", 400, {{"ids", QJsonArray{}}});
+        const QJsonArray events = call("GET", "/audit/events?q=back%20yard", 200)["events"].toArray();
+        QVERIFY(!events.isEmpty());
+        QCOMPARE(events.at(0)["target_name"].toString(), QStringLiteral("Back Yard"));
+    }
+};
+
+QTEST_GUILESS_MAIN(TestFakeBackendStore)
+#include "tst_FakeBackendStore.moc"

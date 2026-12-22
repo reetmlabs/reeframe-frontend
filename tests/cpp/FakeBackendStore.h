@@ -3,6 +3,7 @@
 
 #pragma once
 #include <QByteArray>
+#include <QDateTime>
 #include <QHash>
 #include <QJsonArray>
 #include <QJsonObject>
@@ -18,6 +19,10 @@
 // /auth/me answers the scenario user's role and permissions; /audit/* serves
 // the scenario's activity log with filters and cursor paging, retention up to
 // max_retention_days, and pro_required for the Pro actions, like Community.
+// /roles lists the fixed roles and refuses custom ones with pro_required;
+// /system/health is built from the cameras, /system/logs from the scenario's
+// logs; /events and its acknowledge routes cover every camera's events; PTZ
+// commands answer 501, like the real backend today.
 // Like the real backend, it answers 401 to requests without a token it issued.
 class FakeBackendStore {
   public:
@@ -42,7 +47,14 @@ class FakeBackendStore {
     Response handleSignedInAuth(const QString& path);
     Response handleAudit(const QByteArray& method, const QString& path,
                          const QHash<QString, QString>& query, const QJsonObject& body);
-    QStringList permissions() const;
+    Response handleRoles(const QByteArray& method, const QString& path);
+    Response handleSystem(const QString& path, const QHash<QString, QString>& query);
+    Response handleEvents(const QStringList& parts, const QHash<QString, QString>& query,
+                          const QJsonObject& body);
+    Response forbidden(const QString& permission) const;
+    static Response proRequired(const QString& feature, const QString& message);
+    QStringList permissions() const { return permissionsFor(m_role); }
+    static QStringList permissionsFor(const QString& role);
     void logAudit(const QString& action, const QString& label, const QString& result);
     Response handleCamera(const QByteArray& method, const QStringList& parts,
                           const QHash<QString, QString>& query);
@@ -74,6 +86,9 @@ class FakeBackendStore {
     int m_retentionDays = 90;
     int m_maxRetentionDays = 90;
     QJsonObject m_health;
+    QJsonObject m_storage;
+    QJsonArray m_logs;
+    QDateTime m_startedAt = QDateTime::currentDateTimeUtc();
     QJsonArray m_settings;
     QHash<QString, QJsonArray> m_collections;
     QHash<QString, QJsonArray> m_recordings;
