@@ -30,7 +30,7 @@ constexpr Area kAreas[] = {
     {"sites", QT_TRANSLATE_NOOP("Shell", "Sites"), "world", "setup", ""},
     {"users", QT_TRANSLATE_NOOP("Shell", "Users and roles"), "users", "setup", "users.read"},
     {"audit", QT_TRANSLATE_NOOP("Shell", "Audit"), "shield-check", "setup", "audit.read"},
-    {"health", QT_TRANSLATE_NOOP("Shell", "System health"), "activity", "setup", "settings.read"},
+    {"health", QT_TRANSLATE_NOOP("Shell", "System health"), "activity", "setup", "health.read"},
 };
 
 const QString kAreaKey = QStringLiteral("shell/area");

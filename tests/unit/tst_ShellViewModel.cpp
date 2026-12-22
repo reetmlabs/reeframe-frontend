@@ -139,6 +139,15 @@ class TestShellViewModel : public QObject {
         shell.setCurrentArea(QStringLiteral("users"));
         QCOMPARE(shell.currentArea(), QStringLiteral("live"));
 
+        // An operator sees System health (health.read) but not Users or Audit.
+        shell.setPermissions({QStringLiteral("live.view"), QStringLiteral("pipelines.read"),
+                              QStringLiteral("health.read")},
+                             true);
+        ids.clear();
+        for (const QVariant& a : shell.areas())
+            ids << a.toMap().value("areaId").toString();
+        QCOMPARE(ids, (QStringList{"live", "automation", "sites", "health"}));
+
         // Unknown permissions (an older backend) hide nothing.
         shell.setPermissions({}, false);
         QCOMPARE(shell.areas().size(), 9);
