@@ -150,7 +150,8 @@ class AuditViewModel : public QObject {
     Q_INVOKABLE void setRetentionDays(int days);
     // The Pro actions. source names where the user clicked, so the notice
     // shows there: "toolbar", "reports", "redaction" or "retention".
-    Q_INVOKABLE void exportLog();
+    // format is csv or json.
+    Q_INVOKABLE void exportLog(const QString& format = QStringLiteral("csv"));
     Q_INVOKABLE void openReports();
     Q_INVOKABLE void requestRedaction();
     Q_INVOKABLE void dismissNotice();

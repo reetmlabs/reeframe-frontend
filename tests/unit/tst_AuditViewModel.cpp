@@ -12,6 +12,8 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
 #include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTemporaryDir>
@@ -33,6 +35,7 @@ class TestAuditViewModel : public QObject {
                 {"user_id", user == "intruder" ? QJsonValue() : QJsonValue("user-" + user)},
                 {"user_name", user}, {"user_role", "admin"}, {"action", action},
                 {"action_label", label}, {"target_type", "camera"}, {"target_id", "cam-1"},
+                {"target_name", id == "e1" ? QJsonValue("Lobby") : QJsonValue()},
                 {"result", result}, {"client_addr", "10.0.0.5"},
                 {"detail", QJsonObject{{"fields", QJsonArray{"name", "enabled"}}}}});
         };
@@ -56,6 +59,7 @@ class TestAuditViewModel : public QObject {
         f.write(QJsonDocument(scenario).toJson());
         f.close();
         auto* server = new FakeBackendServer(path, 0, this);
+        m_serverUrl = server->url();
         const QString siteId = m_sites->addSite(role);
         m_sites->addNode(siteId, server->url());
         m_sites->setActiveSiteIndex(m_sites->siteIndexById(siteId));
@@ -80,6 +84,21 @@ class TestAuditViewModel : public QObject {
 
     QTemporaryDir m_dir;
     int m_servers = 0;
+    QString m_serverUrl;
+
+    // The body of the last request the fake backend saw for this path.
+    QJsonObject lastBody(const QString& path) {
+        QNetworkAccessManager nam;
+        QNetworkReply* reply = nam.get(QNetworkRequest(QUrl(m_serverUrl + "/__fake/requests")));
+        QSignalSpy done(reply, &QNetworkReply::finished);
+        done.wait(5000);
+        QJsonObject body;
+        for (const QJsonValue& r : QJsonDocument::fromJson(reply->readAll()).array())
+            if (r["path"].toString() == path)
+                body = r["body"].toObject();
+        reply->deleteLater();
+        return body;
+    }
     AppDatabase* m_db = nullptr;
     CoordinatorManager* m_coordinators = nullptr;
     SiteManager* m_sites = nullptr;
@@ -147,6 +166,8 @@ class TestAuditViewModel : public QObject {
         for (const QVariant& row : m_vm->selectedDetails())
             sawFields |= row.toMap().value("value").toString() == "name, enabled";
         QVERIFY(sawFields);
+        QCOMPARE(column(AuditEventModel::TargetTextRole).at(1), QStringLiteral("Lobby"));
+        QCOMPARE(column(AuditEventModel::TargetTextRole).at(2), QStringLiteral("camera cam-1"));
     }
 
     void filtersNarrowTheLog() {
@@ -211,8 +232,13 @@ class TestAuditViewModel : public QObject {
         connect("admin");
         m_vm->activate();
         waitLoaded();
+        m_vm->setResultFilter(QStringLiteral("failed"));
         m_vm->exportLog();
         QTRY_COMPARE(m_vm->noticeSource(), QStringLiteral("toolbar"));
+        const QJsonObject body = lastBody("/audit/export");
+        QCOMPARE(body["format"].toString(), QStringLiteral("csv"));
+        QCOMPARE(body["result"].toString(), QStringLiteral("failed"));
+        QVERIFY(body.contains("from"));
         QVERIFY(m_vm->noticePro());
         QCOMPARE(m_vm->noticeText(), QStringLiteral("Exporting the activity log needs Reeframe Pro."));
         m_vm->openReports();

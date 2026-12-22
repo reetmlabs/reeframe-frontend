@@ -96,6 +96,11 @@ QString AuditEventModel::userText(const QJsonObject& e) {
 }
 
 QString AuditEventModel::targetText(const QJsonObject& e) {
+    // The name the target had when the entry was written; older servers send
+    // only the id.
+    const QString name = e.value(QLatin1String("target_name")).toString();
+    if (!name.isEmpty())
+        return name;
     const QString type = e.value(QLatin1String("target_type")).toString();
     const QString id = e.value(QLatin1String("target_id")).toString();
     if (id.isEmpty())
@@ -271,6 +276,8 @@ QVariantList AuditViewModel::selectedDetails() const {
     add(tr("Role"), e.value(QLatin1String("user_role")).toString());
     add(tr("Action"), e.value(QLatin1String("action_label")).toString());
     add(tr("Target"), AuditEventModel::targetText(e));
+    if (!e.value(QLatin1String("target_name")).toString().isEmpty())
+        add(tr("Target id"), e.value(QLatin1String("target_id")).toString());
     add(tr("Result"), AuditEventModel::resultText(e.value(QLatin1String("result")).toString()));
     add(tr("From"), e.value(QLatin1String("client_addr")).toString());
     const QJsonObject detail = e.value(QLatin1String("detail")).toObject();
@@ -460,13 +467,13 @@ void AuditViewModel::setRetentionDays(int days) {
              });
 }
 
-void AuditViewModel::exportLog() {
+void AuditViewModel::exportLog(const QString& format) {
     BackendClient* c = client();
     if (!c)
         return;
     dismissNotice();
-    // The same filters as the table; the Pro build defines what it accepts.
-    QJsonObject body;
+    // The same filters as the table, and the file format (csv or json).
+    QJsonObject body{{QStringLiteral("format"), format}};
     for (const auto& item : filterItems(QDateTime::currentDateTimeUtc()))
         body.insert(item.first, item.second);
     c->post(QStringLiteral("/audit/export"), QJsonDocument(body), this, [this](QRestReply& reply) {
