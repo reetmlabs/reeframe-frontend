@@ -72,6 +72,14 @@
         "size_bytes": 52428800, "codec": "h264" },
       { "id": "rec-2", "chunk_index": 1, "start_time": "{{now-4800}}", "end_time": "{{now-4200}}",
         "size_bytes": 52428800, "codec": "h264" }
+    ],
+    "cam-yard": [
+      { "id": "rec-yard-1", "chunk_index": 0, "start_time": "{{now-10800}}", "end_time": "{{now-6000}}",
+        "size_bytes": 52428800, "codec": "h264" },
+      { "id": "rec-yard-2", "chunk_index": 1, "start_time": "{{now-5700}}", "end_time": "{{now-2400}}",
+        "size_bytes": 52428800, "codec": "h264" },
+      { "id": "rec-yard-3", "chunk_index": 2, "start_time": "{{now-2100}}", "end_time": null,
+        "size_bytes": null, "codec": "h264" }
     ]
   },
   "daily_summaries": {
@@ -83,7 +91,29 @@
   },
   "events": {
     "cam-front": [
-      { "id": "evt-1", "event_type": "motion", "occurred_at": "{{now-5000}}", "payload": {} }
+      { "id": "evt-1", "event_type": "motion", "occurred_at": "{{now-5000}}", "payload": {} },
+      { "id": "evt-front-2", "event_type": "motion_started", "occurred_at": "{{now-4500}}", "payload": {},
+        "acknowledgement": { "at": "{{now-60}}", "user_id": "user-1", "user_name": "admin", "note": null } }
+    ],
+    "cam-yard": [
+      { "id": "evt-yard-1", "event_type": "motion_started", "occurred_at": "{{now-9000}}", "payload": {},
+        "acknowledgement": { "at": "{{now-60}}", "user_id": "user-1", "user_name": "admin", "note": null } },
+      { "id": "evt-yard-2", "event_type": "scene_change", "occurred_at": "{{now-7000}}", "payload": {},
+        "acknowledgement": { "at": "{{now-60}}", "user_id": "user-1", "user_name": "admin", "note": null } },
+      { "id": "evt-yard-3", "event_type": "tamper_detected", "occurred_at": "{{now-5800}}", "payload": {},
+        "acknowledgement": { "at": "{{now-60}}", "user_id": "user-1", "user_name": "admin", "note": null } },
+      { "id": "evt-yard-4", "event_type": "tamper_cleared", "occurred_at": "{{now-5600}}", "payload": {},
+        "acknowledgement": { "at": "{{now-60}}", "user_id": "user-1", "user_name": "admin", "note": null } },
+      { "id": "evt-yard-5", "event_type": "motion_started", "occurred_at": "{{now-3000}}", "payload": {},
+        "acknowledgement": { "at": "{{now-60}}", "user_id": "user-1", "user_name": "admin", "note": null } },
+      { "id": "evt-yard-6", "event_type": "motion_stopped", "occurred_at": "{{now-2990}}", "payload": {},
+        "acknowledgement": { "at": "{{now-60}}", "user_id": "user-1", "user_name": "admin", "note": null } },
+      { "id": "evt-yard-7", "event_type": "signal_lost", "occurred_at": "{{now-1500}}", "payload": {},
+        "acknowledgement": { "at": "{{now-60}}", "user_id": "user-1", "user_name": "admin", "note": null } },
+      { "id": "evt-yard-8", "event_type": "signal_restored", "occurred_at": "{{now-1400}}", "payload": {},
+        "acknowledgement": { "at": "{{now-60}}", "user_id": "user-1", "user_name": "admin", "note": null } },
+      { "id": "evt-yard-9", "event_type": "line_crossing", "occurred_at": "{{now-600}}", "payload": {},
+        "acknowledgement": { "at": "{{now-60}}", "user_id": "user-1", "user_name": "admin", "note": null } }
     ]
   },
   "storage": { "recording_dir": "/var/lib/reeframe/recordings", "total_bytes": 2000000000000, "available_bytes": 1400000000000 },

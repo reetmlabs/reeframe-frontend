@@ -3,9 +3,11 @@
 
 #include "../cpp/FakeBackendStore.h"
 
+#include <QDateTime>
 #include <QJsonDocument>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QUrl>
 
 // The fake backend's routes for health, logs, roles, PTZ and events answer
 // the shapes and refusals of the backend's API spec.
@@ -100,6 +102,24 @@ class TestFakeBackendStore : public QObject {
         call("POST", "/cameras/cam-front/ptz", 501, {{"mode", "preset"}, {"preset_id", 1}});
         start("auditor");
         call("POST", "/cameras/cam-front/ptz", 403, {{"mode", "preset"}, {"preset_id", 1}});
+    }
+
+    void recordingsAndEventsFollowTheRange() {
+        start("viewer");
+        const auto since = [](int secondsAgo) {
+            return QUrl::toPercentEncoding(
+                QDateTime::currentDateTimeUtc().addSecs(-secondsAgo).toString(Qt::ISODate));
+        };
+        const QByteArray range = "?from=" + since(2500) + "&to=" + since(1000);
+        // rec-yard-2 ends inside the range and rec-yard-3 is still going.
+        const QJsonArray chunks = call("GET", "/cameras/cam-yard/recordings" + range, 200).array();
+        QCOMPARE(chunks.size(), 2);
+        QCOMPARE(chunks.at(0)["id"].toString(), QStringLiteral("rec-yard-2"));
+        QVERIFY(chunks.at(1)["end_time"].isNull());
+        const QJsonArray events = call("GET", "/cameras/cam-yard/events" + range, 200).array();
+        QCOMPARE(events.size(), 2);
+        QCOMPARE(events.at(0)["event_type"].toString(), QStringLiteral("signal_lost"));
+        QCOMPARE(call("GET", "/cameras/cam-yard/events", 200).array().size(), 9);
     }
 
     void eventsAreAcknowledgedOnce() {

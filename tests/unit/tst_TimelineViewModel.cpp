@@ -1,0 +1,331 @@
+// SPDX-FileCopyrightText: 2026 Reeframe contributors
+// SPDX-License-Identifier: Apache-2.0
+
+#include "AppDatabase.h"
+#include "BackendClient.h"
+#include "CameraModel.h"
+#include "CommandCatalog.h"
+#include "CommandRegistry.h"
+#include "CoordinatorManager.h"
+#include "FakeBackendServer.h"
+#include "SiteManager.h"
+#include "TimelineController.h"
+#include "TimelineViewModel.h"
+
+#include <QSignalSpy>
+#include <QStandardPaths>
+#include <QTest>
+
+using Span = TimelineViewModel::Span;
+using Event = TimelineViewModel::Event;
+
+// The timeline bar's window, scale, coverage, markers and transport, alone
+// and against the fake backend's recordings and events.
+class TestTimelineViewModel : public QObject {
+    Q_OBJECT
+
+    static constexpr qint64 kMin = 60 * 1000;
+    static constexpr qint64 kHour = 60 * kMin;
+
+    AppDatabase* m_db = nullptr;
+    CoordinatorManager* m_coordinators = nullptr;
+    SiteManager* m_sites = nullptr;
+    CameraModel* m_cameras = nullptr;
+    CommandRegistry* m_commands = nullptr;
+    TimelineController* m_controller = nullptr;
+    TimelineViewModel* m_vm = nullptr;
+    QString m_siteId;
+
+    static qint64 local(int h, int m, int s = 0) {
+        return QDateTime(QDate(2026, 12, 18), QTime(h, m, s)).toMSecsSinceEpoch();
+    }
+    qint64 instantMs() const {
+        return QDateTime::fromString(m_controller->currentInstant(), Qt::ISODateWithMs)
+            .toMSecsSinceEpoch();
+    }
+
+  private slots:
+    void initTestCase() {
+        QStandardPaths::setTestModeEnabled(true);
+        QCoreApplication::setApplicationName(QStringLiteral("Reeframe VMS Timeline Tests"));
+        m_db = new AppDatabase(this);
+        m_coordinators = new CoordinatorManager(m_db, this);
+        m_sites = new SiteManager(m_db, m_coordinators, this);
+        m_cameras = new CameraModel(m_sites, this);
+        m_commands = new CommandRegistry(this);
+        addDefaultCommands(m_commands);
+        m_commands->setActiveScopes({"live", "timeline"});
+    }
+
+    void init() {
+        m_controller = new TimelineController(this);
+        m_vm = new TimelineViewModel(m_controller, m_sites, m_cameras, m_commands, this);
+        m_vm->setScaleWidth(1000);
+    }
+    void cleanup() {
+        delete m_vm;
+        delete m_controller;
+    }
+
+    // ------------------------------------------------------------ pure parts
+
+    void spansMerge() {
+        const auto merged = TimelineViewModel::mergeSpans(
+            {{50, 60}, {0, 10}, {10, 20}, {15, 30}, {40, 40}, {70, 65}});
+        QCOMPARE(merged, (QList<Span>{{0, 30}, {50, 60}}));
+        QVERIFY(TimelineViewModel::mergeSpans({}).isEmpty());
+    }
+
+    void ticksFallOnRoundTimes() {
+        // Three hours over 1000 px: a labelled tick every 30 min, a short
+        // one every 5 min, as in the mockup.
+        const auto ticks = TimelineViewModel::ticksFor(local(11, 57), local(14, 57), 1000);
+        QStringList labels;
+        int minors = 0;
+        for (const auto& t : ticks) {
+            if (t.major)
+                labels << t.label;
+            else
+                ++minors;
+            QCOMPARE((t.at - local(0, 0)) % (5 * kMin), 0);
+        }
+        QCOMPARE(labels, (QStringList{"12:00", "12:30", "13:00", "13:30", "14:00", "14:30"}));
+        QCOMPARE(minors, 30);
+        // Days get the weekday at midnight; a minute window shows seconds.
+        const auto day = TimelineViewModel::ticksFor(local(20, 0), local(20, 0) + 12 * kHour, 1000);
+        QVERIFY(std::any_of(day.begin(), day.end(),
+                            [](const auto& t) { return t.label == QStringLiteral("Sat 19"); }));
+        const auto minute = TimelineViewModel::ticksFor(local(9, 0), local(9, 1), 1000);
+        QCOMPARE(minute.first().label, QStringLiteral("09:00:00"));
+        QVERIFY(TimelineViewModel::ticksFor(10, 5, 100).isEmpty());
+    }
+
+    void markersMergeWhenClose() {
+        const qint64 a = local(12, 0);
+        const QList<Event> events{{a + 10 * kMin, "motion_started", "c1"},
+                                  {a + 10 * kMin + 10000, "tamper_detected", "c2"},
+                                  {a + 90 * kMin, "scene_change", "c1"},
+                                  {a - kMin, "motion_started", "c1"}};
+        const auto markers = TimelineViewModel::mergeMarkers(events, a, a + 3 * kHour, 1000);
+        QCOMPARE(markers.size(), 2);
+        QCOMPARE(markers[0].count, 2);
+        QCOMPARE(markers[0].tone, QStringLiteral("danger"));
+        QCOMPARE(markers[0].at, a + 10 * kMin);
+        QVERIFY(markers[0].name.startsWith("2 events, 12:10:00 to 12:10:10"));
+        QCOMPARE(markers[1].tone, QStringLiteral("warning"));
+        QCOMPARE(markers[1].name, QStringLiteral("Scene change at 13:30:00"));
+        QVERIFY(qAbs(markers[1].x - 0.5) < 1e-9);
+    }
+
+    void typesHaveTonesAndLabels() {
+        QCOMPARE(TimelineViewModel::toneFor("motion_started"), QStringLiteral("accent"));
+        QCOMPARE(TimelineViewModel::toneFor("signal_lost"), QStringLiteral("danger"));
+        QCOMPARE(TimelineViewModel::toneFor("pipeline_run_failed"), QStringLiteral("danger"));
+        QCOMPARE(TimelineViewModel::toneFor("signal_restored"), QStringLiteral("ok"));
+        QCOMPARE(TimelineViewModel::toneFor("line_crossing"), QStringLiteral("warning"));
+        QCOMPARE(TimelineViewModel::labelFor("tamper_cleared"), QStringLiteral("Tamper cleared"));
+        QCOMPARE(TimelineViewModel::speedLabel(0.25), QStringLiteral("¼×"));
+        QCOMPARE(TimelineViewModel::speedLabel(16), QStringLiteral("16×"));
+    }
+
+    void jumpTextIsParsed() {
+        const QDateTime now(QDate(2026, 12, 18), QTime(15, 0));
+        QCOMPARE(TimelineViewModel::parseJump("14:05", now), QDateTime(QDate(2026, 12, 18), QTime(14, 5)));
+        QCOMPARE(TimelineViewModel::parseJump(" 9:05:30 ", now), QDateTime(QDate(2026, 12, 18), QTime(9, 5, 30)));
+        QCOMPARE(TimelineViewModel::parseJump("2026-12-17 23:59", now),
+                 QDateTime(QDate(2026, 12, 17), QTime(23, 59)));
+        QCOMPARE(TimelineViewModel::parseJump("17.12. 08:00", now),
+                 QDateTime(QDate(2026, 12, 17), QTime(8, 0)));
+        QVERIFY(!TimelineViewModel::parseJump("25:00", now).isValid());
+        QVERIFY(!TimelineViewModel::parseJump("yesterday", now).isValid());
+    }
+
+    // ------------------------------------------------------------ window
+
+    void liveKeepsNowNearTheRightEdge() {
+        m_vm->setNowForTest(QDateTime::fromMSecsSinceEpoch(local(14, 30)));
+        QVERIFY(m_vm->live());
+        QCOMPARE(m_vm->viewEnd() - m_vm->viewStart(), TimelineViewModel::kDefaultSpanMs);
+        QVERIFY(qAbs(m_vm->playheadX() - 0.97) < 1e-6);
+        QCOMPARE(m_vm->timeText(), QStringLiteral("14:30:00"));
+        QCOMPARE(m_vm->subText(), QStringLiteral("Live · All cameras"));
+        const qint64 start = m_vm->viewStart();
+        // The window stays still while now moves to the edge, then turns.
+        m_vm->setNowForTest(QDateTime::fromMSecsSinceEpoch(local(14, 33)));
+        m_vm->advanceForTest(250);
+        QCOMPARE(m_vm->viewStart(), start);
+        m_vm->setNowForTest(QDateTime::fromMSecsSinceEpoch(local(14, 36)));
+        m_vm->advanceForTest(250);
+        QVERIFY(m_vm->viewStart() > start);
+    }
+
+    void wheelZoomsAroundThePointer() {
+        m_vm->setNowForTest(QDateTime::fromMSecsSinceEpoch(local(18, 0)));
+        m_vm->setWindowForTest(local(12, 0), local(15, 0));
+        const qint64 anchor = local(12, 45);
+        m_vm->zoomAt(0.25, 1);
+        QCOMPARE(m_vm->viewEnd() - m_vm->viewStart(), qint64(3 * kHour / 1.25));
+        QVERIFY(qAbs((m_vm->viewStart() + (m_vm->viewEnd() - m_vm->viewStart()) / 4) - anchor) < 2);
+        for (int i = 0; i < 40; ++i)
+            m_vm->zoomAt(0.5, 1);
+        QCOMPARE(m_vm->viewEnd() - m_vm->viewStart(), TimelineViewModel::kMinSpanMs);
+        for (int i = 0; i < 80; ++i)
+            m_vm->zoomAt(0.5, -1);
+        QCOMPARE(m_vm->viewEnd() - m_vm->viewStart(), TimelineViewModel::kMaxSpanMs);
+        // Never far past now.
+        QVERIFY(m_vm->viewEnd() <= local(18, 0) + TimelineViewModel::kMaxSpanMs / 10);
+    }
+
+    void dragPansAndClickSeeks() {
+        m_vm->setNowForTest(QDateTime::fromMSecsSinceEpoch(local(18, 0)));
+        m_vm->setWindowForTest(local(12, 0), local(15, 0));
+        m_vm->pressAt(500);
+        m_vm->moveTo(502);  // Under the drag threshold.
+        QCOMPARE(m_vm->viewStart(), local(12, 0));
+        m_vm->moveTo(600);
+        m_vm->releaseAt(600);
+        QCOMPARE(m_vm->viewStart(), local(12, 0) - 18 * kMin);
+        QVERIFY(m_controller->isLive());
+        m_vm->pressAt(250);
+        m_vm->releaseAt(250);
+        QVERIFY(!m_controller->isLive());
+        QCOMPARE(instantMs(), local(12, 27));
+        QCOMPARE(m_vm->timeText(), QStringLiteral("12:27:00"));
+        QCOMPARE(m_vm->subText(), QStringLiteral("Playback · All cameras"));
+        // Clicking at now goes live.
+        m_vm->setWindowForTest(local(16, 0), local(18, 0) + kMin);
+        m_vm->seekToX(1);
+        QVERIFY(m_controller->isLive());
+    }
+
+    // ------------------------------------------------------------ transport
+
+    void transportDrivesTheController() {
+        m_vm->setNowForTest(QDateTime::fromMSecsSinceEpoch(local(18, 0)));
+        m_vm->setWindowForTest(local(12, 0), local(15, 0));
+        m_vm->setSelectedCameraIds({"cam-a"});
+        QCOMPARE(m_vm->subText(), QStringLiteral("Live · 1 camera"));
+        QVERIFY(!m_vm->canStepFrame());
+        // Pausing live holds the picture.
+        m_vm->togglePlay();
+        QVERIFY(!m_controller->isLive());
+        QVERIFY(!m_controller->isPlaying());
+        QCOMPARE(m_controller->scopeCameraId(), QStringLiteral("cam-a"));
+        QCOMPARE(m_vm->subText(), QStringLiteral("Paused · 1 camera"));
+        m_vm->setWindowForTest(local(12, 0), local(15, 0));
+        m_vm->seekToX(0.5);
+        QCOMPARE(instantMs(), local(13, 30));
+        QVERIFY(!m_controller->isPlaying());
+        m_vm->stepFrame(1);
+        QCOMPARE(instantMs(), local(13, 30) + TimelineViewModel::kFrameMs);
+        m_vm->stepFrame(-1);
+        m_vm->stepFrame(-1);
+        QCOMPARE(instantMs(), local(13, 30) - TimelineViewModel::kFrameMs);
+        m_vm->togglePlay();
+        QVERIFY(m_vm->playing());
+        // Playback moves the playhead at the chosen speed.
+        m_vm->faster();
+        m_vm->faster();
+        QCOMPARE(m_vm->speedText(), QStringLiteral("4×"));
+        const qint64 before = m_vm->playheadMs();
+        m_vm->advanceForTest(1000);
+        QCOMPARE(m_vm->playheadMs() - before, qint64(4000));
+        for (int i = 0; i < 10; ++i)
+            m_vm->faster();
+        QCOMPARE(m_vm->speedText(), QStringLiteral("16×"));
+        QVERIFY(!m_vm->canFaster());
+        for (int i = 0; i < 10; ++i)
+            m_vm->slower();
+        QCOMPARE(m_vm->speedText(), QStringLiteral("¼×"));
+        QVERIFY(!m_vm->canSlower());
+        m_vm->seekBy(-10);
+        QCOMPARE(m_vm->playheadMs(), before + 4000 - 10000);
+        m_vm->goLive();
+        QVERIFY(m_controller->isLive());
+        QVERIFY(qAbs(m_vm->playheadX() - 0.97) < 1e-6);
+    }
+
+    void seeksFromElsewhereComeIntoView() {
+        m_vm->setNowForTest(QDateTime::fromMSecsSinceEpoch(local(18, 0)));
+        m_vm->setWindowForTest(local(12, 0), local(15, 0));
+        m_controller->seekTo(QDateTime::fromMSecsSinceEpoch(local(9, 0)).toUTC().toString(Qt::ISODateWithMs));
+        QVERIFY(m_vm->playheadVisible());
+        QCOMPARE(m_vm->timeText(), QStringLiteral("09:00:00"));
+    }
+
+    void jumpToTime() {
+        m_vm->setNowForTest(QDateTime::fromMSecsSinceEpoch(local(18, 0)));
+        QSignalSpy asked(m_vm, &TimelineViewModel::jumpRequested);
+        m_commands->trigger("time.jump");
+        QCOMPARE(asked.count(), 1);
+        QVERIFY(!m_vm->jumpTo("nonsense"));
+        QVERIFY(!m_vm->jumpError().isEmpty());
+        QVERIFY(!m_vm->jumpTo("19:00"));
+        QVERIFY(m_vm->jumpTo("10:15"));
+        QVERIFY(m_vm->jumpError().isEmpty());
+        QCOMPARE(instantMs(), local(10, 15));
+        QVERIFY(qAbs(m_vm->playheadX() - 0.5) < 1e-6);
+    }
+
+    void commandsReachTheBar() {
+        m_vm->setNowForTest(QDateTime::fromMSecsSinceEpoch(local(18, 0)));
+        m_commands->trigger("playback.toggle");
+        QVERIFY(!m_controller->isLive());
+        m_commands->trigger("speed.faster");
+        QCOMPARE(m_controller->speed(), 2.0);
+        m_commands->trigger("speed.slower");
+        m_commands->trigger("speed.slower");
+        QCOMPARE(m_controller->speed(), 0.5);
+        m_commands->trigger("tile.live");
+        QVERIFY(m_controller->isLive());
+    }
+
+    // ------------------------------------------------------------ backend
+
+    void showsCoverageAndEventsOfTheScenario() {
+        auto* server = new FakeBackendServer(QFINDTESTDATA("../e2e/scenario.json"), 0, this);
+        m_siteId = m_sites->addSite("Timeline");
+        m_sites->addNode(m_siteId, server->url());
+        m_sites->setActiveSiteIndex(m_sites->siteIndexById(m_siteId));
+        BackendClient* client = m_sites->clientForSite(m_siteId);
+        QSignalSpy perms(client, &BackendClient::permissionsChanged);
+        client->signIn("admin", "e2e-password");
+        if (!client->permissionsKnown())
+            QVERIFY(perms.wait(5000));
+
+        // Both cameras: three recorded spans with two five-minute gaps, and
+        // eleven events, two of them ten seconds apart and merged.
+        m_vm->setSelectedCameraIds({"cam-front", "cam-yard"});
+        QTRY_COMPARE_WITH_TIMEOUT(m_vm->coverage().size(), 3, 5000);
+        QTRY_COMPARE_WITH_TIMEOUT(m_vm->markers().size(), 10, 5000);
+        QStringList names;
+        for (const QVariant& m : m_vm->markers())
+            names << m.toMap().value("name").toString();
+        QVERIFY(names.filter("2 events").size() == 1);
+        QVERIFY(names.filter("Tamper detected at").size() == 1);
+        const QVariantMap last = m_vm->coverage().last().toMap();
+        QVERIFY(qAbs(last["x"].toDouble() + last["w"].toDouble() - 0.97) < 0.01);
+
+        // Event navigation walks the loaded events from the playhead.
+        QVERIFY(m_vm->hasPreviousEvent());
+        QVERIFY(!m_vm->hasNextEvent());
+        m_vm->previousEvent();
+        QVERIFY(!m_controller->isLive());
+        const qint64 lineCrossing = instantMs();
+        QVERIFY(qAbs(QDateTime::currentMSecsSinceEpoch() - 600 * 1000 - lineCrossing) < 5000);
+        m_vm->previousEvent();
+        QVERIFY(instantMs() < lineCrossing);
+        m_vm->nextEvent();
+        QCOMPARE(instantMs(), lineCrossing);
+
+        // One camera: only its own two chunks, merged into one span.
+        m_vm->goLive();
+        m_vm->setSelectedCameraIds({"cam-front"});
+        QTRY_COMPARE_WITH_TIMEOUT(m_vm->markers().size(), 2, 5000);
+        QCOMPARE(m_vm->coverage().size(), 1);
+        QTRY_COMPARE_WITH_TIMEOUT(m_vm->scopeText(), QStringLiteral("Front Door"), 5000);
+    }
+};
+
+QTEST_MAIN(TestTimelineViewModel)
+#include "tst_TimelineViewModel.moc"

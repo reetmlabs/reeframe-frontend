@@ -459,11 +459,11 @@ FakeBackendStore::Response FakeBackendStore::handleCamera(const QByteArray& meth
         return json(200, camera);
     }
     if (action == "recordings")
-        return json(200, m_recordings.value(id));
+        return json(200, inRange(m_recordings.value(id), query, "start_time", "end_time"));
     if (action == "recordings/daily-summary")
         return json(200, m_dailySummaries.value(id));
     if (action == "events")
-        return json(200, m_events.value(id));
+        return json(200, inRange(m_events.value(id), query, "occurred_at", "occurred_at"));
     if (action == "playback")
         return json(404, QJsonObject{{"nearest_before", QJsonValue::Null},
                                      {"nearest_after", QJsonValue::Null}});
@@ -629,6 +629,29 @@ FakeBackendStore::Response FakeBackendStore::json(int status, const QJsonValue& 
 
 FakeBackendStore::Response FakeBackendStore::notFound() {
     return json(404, QJsonObject{{"error", "not found"}});
+}
+
+// The items overlapping [from, to) of the query, or all of them without one.
+// An item without an end time is still going on.
+QJsonArray FakeBackendStore::inRange(const QJsonArray& items, const QHash<QString, QString>& query,
+                                     const QString& startKey, const QString& endKey) {
+    const QDateTime from = QDateTime::fromString(query.value("from"), Qt::ISODateWithMs);
+    const QDateTime to = QDateTime::fromString(query.value("to"), Qt::ISODateWithMs);
+    QJsonArray out;
+    for (const QJsonValue& v : resolveTimes(items).toArray()) {
+        const QJsonObject o = v.toObject();
+        const QDateTime start = QDateTime::fromString(o[startKey].toString(), Qt::ISODateWithMs);
+        const QDateTime end = o[endKey].isString()
+                                  ? QDateTime::fromString(o[endKey].toString(), Qt::ISODateWithMs)
+                                  : QDateTime::currentDateTimeUtc();
+        const bool point = startKey == endKey;
+        if (from.isValid() && (point ? start < from : end <= from))
+            continue;
+        if (to.isValid() && start >= to)
+            continue;
+        out.append(o);
+    }
+    return out;
 }
 
 QJsonValue FakeBackendStore::resolveTimes(const QJsonValue& value) {

@@ -267,6 +267,8 @@ qt_add_qml_module(reeframe-fe-core
         src/viewmodels/AuditViewModel.cpp
         src/viewmodels/TimelineController.h
         src/viewmodels/TimelineController.cpp
+        src/viewmodels/TimelineViewModel.h
+        src/viewmodels/TimelineViewModel.cpp
 )
 
 # -- Include paths --
@@ -585,6 +587,8 @@ reeframe_add_unit_test(tst_PipelineListViewModel
 reeframe_add_unit_test(tst_AuditViewModel
     tests/cpp/FakeBackendServer.cpp tests/cpp/FakeBackendStore.cpp)
 reeframe_add_unit_test(tst_FakeBackendStore tests/cpp/FakeBackendStore.cpp)
+reeframe_add_unit_test(tst_TimelineViewModel
+    tests/cpp/FakeBackendServer.cpp tests/cpp/FakeBackendStore.cpp)
 
 # Screenshot comparison of key screens in dark and light, see
 # tests/screenshots/README.md. Test-only, never installed.

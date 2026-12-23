@@ -76,6 +76,8 @@ class FakeBackendStore {
     // Replaces {{now}}, {{now-SECONDS}}, {{now+SECONDS}} and {{date-DAYS}}
     // in every string, so recordings and runs stay recent.
     static QJsonValue resolveTimes(const QJsonValue& value);
+    static QJsonArray inRange(const QJsonArray& items, const QHash<QString, QString>& query,
+                              const QString& startKey, const QString& endKey);
 
     QString m_baseUrl;
     QString m_username;
