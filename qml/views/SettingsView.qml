@@ -797,7 +797,7 @@ Item {
                 Rectangle { width: parent.width; height: 1; color: Theme.border }
 
                 Text {
-                    text: qsTr("Open-source licences")
+                    text: qsTr("Open-source licenses")
                     font.pixelSize: Theme.fontXs
                     color: Theme.textSecondary
                     font.weight: Font.Medium
