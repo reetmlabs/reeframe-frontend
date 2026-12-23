@@ -37,6 +37,7 @@ Q_IMPORT_QML_PLUGIN(ReeframePlugin)
 #include "SiteManager.h"
 #include "StatusInfoViewModel.h"
 #include "AuditViewModel.h"
+#include "TimelineController.h"
 #include "SourceModel.h"
 #include "ThumbnailCache.h"
 #include "TileLayoutModel.h"
@@ -148,6 +149,7 @@ int main(int argc, char* argv[]) {
     QmlInstance<ShellViewModel>::set(shell);
     QmlInstance<StatusInfoViewModel>::set(statusInfo);
     QmlInstance<AuditViewModel>::set(new AuditViewModel(siteManager, &app));
+    QmlInstance<TimelineController>::set(new TimelineController(&app));
 
     engine.loadFromModule("Reeframe", "Main");
     if (engine.rootObjects().isEmpty())

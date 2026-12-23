@@ -48,7 +48,7 @@ Item {
     property string _lastRequestedInstant: ""
 
     // False while TimelineController's playback is scoped to a different
-    // camera (see TimelineController.qml's scopeCameraId). This tile then
+    // camera (see TimelineController::scopeCameraId). This tile then
     // stays live instead of following along.
     readonly property bool _inScope: TimelineController.scopeCameraId.length === 0
                                      || TimelineController.scopeCameraId === root.cameraId
@@ -310,6 +310,7 @@ Item {
     MediaPlayer {
         id: playbackPlayer
         videoOutput: playbackVideoOutput
+        playbackRate: TimelineController.speed
 
         onMediaStatusChanged: {
             if (!root._awaitingSeek)

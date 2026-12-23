@@ -8,6 +8,7 @@ class CommandRegistry;
 class ShellViewModel;
 class StatusInfoViewModel;
 class AuditViewModel;
+class TimelineController;
 class QQmlEngine;
 class AppDatabase;
 class SiteManager;
@@ -68,4 +69,5 @@ class TestSetup : public QObject {
     ShellViewModel* m_shell = nullptr;
     StatusInfoViewModel* m_statusInfo = nullptr;
     AuditViewModel* m_audit = nullptr;
+    TimelineController* m_timeline = nullptr;
 };

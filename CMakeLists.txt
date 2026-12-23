@@ -82,9 +82,6 @@ set_source_files_properties(qml/DragSession.qml PROPERTIES
 set_source_files_properties(qml/PendingDeletes.qml PROPERTIES
     QT_QML_SINGLETON_TYPE TRUE
 )
-set_source_files_properties(qml/TimelineController.qml PROPERTIES
-    QT_QML_SINGLETON_TYPE TRUE
-)
 set_source_files_properties(qml/EventTypeColors.qml PROPERTIES
     QT_QML_SINGLETON_TYPE TRUE
 )
@@ -103,7 +100,6 @@ qt_add_qml_module(reeframe-fe-core
         qml/App.qml
         qml/DragSession.qml
         qml/PendingDeletes.qml
-        qml/TimelineController.qml
         qml/EventTypeColors.qml
         qml/StatusBar.qml
         qml/ui/UiToolTip.qml
@@ -269,6 +265,8 @@ qt_add_qml_module(reeframe-fe-core
         src/viewmodels/StatusInfoViewModel.cpp
         src/viewmodels/AuditViewModel.h
         src/viewmodels/AuditViewModel.cpp
+        src/viewmodels/TimelineController.h
+        src/viewmodels/TimelineController.cpp
 )
 
 # -- Include paths --

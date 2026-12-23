@@ -311,6 +311,7 @@ Item {
     MediaPlayer {
         id: playbackPlayer
         videoOutput: playbackVideoOutput
+        playbackRate: TimelineController.speed
 
         onMediaStatusChanged: {
             if (!root._awaitingSeek)

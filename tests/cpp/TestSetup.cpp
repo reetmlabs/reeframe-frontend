@@ -30,6 +30,7 @@
 #include "SiteManager.h"
 #include "StatusInfoViewModel.h"
 #include "AuditViewModel.h"
+#include "TimelineController.h"
 #include "SourceModel.h"
 #include "TestFactory.h"
 #include "TestFiles.h"
@@ -87,6 +88,7 @@ void TestSetup::qmlEngineAvailable(QQmlEngine* engine) {
         QCoreApplication::instance()->installEventFilter(new KeyRouter(m_commands, this));
         m_shell = new ShellViewModel(m_db, m_commands, this);
         m_audit = new AuditViewModel(m_siteManager, this);
+        m_timeline = new TimelineController(this);
         m_statusInfo = new StatusInfoViewModel(m_siteManager, m_cameraModel, m_videoSinkRegistry, m_exportModel, this);
 
         QObject::connect(m_siteManager, &SiteManager::activeSiteChanged, this, [this]() {
@@ -102,6 +104,7 @@ void TestSetup::qmlEngineAvailable(QQmlEngine* engine) {
     QmlInstance<ShellViewModel>::set(m_shell);
     QmlInstance<StatusInfoViewModel>::set(m_statusInfo);
     QmlInstance<AuditViewModel>::set(m_audit);
+    QmlInstance<TimelineController>::set(m_timeline);
     // Every test file starts in Live with all panels open.
     m_shell->setModalOpen(false);
     m_shell->setCurrentArea(QStringLiteral("live"));

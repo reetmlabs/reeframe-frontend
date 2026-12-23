@@ -40,9 +40,6 @@ qml/PipelineValidation.js: checkStructural
 qml/PipelineValidation.js: computeProblems
 qml/PipelineValidation.js: findCycleNodeIds
 qml/PipelineValidation.js: isOrDescendsFromArtifactSource
-qml/TimelineController.qml: goLive
-qml/TimelineController.qml: seekTo
-qml/TimelineController.qml: togglePlayPause
 qml/components/CameraPanel.qml: <anonymous>
 qml/components/CameraPanel.qml: <anonymous>
 qml/components/CameraPanel.qml: batchSetEnabled
