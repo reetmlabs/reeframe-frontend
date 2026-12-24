@@ -60,6 +60,7 @@ class FakeBackendStore {
                           const QHash<QString, QString>& query);
     Response handlePipeline(const QByteArray& method, const QStringList& parts,
                             const QJsonObject& body);
+    Response handleRecordingQueries(const QString& path, const QHash<QString, QString>& query);
     Response handleExport(const QByteArray& method, const QStringList& parts,
                           const QJsonObject& body);
     Response handleCollection(const QByteArray& method, const QString& path,

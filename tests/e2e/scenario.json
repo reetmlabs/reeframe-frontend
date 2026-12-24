@@ -87,6 +87,16 @@
       { "date": "{{date-0}}", "coverage_seconds": 1200,
         "session_ranges": [ { "start": "{{now-5400}}", "end": "{{now-4200}}",
                               "size_bytes": 104857600, "chunk_count": 2 } ] }
+    ],
+    "cam-yard": [
+      { "date": "{{date-0}}", "coverage_seconds": 8100,
+        "session_ranges": [ { "start": "{{now-10800}}", "end": "{{now-6000}}", "size_bytes": 52428800, "chunk_count": 1 },
+                            { "start": "{{now-5700}}", "end": "{{now-2400}}", "size_bytes": 52428800, "chunk_count": 1 },
+                            { "start": "{{now-2100}}", "end": null, "size_bytes": null, "chunk_count": 1 } ] },
+      { "date": "{{date-9}}", "coverage_seconds": 7200,
+        "session_ranges": [ { "start": "{{now-777600}}", "end": "{{now-770400}}", "size_bytes": 104857600, "chunk_count": 2 } ] },
+      { "date": "{{date-12}}", "coverage_seconds": 3600,
+        "session_ranges": [ { "start": "{{now-1036800}}", "end": "{{now-1033200}}", "size_bytes": 52428800, "chunk_count": 1 } ] }
     ]
   },
   "events": {

@@ -142,6 +142,41 @@ class TestFakeBackendStore : public QObject {
         QVERIFY(last["next_cursor"].isNull());
     }
 
+    void coverageMergesChunksOfSeveralCameras() {
+        start("operator");
+        auto since = [](qint64 secondsAgo) {
+            return QUrl::toPercentEncoding(
+                QDateTime::currentDateTimeUtc().addSecs(-secondsAgo).toString(Qt::ISODate));
+        };
+        const QByteArray range = "&from=" + since(6 * 3600) + "&to=" + since(0);
+        const QJsonObject reply =
+            call("GET", "/recordings/coverage?camera_id=cam-front,cam-yard,cam-gone" + range, 200).object();
+        const QJsonArray cameras = reply["cameras"].toArray();
+        QCOMPARE(cameras.size(), 3);
+        // cam-front's two touching chunks become one interval.
+        QCOMPARE(cameras.at(0)["intervals"].toArray().size(), 1);
+        QVERIFY(!cameras.at(0)["recording"].toBool());
+        const QJsonArray yard = cameras.at(1)["intervals"].toArray();
+        QCOMPARE(yard.size(), 3);
+        QVERIFY(yard.last()["open"].toBool());
+        QVERIFY(cameras.at(1)["recording"].toBool());
+        // An unknown camera comes back with no intervals.
+        QCOMPARE(cameras.at(2)["camera_id"].toString(), QStringLiteral("cam-gone"));
+        QVERIFY(cameras.at(2)["intervals"].toArray().isEmpty());
+        // Without camera_id every camera is covered; past 7 days is refused.
+        QCOMPARE(call("GET", "/recordings/coverage?x=1" + range, 200)["cameras"].toArray().size(), 2);
+        call("GET", "/recordings/coverage?from=" + since(8 * 86400) + "&to=" + since(0), 400);
+
+        const QDate today = QDate::currentDate();
+        const QByteArray days = "&from=" + today.addDays(-10).toString(Qt::ISODate).toUtf8() +
+                                "&to=" + today.addDays(1).toString(Qt::ISODate).toUtf8();
+        const QJsonArray rows =
+            call("GET", "/recordings/daily-summary?camera_ids=cam-front,cam-yard" + days, 200).array();
+        QCOMPARE(rows.size(), 3);
+        QCOMPARE(rows.at(0)["camera_id"].toString(), QStringLiteral("cam-front"));
+        call("GET", "/recordings/daily-summary?from=2026-01-01&to=2026-01-02", 400);
+    }
+
     void eventsAreAcknowledgedOnce() {
         start("operator");
         QJsonObject e = call("GET", "/events?acknowledged=false", 200)["events"][0].toObject();

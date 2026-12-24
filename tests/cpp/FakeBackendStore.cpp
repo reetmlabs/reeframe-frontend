@@ -125,6 +125,8 @@ FakeBackendStore::Response FakeBackendStore::handle(const QByteArray& method,
     }
     if (parts.value(0) == "cameras" && parts.size() >= 3)
         return handleCamera(method, parts, query);
+    if (method == "GET" && (path == "/recordings/coverage" || path == "/recordings/daily-summary"))
+        return handleRecordingQueries(path, query);
     if (parts.value(0) == "recordings" || parts.value(0) == "export-jobs")
         return handleExport(method, parts, body);
     if (parts.value(0) == "pipelines" && parts.size() >= 3 &&
@@ -513,6 +515,84 @@ FakeBackendStore::Response FakeBackendStore::handlePipeline(const QByteArray& me
     QJsonObject run = m_collections[runs].at(index).toObject();
     run["nodes"] = QJsonArray();
     return json(200, run);
+}
+
+// GET /recordings/coverage merges each camera's chunks into intervals
+// clipped to a window of at most 7 days; GET /recordings/daily-summary
+// returns the scenario's daily rows of several cameras. Unknown cameras get
+// empty intervals or no rows.
+FakeBackendStore::Response FakeBackendStore::handleRecordingQueries(
+    const QString& path, const QHash<QString, QString>& query) {
+    if (!permissions().contains("recordings.read"))
+        return forbidden("recordings.read");
+    if (path == "/recordings/daily-summary") {
+        const QStringList cameras = query.value("camera_ids").split(',', Qt::SkipEmptyParts);
+        const QString from = query.value("from");
+        const QString to = query.value("to");
+        if (cameras.isEmpty() || from.isEmpty() || to.isEmpty())
+            return json(400, QJsonObject{{"error", "camera_ids, from and to are required"}});
+        QJsonArray rows;
+        for (const QString& id : cameras)
+            for (const QJsonValue& v : resolveTimes(m_dailySummaries.value(id)).toArray()) {
+                QJsonObject row = v.toObject();
+                const QString date = row["date"].toString();
+                if (date < from || date >= to)
+                    continue;
+                row["camera_id"] = id;
+                rows.append(row);
+            }
+        return json(200, rows);
+    }
+
+    const QDateTime from = QDateTime::fromString(query.value("from"), Qt::ISODateWithMs);
+    const QDateTime to = QDateTime::fromString(query.value("to"), Qt::ISODateWithMs);
+    if (!from.isValid() || !to.isValid() || to <= from)
+        return json(400, QJsonObject{{"error", "from and to are required, from before to"}});
+    if (from.secsTo(to) > 7 * 24 * 3600)
+        return json(400, QJsonObject{{"error", "the window is at most 7 days"}});
+    QStringList cameras = query.value("camera_id").split(',', Qt::SkipEmptyParts);
+    if (cameras.isEmpty()) {
+        cameras = m_recordings.keys();
+        cameras.sort();
+    }
+    const QDateTime now = QDateTime::currentDateTimeUtc();
+    QJsonArray out;
+    for (const QString& id : cameras) {
+        struct Interval {
+            QDateTime start, end;
+            bool open;
+        };
+        QList<Interval> chunks;
+        for (const QJsonValue& v : inRange(m_recordings.value(id), query, "start_time", "end_time")) {
+            const QJsonObject o = v.toObject();
+            const bool open = !o["end_time"].isString();
+            chunks.append({QDateTime::fromString(o["start_time"].toString(), Qt::ISODateWithMs),
+                           open ? now : QDateTime::fromString(o["end_time"].toString(), Qt::ISODateWithMs),
+                           open});
+        }
+        std::sort(chunks.begin(), chunks.end(),
+                  [](const Interval& a, const Interval& b) { return a.start < b.start; });
+        // Gaps of up to 5 seconds are joined.
+        QList<Interval> merged;
+        for (const Interval& c : chunks) {
+            if (!merged.isEmpty() && merged.last().end.secsTo(c.start) <= 5) {
+                merged.last().end = std::max(merged.last().end, c.end);
+                merged.last().open = merged.last().open || c.open;
+            } else {
+                merged.append(c);
+            }
+        }
+        QJsonArray intervals;
+        bool recording = false;
+        for (const Interval& m : std::as_const(merged)) {
+            recording = recording || m.open;
+            intervals.append(QJsonObject{{"start", rfc3339(std::max(m.start, from))},
+                                         {"end", rfc3339(std::min(m.end, to))},
+                                         {"open", m.open}});
+        }
+        out.append(QJsonObject{{"camera_id", id}, {"recording", recording}, {"intervals", intervals}});
+    }
+    return json(200, QJsonObject{{"from", rfc3339(from)}, {"to", rfc3339(to)}, {"cameras", out}});
 }
 
 FakeBackendStore::Response FakeBackendStore::handleExport(const QByteArray& method,
