@@ -48,6 +48,7 @@ AbstractButton {
 
             TblIcon {
                 anchors.verticalCenter: parent.verticalCenter
+                visible: root.iconSize > 0
                 source: root.command ? root.command.iconSource
                       : root.iconName.length > 0 ? "qrc:/tb/" + root.iconName + ".svg" : ""
                 size: root.iconSize

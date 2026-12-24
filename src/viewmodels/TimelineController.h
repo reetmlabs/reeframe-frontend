@@ -30,7 +30,8 @@ class TimelineController : public QObject {
     static TimelineController* create(QQmlEngine*, QJSEngine*) {
         return QmlInstance<TimelineController>::get();
     }
-    explicit TimelineController(QObject* parent = nullptr) : QObject(parent) {}
+    // No default argument: QML must take the instance from create().
+    explicit TimelineController(QObject* parent) : QObject(parent) {}
 
     static QList<double> speeds() { return {0.25, 0.5, 1, 2, 4, 8, 16}; }
 

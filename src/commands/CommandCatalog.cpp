@@ -95,14 +95,14 @@ void addDefaultCommands(CommandRegistry* registry) {
 
     Builder timeline{registry, QStringLiteral("timeline"), tr("Timeline")};
     timeline.add("playback.toggle", "Play or pause", "player-play", {QKeySequence(Qt::Key_Space)});
-    timeline.add("frame.back", "One frame back", "chevron-left", {QKeySequence(Qt::Key_Comma)});
-    timeline.add("frame.forward", "One frame forward", "chevron-right", {QKeySequence(Qt::Key_Period)});
+    timeline.add("frame.back", "One frame back", "player-track-prev", {QKeySequence(Qt::Key_Comma)});
+    timeline.add("frame.forward", "One frame forward", "player-track-next", {QKeySequence(Qt::Key_Period)});
     timeline.add("seek.back", "10 s back", "rewind-backward-10", {QKeySequence(Qt::SHIFT | Qt::Key_Left)});
     timeline.add("seek.forward", "10 s forward", "rewind-forward-10", {QKeySequence(Qt::SHIFT | Qt::Key_Right)});
     timeline.add("event.previous", "Previous event", "player-skip-back", {QKeySequence(Qt::CTRL | Qt::Key_Left)});
     timeline.add("event.next", "Next event", "player-skip-forward", {QKeySequence(Qt::CTRL | Qt::Key_Right)});
-    timeline.add("speed.slower", "Slower", "player-track-prev", {QKeySequence(Qt::Key_BracketLeft)});
-    timeline.add("speed.faster", "Faster", "player-track-next", {QKeySequence(Qt::Key_BracketRight)});
+    timeline.add("speed.slower", "Slower", "minus", {QKeySequence(Qt::Key_BracketLeft)});
+    timeline.add("speed.faster", "Faster", "plus", {QKeySequence(Qt::Key_BracketRight)});
     timeline.add("time.jump", "Jump to time", "calendar", {QKeySequence(Qt::Key_T)});
     timeline.add("mark.in", "Mark in", "bracket-left", {QKeySequence(Qt::Key_I)});
     timeline.add("mark.out", "Mark out", "bracket-right", {QKeySequence(Qt::Key_O)});

@@ -77,9 +77,9 @@ class TestTimelineViewModel : public QObject {
     }
 
     void ticksFallOnRoundTimes() {
-        // Three hours over 1000 px: a labelled tick every 30 min, a short
+        // Three hours over 500 px: a labelled tick every 30 min, a short
         // one every 5 min, as in the mockup.
-        const auto ticks = TimelineViewModel::ticksFor(local(11, 57), local(14, 57), 1000);
+        const auto ticks = TimelineViewModel::ticksFor(local(11, 57), local(14, 57), 500);
         QStringList labels;
         int minors = 0;
         for (const auto& t : ticks) {
@@ -238,6 +238,11 @@ class TestTimelineViewModel : public QObject {
             m_vm->slower();
         QCOMPARE(m_vm->speedText(), QStringLiteral("¼×"));
         QVERIFY(!m_vm->canSlower());
+        QCOMPARE(m_vm->speeds().size(), 7);
+        QVERIFY(m_vm->speeds().first().toMap().value("current").toBool());
+        m_vm->setSpeed(8);
+        QCOMPARE(m_vm->speedText(), QStringLiteral("8×"));
+        m_vm->setSpeed(0.25);
         m_vm->seekBy(-10);
         QCOMPARE(m_vm->playheadMs(), before + 4000 - 10000);
         m_vm->goLive();
@@ -255,14 +260,14 @@ class TestTimelineViewModel : public QObject {
 
     void jumpToTime() {
         m_vm->setNowForTest(QDateTime::fromMSecsSinceEpoch(local(18, 0)));
-        QSignalSpy asked(m_vm, &TimelineViewModel::jumpRequested);
         m_commands->trigger("time.jump");
-        QCOMPARE(asked.count(), 1);
+        QVERIFY(m_vm->jumpOpen());
         QVERIFY(!m_vm->jumpTo("nonsense"));
         QVERIFY(!m_vm->jumpError().isEmpty());
         QVERIFY(!m_vm->jumpTo("19:00"));
         QVERIFY(m_vm->jumpTo("10:15"));
         QVERIFY(m_vm->jumpError().isEmpty());
+        QVERIFY(!m_vm->jumpOpen());
         QCOMPARE(instantMs(), local(10, 15));
         QVERIFY(qAbs(m_vm->playheadX() - 0.5) < 1e-6);
     }

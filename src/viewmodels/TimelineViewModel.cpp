@@ -33,7 +33,7 @@ constexpr double kLiveAt = 0.97;
 constexpr double kFollowLimit = 0.995;
 constexpr double kFollowJump = 0.9;
 
-constexpr double kMinTickPx = 100;
+constexpr double kMinTickPx = 56;
 constexpr double kDragPx = 4;
 constexpr double kZoomPerStep = 1.25;
 // A seek this close to now is live.
@@ -566,12 +566,30 @@ void TimelineViewModel::seekToMarker(int index) {
         seekToMs(m_markers.at(index).at, true);
 }
 
-void TimelineViewModel::requestJump() {
-    if (!m_jumpError.isEmpty()) {
+void TimelineViewModel::requestJump() { setJumpOpen(true); }
+
+void TimelineViewModel::setJumpOpen(bool open) {
+    if (open && !m_jumpError.isEmpty()) {
         m_jumpError.clear();
         emit jumpErrorChanged();
     }
-    emit jumpRequested();
+    if (open == m_jumpOpen)
+        return;
+    m_jumpOpen = open;
+    emit jumpOpenChanged();
+}
+
+QVariantList TimelineViewModel::speeds() const {
+    QVariantList out;
+    const double current = m_controller ? m_controller->speed() : 1;
+    for (double v : TimelineController::speeds())
+        out.append(QVariantMap{{"label", speedLabel(v)}, {"value", v}, {"current", qFuzzyCompare(v, current)}});
+    return out;
+}
+
+void TimelineViewModel::setSpeed(double speed) {
+    if (m_controller)
+        m_controller->setSpeed(speed);
 }
 
 bool TimelineViewModel::jumpTo(const QString& text) {
@@ -587,6 +605,7 @@ bool TimelineViewModel::jumpTo(const QString& text) {
     }
     if (!error.isEmpty())
         return false;
+    setJumpOpen(false);
     const qint64 ms = at.toMSecsSinceEpoch();
     m_following = false;
     const qint64 span = m_end - m_start;

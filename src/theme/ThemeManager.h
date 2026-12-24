@@ -97,6 +97,7 @@ class ThemeManager : public QObject {
     THEME_SIZE(sidePanelWidth)
     THEME_SIZE(inspectorWidth)
     THEME_SIZE(timelineHeight)
+    THEME_SIZE(timelineCollapsedHeight)
     THEME_SIZE(sidebarWidth)
     THEME_SIZE(sidebarCollapsedWidth)
 #undef THEME_SIZE
@@ -205,6 +206,7 @@ class ThemeManager : public QObject {
     int sidePanelWidth() const { return px(260); }
     int inspectorWidth() const { return px(320); }
     int timelineHeight() const { return px(72); }
+    int timelineCollapsedHeight() const { return px(28); }
     int sidebarWidth() const { return px(220); }
     int sidebarCollapsedWidth() const { return railWidth(); }
 

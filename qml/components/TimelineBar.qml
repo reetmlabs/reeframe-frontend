@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Mohammad Armoun
+// SPDX-FileCopyrightText: 2026 Reeframe contributors
 // SPDX-License-Identifier: Apache-2.0
 
 pragma ComponentBehavior: Bound
@@ -6,615 +6,461 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
 
-// Persistent bottom bar shared by tile mode (MatrixView) and maximized mode
-// (FullCameraView): the single control that drives TimelineController's state,
-// which every camera tile reads to choose live vs. resolved recording playback.
-// The visible window is a zoomable/pannable slice of a user-selected date range,
-// so scrubbing behaves the same whether isLive covers every camera or (via
-// scopeCameraId) just one maximized camera's day.
+// The timeline under the Live matrix: transport, the time and what it
+// drives, the scale with recording coverage, event markers and the
+// playhead, and LIVE. 72 px, or 28 px collapsed (Ctrl+T). Everything it
+// shows comes from the Timeline view model.
 Rectangle {
     id: root
 
-    readonly property int collapsedHeight: 24
-    readonly property int expandedHeight: 64
+    readonly property bool expanded: Shell.timelineVisible
 
-    // ----- Selected date range, "yyyy-MM-dd" local, both inclusive -----
-    property string rangeStart: Qt.formatDate(new Date(), "yyyy-MM-dd")
-    property string rangeEnd: Qt.formatDate(new Date(), "yyyy-MM-dd")
+    implicitHeight: root.expanded ? Theme.timelineHeight : Theme.timelineCollapsedHeight
+    color: Theme.bgPanel
+    clip: true
 
-    // Capped by the backend's recordings.retention_days; no point letting the
-    // user pick further back than footage already purged. Same source RecordingsPanel reads.
-    property int retentionDays: 30
-    readonly property string minSelectableDate:
-        Qt.formatDate(new Date(Date.now() - root.retentionDays * 86400000), "yyyy-MM-dd")
-    readonly property string maxSelectableDate: Qt.formatDate(new Date(), "yyyy-MM-dd")
-
-    Component.onCompleted: RecordingModel.fetchRetentionDays()
-    Connections {
-        target: RecordingModel
-        function onRetentionDaysFetched(days) { root.retentionDays = days }
+    Behavior on implicitHeight {
+        NumberAnimation { duration: Theme.durationFast; easing.type: Easing.OutCubic }
     }
 
-    function daysBetween(a, b) {
-        return Math.round((new Date(b + "T00:00:00").getTime()
-                          - new Date(a + "T00:00:00").getTime()) / 86400000)
-    }
-    function addDays(day, n) {
-        return Qt.formatDate(new Date(new Date(day + "T00:00:00").getTime() + n * 86400000),
-                             "yyyy-MM-dd")
-    }
-
-    readonly property int rangeSpanDays: root.daysBetween(root.rangeStart, root.rangeEnd) + 1
-
-    // ----- Zoom (how many whole days are visible at once) and pan (which
-    // slice of the selected range that window currently shows) -----
-    property int visibleDays: 1
-    // Defaults to the most recent slice of the range, so "today" stays visible without panning.
-    property string viewStart: root.addDays(root.rangeEnd, -(root.visibleDays - 1))
-    readonly property string viewEnd: root.addDays(root.viewStart, root.visibleDays - 1)
-
-    function clampVisibleDays(v) {
-        return Math.max(1, Math.min(root.retentionDays, root.rangeSpanDays, v))
-    }
-    function clampViewStart(v) {
-        const earliest = root.rangeStart
-        const latest = root.addDays(root.rangeEnd, -(root.visibleDays - 1))
-        return v < earliest ? earliest : (v > latest ? latest : v)
-    }
-
-    function zoomIn() {
-        root.visibleDays = root.clampVisibleDays(root.visibleDays - 1)
-        root.viewStart = root.clampViewStart(root.viewStart)
-    }
-    function zoomOut() {
-        root.visibleDays = root.clampVisibleDays(root.visibleDays + 1)
-        root.viewStart = root.clampViewStart(root.viewStart)
-    }
-    function panByWindows(n) {
-        root.viewStart = root.clampViewStart(root.addDays(root.viewStart, n * root.visibleDays))
-    }
-
-    readonly property bool canPanEarlier: root.viewStart > root.rangeStart
-    readonly property bool canPanLater: root.viewEnd < root.rangeEnd
-
-    function applyRange(startDate, endDate) {
-        root.rangeStart = startDate
-        root.rangeEnd = endDate
-        root.visibleDays = root.clampVisibleDays(root.visibleDays)
-        root.viewStart = root.addDays(root.rangeEnd, -(root.visibleDays - 1))
-    }
-
-    function formatRangeLabel() {
-        if (root.rangeStart === root.rangeEnd)
-            return Qt.formatDate(new Date(root.rangeStart + "T00:00:00"), "d MMM yyyy")
-        return Qt.formatDate(new Date(root.rangeStart + "T00:00:00"), "d MMM")
-            + " – " + Qt.formatDate(new Date(root.rangeEnd + "T00:00:00"), "d MMM yyyy")
-    }
-
-    // ----- Mapping between the visible window and an absolute instant -----
-    readonly property double viewStartMs: new Date(root.viewStart + "T00:00:00").getTime()
-    readonly property double viewEndMs: new Date(root.viewEnd + "T00:00:00").getTime() + 86400000
-
-    function instantToValue(iso) {
-        if (!iso)
-            return 1.0
-        const ms = new Date(iso).getTime()
-        return Math.max(0, Math.min(1, (ms - root.viewStartMs) / (root.viewEndMs - root.viewStartMs)))
-    }
-    function valueToInstant(v) {
-        return new Date(root.viewStartMs + v * (root.viewEndMs - root.viewStartMs)).toISOString()
-    }
-
-    // The live edge ("now") is only reachable at the slider's right edge when the
-    // visible window's last day is actually today. An older day has no such affordance.
-    readonly property bool viewIncludesToday: root.viewEnd === root.maxSelectableDate
-
-    // Local, user-facing slider position. Only reassigned by dragging or by the
-    // Connections block below, never recomputed continuously against the wall clock.
-    property real sliderValue: 1.0
-
-    function formatValueAsTime(v) {
-        if (root.viewIncludesToday && v > 0.985)
-            return qsTr("LIVE")
-        const instant = new Date(root.valueToInstant(v))
-        return root.visibleDays === 1 ? Qt.formatDateTime(instant, "hh:mm:ss")
-                                       : Qt.formatDateTime(instant, "d MMM hh:mm")
-    }
-
-    // Called when the scrub handle is released. Separated from Slider's
-    // onPressedChanged so it's directly callable from tests without a real drag.
-    function applyScrubRelease(v) {
-        if (root.viewIncludesToday && v > 0.985)
-            root.goLive()
-        // Preserves whatever camera playback is currently scoped to, same as
-        // seekToEvent() below. Otherwise scrubbing would reset scope to matrix-wide.
-        else if (TimelineController.scopeCameraId.length > 0)
-            TimelineController.seekTo(root.valueToInstant(v), TimelineController.scopeCameraId)
-        else
-            TimelineController.seekTo(root.valueToInstant(v))
-    }
-
-    // Resets the range/zoom/pan back to "today" too. Otherwise clicking Live
-    // while browsing an older day would flip isLive but leave the slider on that day.
-    function goLive() {
-        TimelineController.goLive()
-        root.rangeStart = root.maxSelectableDate
-        root.rangeEnd = root.maxSelectableDate
-        root.visibleDays = 1
-        root.viewStart = root.rangeStart
-    }
-
-    Connections {
-        target: TimelineController
-        function onIsLiveChanged() {
-            if (TimelineController.isLive)
-                root.sliderValue = 1.0
-        }
-        function onCurrentInstantChanged() {
-            // Empty only when goLive() just cleared it. seekTo() always sets a non-empty
-            // value, and isLive flips false right after (not before), so it can't guard here.
-            if (TimelineController.currentInstant.length === 0)
-                return
-            // A seek from elsewhere (e.g. a daily-summary row double-click) may land
-            // outside the selected range/view, so expand and pan just enough to show it.
-            const day = TimelineController.currentInstant.slice(0, 10)
-            if (day < root.rangeStart)
-                root.rangeStart = day
-            else if (day > root.rangeEnd)
-                root.rangeEnd = day
-            if (day < root.viewStart)
-                root.viewStart = root.clampViewStart(day)
-            else if (day > root.viewEnd)
-                root.viewStart = root.clampViewStart(root.addDays(day, -(root.visibleDays - 1)))
-            root.sliderValue = root.instantToValue(TimelineController.currentInstant)
-        }
-        function onScopeCameraIdChanged() { root.refreshEvents() }
-    }
-
-    // ----- Event markers (motion/tamper/signal-loss/etc, see the backend's
-    // events table) for the currently visible window -----
-    property var _events: []
-    // Types explicitly toggled off via the legend popup; absent = visible.
-    property var _hiddenEventTypes: ({})
-
-    function isEventVisible(eventType) {
-        const key = EventTypeColors.knownTypes.indexOf(eventType) >= 0 ? eventType : "_other"
-        return !root._hiddenEventTypes[key]
-    }
-    function toggleEventTypeVisible(key) {
-        const hidden = Object.assign({}, root._hiddenEventTypes)
-        if (hidden[key])
-            delete hidden[key]
-        else
-            hidden[key] = true
-        root._hiddenEventTypes = hidden
-    }
-
-    property int _pendingEventsExpected: 0
-    property int _pendingEventsReceived: 0
-    property var _pendingEvents: []
-
-    // Scoped to one camera while a day-playback session is maximized (see
-    // TimelineController.scopeCameraId); otherwise fans out one fetch per known
-    // camera, since there's no bulk multi-camera events endpoint. A late response
-    // from a superseded refresh may land after a newer one, but a briefly lagging
-    // marker self-corrects on the next refresh.
-    function refreshEvents() {
-        const cameraIds = TimelineController.scopeCameraId.length > 0
-            ? [TimelineController.scopeCameraId]
-            : CameraModel.searchableEntries().map(function(e) { return e.id })
-
-        root._pendingEvents = []
-        root._pendingEventsExpected = cameraIds.length
-        root._pendingEventsReceived = 0
-
-        if (cameraIds.length === 0) {
-            root._events = []
-            return
-        }
-
-        const viewStartMs = new Date(root.viewStart + "T00:00:00").getTime()
-        const viewEndMs = new Date(root.viewEnd + "T00:00:00").getTime()
-        // Guards a transient construction-order state where this fires (via
-        // onViewStartChanged/onVisibleDaysChanged) before rangeStart/rangeEnd settle.
-        if (isNaN(viewStartMs) || isNaN(viewEndMs))
-            return
-        const fromIso = new Date(viewStartMs).toISOString()
-        const toIso = new Date(viewEndMs + 86400000).toISOString()
-        for (const camId of cameraIds)
-            EventModel.fetchEvents(camId, fromIso, toIso)
-    }
-
-    onViewStartChanged: root.refreshEvents()
-    onVisibleDaysChanged: root.refreshEvents()
-
-    // Scoped to whatever camera (if any) playback is currently scoped to.
-    // Shared by every event marker's click handler and directly testable.
-    function seekToEvent(at) {
-        if (TimelineController.scopeCameraId.length > 0)
-            TimelineController.seekTo(at, TimelineController.scopeCameraId)
-        else
-            TimelineController.seekTo(at)
-    }
-
-    Connections {
-        target: EventModel
-        function onEventsFetched(cameraId, events) {
-            for (const e of events)
-                root._pendingEvents.push(e)
-            root._pendingEventsReceived++
-            if (root._pendingEventsReceived >= root._pendingEventsExpected)
-                root._events = root._pendingEvents
-        }
-        function onEventsFetchFailed(cameraId, message) {
-            root._pendingEventsReceived++
-            if (root._pendingEventsReceived >= root._pendingEventsExpected)
-                root._events = root._pendingEvents
-        }
-    }
-
-    color: Theme.surfaceAlt
-    height: OverlayPrefs.timelineOpen ? expandedHeight : collapsedHeight
-
-    Behavior on height {
-        NumberAnimation { duration: Theme.durationNormal; easing.type: Easing.OutCubic }
-    }
+    Accessible.role: Accessible.ToolBar
+    Accessible.name: qsTr("Timeline")
 
     Rectangle {
+        anchors { left: parent.left; right: parent.right; top: parent.top }
         height: 1
         color: Theme.border
-        anchors { left: parent.left; right: parent.right; top: parent.top }
     }
 
-    Item {
-        visible: !OverlayPrefs.timelineOpen
-        anchors.fill: parent
+    CommandAction { id: previousEventCommand; commandId: "event.previous" }
+    CommandAction { id: frameBackCommand; commandId: "frame.back" }
+    CommandAction { id: playCommand; commandId: "playback.toggle" }
+    CommandAction { id: frameForwardCommand; commandId: "frame.forward" }
+    CommandAction { id: nextEventCommand; commandId: "event.next" }
+    CommandAction { id: jumpCommand; commandId: "time.jump" }
+    CommandAction { id: liveCommand; commandId: "tile.live" }
 
-        RecordingDot {
-            recording: TimelineController.isLive
-            anchors { left: parent.left; leftMargin: Theme.spaceM; verticalCenter: parent.verticalCenter }
-        }
+    Row {
+        id: layout
+        anchors { fill: parent; topMargin: 1 }
 
-        Text {
-            text: root.formatValueAsTime(root.sliderValue)
-            font.pixelSize: Theme.fontXs
-            color: Theme.textSecondary
-            anchors.centerIn: parent
-        }
-
-        MouseArea {
-            objectName: "timelineExpandStrip"
-            anchors.fill: parent
-            cursorShape: Qt.PointingHandCursor
-            onClicked: OverlayPrefs.timelineOpen = true
-        }
-    }
-
-    Item {
-        visible: OverlayPrefs.timelineOpen
-        anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 1; bottom: parent.bottom }
-
+        // ---------------------------------------------------- transport
         Item {
-            id: playPauseButton
-            objectName: "timelinePlayPauseButton"
-            width: 28; height: 28
-            enabled: !TimelineController.isLive
-            opacity: enabled ? 1.0 : 0.4
-            anchors { left: parent.left; leftMargin: Theme.spaceM; verticalCenter: parent.verticalCenter }
-
-            TblIcon {
-                source: TimelineController.isPlaying ? "qrc:/tb/player-pause.svg" : "qrc:/tb/player-play.svg"
-                color: Theme.textPrimary
-                size: 18
-                anchors.centerIn: parent
-            }
-
-            MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: TimelineController.togglePlayPause()
-            }
-        }
-
-        /* A drag-to-pan gesture on the slider would compete with its own click-to-scrub
-           hit area, so panning within a wider selected range uses explicit step
-           buttons instead, one window (visibleDays) per click. */
-        Row {
-            id: navButtons
-            spacing: Theme.spaceXs
-            anchors { left: playPauseButton.right; leftMargin: Theme.spaceS; verticalCenter: parent.verticalCenter }
-
-            TblIcon {
-                objectName: "timelineZoomOutButton"
-                source: "qrc:/tb/minus.svg"
-                size: 14
-                color: zoomOutMouse.containsMouse ? Theme.textPrimary : Theme.textSecondary
-                opacity: root.visibleDays < Math.min(root.retentionDays, root.rangeSpanDays) ? 1.0 : 0.35
-                anchors.verticalCenter: parent.verticalCenter
-                MouseArea {
-                    id: zoomOutMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: root.zoomOut()
-                }
-            }
-
-            TblIcon {
-                objectName: "timelinePanEarlierButton"
-                source: "qrc:/tb/chevron-left.svg"
-                size: 14
-                color: panEarlierMouse.containsMouse ? Theme.textPrimary : Theme.textSecondary
-                opacity: root.canPanEarlier ? 1.0 : 0.35
-                anchors.verticalCenter: parent.verticalCenter
-                MouseArea {
-                    id: panEarlierMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    enabled: root.canPanEarlier
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: root.panByWindows(-1)
-                }
-            }
-
-            TblIcon {
-                objectName: "timelinePanLaterButton"
-                source: "qrc:/tb/chevron-right.svg"
-                size: 14
-                color: panLaterMouse.containsMouse ? Theme.textPrimary : Theme.textSecondary
-                opacity: root.canPanLater ? 1.0 : 0.35
-                anchors.verticalCenter: parent.verticalCenter
-                MouseArea {
-                    id: panLaterMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    enabled: root.canPanLater
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: root.panByWindows(1)
-                }
-            }
-
-            TblIcon {
-                objectName: "timelineZoomInButton"
-                source: "qrc:/tb/plus.svg"
-                size: 14
-                color: zoomInMouse.containsMouse ? Theme.textPrimary : Theme.textSecondary
-                opacity: root.visibleDays > 1 ? 1.0 : 0.35
-                anchors.verticalCenter: parent.verticalCenter
-                MouseArea {
-                    id: zoomInMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    enabled: root.visibleDays > 1
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: root.zoomIn()
-                }
-            }
-        }
-
-        Slider {
-            id: scrubSlider
-            objectName: "timelineScrubSlider"
-            from: 0; to: 1
-            value: root.sliderValue
-            anchors {
-                left: navButtons.right; leftMargin: Theme.spaceM
-                right: rangeLabel.left; rightMargin: Theme.spaceM
-                verticalCenter: parent.verticalCenter
-            }
-
-            onMoved: root.sliderValue = value
-
-            onPressedChanged: {
-                if (!scrubSlider.pressed)
-                    root.applyScrubRelease(scrubSlider.value)
-            }
-
-            background: Rectangle {
-                x: scrubSlider.leftPadding
-                y: scrubSlider.topPadding + scrubSlider.availableHeight / 2 - height / 2
-                width: scrubSlider.availableWidth
-                height: 4
-                radius: 2
-                color: Theme.border
-
-                Rectangle {
-                    width: scrubSlider.visualPosition * parent.width
-                    height: parent.height
-                    radius: 2
-                    color: Theme.accent
-                }
-
-                Repeater {
-                    id: eventMarkers
-                    objectName: "timelineEventMarkers"
-                    model: root._events.filter(function(e) { return root.isEventVisible(e.eventType) })
-                    delegate: Rectangle {
-                        id: marker
-                        required property var modelData
-                        readonly property double frac: root.instantToValue(modelData.occurredAt)
-                        objectName: "timelineEventMarker"
-                        x: frac * parent.width - width / 2
-                        y: -2
-                        width: 3
-                        height: parent.height + 4
-                        radius: 1
-                        color: EventTypeColors.colorFor(modelData.eventType)
-
-                        TapHandler {
-                            onTapped: root.seekToEvent(marker.modelData.occurredAt)
-                        }
-                    }
-                }
-            }
-
-            handle: Rectangle {
-                x: scrubSlider.leftPadding + scrubSlider.visualPosition * (scrubSlider.availableWidth - width)
-                y: scrubSlider.topPadding + scrubSlider.availableHeight / 2 - height / 2
-                width: 16
-                height: 16
-                radius: 8
-                color: scrubSlider.pressed ? Qt.darker(Theme.accent, 1.1) : "white"
-                border.color: Theme.accent
-                border.width: 2
-            }
-        }
-
-        Item {
-            id: rangeLabel
-            objectName: "timelineRangeLabel"
-            width: rangeLabelRow.width
-            height: rangeLabelRow.height
-            anchors { right: legendButton.left; rightMargin: Theme.spaceM; verticalCenter: parent.verticalCenter }
+            id: transport
+            width: transportRow.width + Theme.spaceM * 2
+            height: parent.height
 
             Row {
-                id: rangeLabelRow
-                spacing: Theme.spaceXs
-
-                Text {
-                    text: root.formatValueAsTime(root.sliderValue)
-                    font.pixelSize: Theme.fontS
-                    font.weight: Font.Medium
-                    color: TimelineController.isLive ? Theme.textPrimary : Theme.textSecondary
-                    anchors.verticalCenter: parent.verticalCenter
-                }
-
-                Text {
-                    text: "(" + root.formatRangeLabel() + ")"
-                    font.pixelSize: Theme.fontXs
-                    color: Theme.textDisabled
-                    anchors.verticalCenter: parent.verticalCenter
-                }
-            }
-
-            MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: {
-                    dateRangeCalendar.rangeStart = root.rangeStart
-                    dateRangeCalendar.rangeEnd = root.rangeEnd
-                    dateRangeCalendar.open()
-                }
-            }
-        }
-
-        DateRangeCalendar {
-            id: dateRangeCalendar
-            objectName: "timelineDateRangeCalendar"
-            x: rangeLabel.x + rangeLabel.width - width
-            y: -height - Theme.spaceXs
-            minDate: root.minSelectableDate
-            maxDate: root.maxSelectableDate
-            onRangeApplied: (startDate, endDate) => root.applyRange(startDate, endDate)
-        }
-
-        Item {
-            id: legendButton
-            objectName: "timelineLegendButton"
-            width: 20; height: 20
-            anchors { right: liveBadge.left; rightMargin: Theme.spaceM; verticalCenter: parent.verticalCenter }
-
-            TblIcon {
-                source: "qrc:/tb/eye.svg"
-                size: 16
-                color: legendHover.containsMouse ? Theme.textPrimary : Theme.textSecondary
+                id: transportRow
                 anchors.centerIn: parent
-            }
+                spacing: 2
 
-            MouseArea {
-                id: legendHover
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: eventLegend.visible ? eventLegend.close() : eventLegend.open()
+                ToolbarButton {
+                    objectName: "timelinePreviousEvent"
+                    visible: root.expanded
+                    command: previousEventCommand
+                    enabled: Timeline.hasPreviousEvent
+                    implicitHeight: Theme.timelineCollapsedHeight
+                }
+                ToolbarButton {
+                    objectName: "timelineFrameBack"
+                    visible: root.expanded
+                    command: frameBackCommand
+                    enabled: Timeline.canStepFrame
+                    implicitHeight: Theme.timelineCollapsedHeight
+                }
+                ToolbarButton {
+                    objectName: "timelinePlayPause"
+                    iconName: Timeline.playing ? "player-pause" : "player-play"
+                    text: Timeline.playing ? qsTr("Pause") : qsTr("Play")
+                    implicitHeight: root.expanded ? Theme.timelineCollapsedHeight : Theme.timelineCollapsedHeight - 4
+                    iconSize: Theme.iconM + 2
+                    onClicked: Timeline.togglePlay()
+                    Accessible.description: playCommand.toolTip
+                    background: Rectangle {
+                        radius: Theme.radiusS
+                        color: Theme.bgHover
+                    }
+                }
+                ToolbarButton {
+                    objectName: "timelineFrameForward"
+                    visible: root.expanded
+                    command: frameForwardCommand
+                    enabled: Timeline.canStepFrame
+                    implicitHeight: Theme.timelineCollapsedHeight
+                }
+                ToolbarButton {
+                    objectName: "timelineNextEvent"
+                    visible: root.expanded
+                    command: nextEventCommand
+                    enabled: Timeline.hasNextEvent
+                    implicitHeight: Theme.timelineCollapsedHeight
+                }
+                ToolbarButton {
+                    id: speedButton
+                    objectName: "timelineSpeed"
+                    visible: root.expanded
+                    showText: true
+                    iconSize: 0
+                    text: Timeline.speedText
+                    implicitHeight: Theme.timelineCollapsedHeight
+                    Accessible.name: qsTr("Speed %1").arg(Timeline.speedText)
+                    Accessible.description: qsTr("Slower [, faster ]")
+                    onClicked: speedMenu.open()
+
+                    Menu {
+                        id: speedMenu
+                        objectName: "timelineSpeedMenu"
+                        y: -height - Theme.spaceXs
+                        Repeater {
+                            model: Timeline.speeds
+                            MenuItem {
+                                required property var modelData
+                                text: modelData.label
+                                checkable: true
+                                checked: modelData.current
+                                onTriggered: Timeline.setSpeed(modelData.value)
+                            }
+                        }
+                    }
+                }
+                ToolbarButton {
+                    id: jumpButton
+                    objectName: "timelineJump"
+                    visible: root.expanded
+                    command: jumpCommand
+                    implicitHeight: Theme.timelineCollapsedHeight
+                }
             }
         }
 
-        Popup {
-            id: eventLegend
-            objectName: "timelineEventLegend"
-            x: legendButton.x + legendButton.width - width
-            y: -height - Theme.spaceXs
-            padding: Theme.spaceS
-            closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        Rectangle { width: 1; height: parent.height; color: Theme.border; visible: root.expanded }
 
-            background: Rectangle {
-                color: Theme.surfaceCard
-                border.color: Theme.border
-                radius: Theme.radiusM
+        // ---------------------------------------------------- time
+        Item {
+            id: info
+            width: root.expanded ? Math.round(150 * Theme.scale) : timeLabel.implicitWidth + Theme.spaceM * 2
+            height: parent.height
+
+            Column {
+                anchors { left: parent.left; leftMargin: Theme.spaceM; verticalCenter: parent.verticalCenter }
+                spacing: 2
+
+                Text {
+                    id: timeLabel
+                    objectName: "timelineTime"
+                    text: Timeline.timeText
+                    color: Theme.textPrimary
+                    font.pixelSize: root.expanded ? Theme.fontL : Theme.fontS
+                    font.weight: Font.DemiBold
+                    font.features: { "tnum": 1 }
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: Timeline.playheadText
+                }
+                Text {
+                    objectName: "timelineSubText"
+                    visible: root.expanded
+                    text: Timeline.subText
+                    color: Theme.textTertiary
+                    font.pixelSize: Theme.fontXs
+                }
+            }
+        }
+
+        Rectangle { width: 1; height: parent.height; color: Theme.border }
+
+        // ---------------------------------------------------- scale
+        Item {
+            id: scale
+            objectName: "timelineScale"
+            width: layout.width - transport.width - info.width - right.width - 3
+            height: parent.height
+            clip: true
+
+            Accessible.role: Accessible.Slider
+            Accessible.name: qsTr("Timeline, %1").arg(Timeline.rangeText)
+            Accessible.description: Timeline.playheadText
+            Accessible.focusable: true
+
+            Binding { target: Timeline; property: "scaleWidth"; value: scale.width; when: scale.width > 0 }
+
+            readonly property real bandY: root.expanded ? Math.round(32 * Theme.scale) : Math.round(10 * Theme.scale)
+            readonly property real bandHeight: root.expanded ? Math.round(10 * Theme.scale) : Math.round(6 * Theme.scale)
+
+            MouseArea {
+                anchors.fill: parent
+                acceptedButtons: Qt.LeftButton
+                cursorShape: pressed ? Qt.ClosedHandCursor : Qt.PointingHandCursor
+                preventStealing: true
+                onPressed: (mouse) => Timeline.pressAt(mouse.x)
+                onPositionChanged: (mouse) => Timeline.moveTo(mouse.x)
+                onReleased: (mouse) => Timeline.releaseAt(mouse.x)
+                onWheel: (wheel) => Timeline.zoomAt(wheel.x / scale.width, wheel.angleDelta.y / 120)
             }
 
-            contentItem: Column {
-                spacing: Theme.spaceXs
+            Repeater {
+                objectName: "timelineTicks"
+                model: root.expanded ? Timeline.ticks : []
+                Item {
+                    id: tick
+                    required property var modelData
+                    x: Math.round(modelData.x * scale.width)
+                    width: 1
+                    height: scale.height
 
-                Repeater {
-                    model: EventTypeColors.knownTypes.concat(["_other"])
-                    delegate: Row {
-                        id: legendRow
-                        required property string modelData
-                        objectName: "timelineLegendRow_" + modelData
-                        spacing: Theme.spaceXs
+                    Text {
+                        visible: tick.modelData.major
+                        x: 0
+                        y: Math.round(6 * Theme.scale)
+                        text: tick.modelData.label
+                        color: Theme.textTertiary
+                        font.pixelSize: Theme.fontXs - 1
+                        font.features: { "tnum": 1 }
+                    }
+                    Rectangle {
+                        y: tick.modelData.major ? Math.round(20 * Theme.scale) : Math.round(23 * Theme.scale)
+                        width: 1
+                        height: tick.modelData.major ? Math.round(6 * Theme.scale) : Math.round(3 * Theme.scale)
+                        color: tick.modelData.major ? Theme.borderStrong : Theme.border
+                    }
+                }
+            }
 
-                        Rectangle {
-                            width: 8; height: 8; radius: 4
-                            anchors.verticalCenter: parent.verticalCenter
-                            color: legendRow.modelData === "_other" ? EventTypeColors.fallbackColor
-                                 : EventTypeColors.colorFor(legendRow.modelData)
-                            opacity: root.isEventVisible(legendRow.modelData === "_other" ? "" : legendRow.modelData) ? 1.0 : 0.3
-                        }
+            Repeater {
+                objectName: "timelineCoverage"
+                model: Timeline.coverage
+                Rectangle {
+                    required property var modelData
+                    x: modelData.x * scale.width
+                    width: Math.max(1, modelData.w * scale.width)
+                    y: scale.bandY
+                    height: scale.bandHeight
+                    radius: 2
+                    color: Qt.rgba(Theme.ok.r, Theme.ok.g, Theme.ok.b, 0.35)
+                }
+            }
 
-                        Text {
-                            text: legendRow.modelData === "_other" ? qsTr("Other") : legendRow.modelData
-                            font.pixelSize: Theme.fontXs
-                            color: Theme.textSecondary
-                            anchors.verticalCenter: parent.verticalCenter
-                        }
+            Repeater {
+                objectName: "timelineMarkers"
+                model: root.expanded ? Timeline.markers : []
+                Item {
+                    id: marker
+                    required property var modelData
+                    required property int index
+                    objectName: "timelineMarker_" + index
+                    // A wider hit area than the 3 px mark.
+                    x: Math.round(modelData.x * scale.width) - width / 2
+                    y: Math.round(44 * Theme.scale)
+                    width: Math.round(11 * Theme.scale)
+                    height: Math.round(16 * Theme.scale)
 
-                        TapHandler {
-                            onTapped: root.toggleEventTypeVisible(legendRow.modelData)
-                        }
+                    Accessible.role: Accessible.Button
+                    Accessible.name: modelData.name
+                    Accessible.focusable: true
+                    Accessible.onPressAction: Timeline.seekToMarker(marker.index)
+
+                    Rectangle {
+                        anchors.centerIn: parent
+                        width: marker.modelData.count > 1 ? Math.round(5 * Theme.scale) : Math.round(3 * Theme.scale)
+                        height: Math.round(12 * Theme.scale)
+                        radius: 1
+                        color: marker.modelData.color
+                    }
+                    MouseArea {
+                        id: markerMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: Timeline.seekToMarker(marker.index)
+                    }
+                    UiToolTip {
+                        visible: markerMouse.containsMouse
+                        text: marker.modelData.name
+                    }
+                }
+            }
+
+            Item {
+                id: playhead
+                objectName: "timelinePlayhead"
+                visible: Timeline.playheadVisible
+                x: Math.round(Timeline.playheadX * scale.width)
+                height: scale.height
+
+                Rectangle {
+                    x: -1
+                    width: 2
+                    height: parent.height
+                    color: Theme.accent
+                }
+                // The head: a small downward triangle.
+                Item {
+                    x: -Math.round(5 * Theme.scale)
+                    width: Math.round(10 * Theme.scale)
+                    height: Math.round(7 * Theme.scale)
+                    clip: true
+                    visible: root.expanded
+                    Rectangle {
+                        width: parent.width / Math.SQRT2
+                        height: width
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        y: -height / 2
+                        rotation: 45
+                        color: Theme.accent
                     }
                 }
             }
         }
 
+        Rectangle { width: 1; height: parent.height; color: Theme.border }
+
+        // ---------------------------------------------------- right
         Item {
-            id: liveBadge
-            objectName: "timelineLiveBadge"
-            width: 10
-            height: 10
-            anchors { right: collapseButton.left; rightMargin: Theme.spaceM; verticalCenter: parent.verticalCenter }
+            id: right
+            width: rightRow.width + Theme.spaceM * 2
+            height: parent.height
 
-            RecordingDot { recording: TimelineController.isLive; anchors.centerIn: parent }
+            Row {
+                id: rightRow
+                anchors.centerIn: parent
+                spacing: Theme.spaceS
 
-            MouseArea {
-                anchors.fill: parent
-                anchors.margins: -8
-                cursorShape: Qt.PointingHandCursor
-                onClicked: root.goLive()
+                Rectangle {
+                    objectName: "timelineScope"
+                    visible: root.expanded
+                    anchors.verticalCenter: parent.verticalCenter
+                    height: Math.round(22 * Theme.scale)
+                    width: Math.min(chipRow.implicitWidth + Theme.spaceS * 2, Math.round(160 * Theme.scale))
+                    radius: height / 2
+                    color: Theme.bgHover
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: qsTr("Drives %1").arg(Timeline.scopeText)
+
+                    Row {
+                        id: chipRow
+                        anchors { left: parent.left; leftMargin: Theme.spaceS; verticalCenter: parent.verticalCenter }
+                        spacing: Theme.spaceXs
+                        TblIcon {
+                            anchors.verticalCenter: parent.verticalCenter
+                            source: "qrc:/tb/video.svg"
+                            size: Theme.iconS - 2
+                            color: Theme.textSecondary
+                        }
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: Math.min(implicitWidth, Math.round(130 * Theme.scale))
+                            elide: Text.ElideRight
+                            text: Timeline.scopeText
+                            color: Theme.textSecondary
+                            font.pixelSize: Theme.fontXs
+                        }
+                    }
+                }
+
+                AbstractButton {
+                    id: liveButton
+                    objectName: "timelineLive"
+                    anchors.verticalCenter: parent.verticalCenter
+                    implicitHeight: root.expanded ? Theme.timelineCollapsedHeight : Theme.timelineCollapsedHeight - 6
+                    implicitWidth: liveRow.implicitWidth + Theme.spaceM * 2
+                    hoverEnabled: true
+                    focusPolicy: Qt.TabFocus
+                    text: qsTr("LIVE")
+                    onClicked: Timeline.goLive()
+
+                    Accessible.role: Accessible.Button
+                    Accessible.name: Timeline.live ? qsTr("Live, showing live video") : qsTr("Go live")
+                    Accessible.description: liveCommand.toolTip
+
+                    background: Rectangle {
+                        radius: Theme.radiusS
+                        color: liveButton.hovered ? Theme.bgHover : "transparent"
+                        border.width: liveButton.visualFocus ? 2 : 1
+                        border.color: liveButton.visualFocus ? Theme.focus
+                                    : Timeline.live ? Theme.danger : Theme.borderStrong
+                    }
+                    contentItem: Item {
+                        Row {
+                            id: liveRow
+                            anchors.centerIn: parent
+                            spacing: Theme.spaceXs + 2
+                            Rectangle {
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: 7; height: 7; radius: 3.5
+                                color: liveLabel.color
+                            }
+                            Text {
+                                id: liveLabel
+                                text: liveButton.text
+                                font.pixelSize: Theme.fontS
+                                font.weight: Font.DemiBold
+                                color: Timeline.live ? Theme.danger : Theme.textSecondary
+                            }
+                        }
+                    }
+                    UiToolTip {
+                        visible: liveButton.hovered
+                        text: liveCommand.toolTip
+                    }
+                }
             }
         }
+    }
 
-        Item {
-            id: collapseButton
-            objectName: "timelineCollapseButton"
-            width: 28; height: 28
-            anchors { right: parent.right; rightMargin: Theme.spaceS; verticalCenter: parent.verticalCenter }
+    // ---------------------------------------------------- jump to time
+    Popup {
+        id: jumpPopup
+        objectName: "timelineJumpPopup"
+        parent: root
+        x: Math.min(transport.width - width, Math.max(0, jumpButton.x))
+        y: -height - Theme.spaceXs
+        padding: Theme.spaceM
+        visible: Timeline.jumpOpen
+        onClosed: Timeline.jumpOpen = false
+        onOpened: jumpField.forceActiveFocus()
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
 
-            TblIcon {
-                source: "qrc:/tb/chevron-down.svg"
-                rotation: 180
-                color: collapseHover.containsMouse ? Theme.textPrimary : Theme.textSecondary
-                size: 14
-                anchors.centerIn: parent
+        background: Rectangle {
+            color: Theme.bgRaised
+            border.color: Theme.border
+            radius: Theme.radiusM
+        }
+
+        contentItem: Column {
+            spacing: Theme.spaceS
+            Accessible.role: Accessible.Dialog
+            Accessible.name: qsTr("Jump to time")
+            Text {
+                text: qsTr("Jump to time")
+                color: Theme.textPrimary
+                font.pixelSize: Theme.fontS
+                font.weight: Font.DemiBold
             }
-
-            MouseArea {
-                id: collapseHover
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: OverlayPrefs.timelineOpen = false
+            TextField {
+                id: jumpField
+                objectName: "timelineJumpField"
+                width: Math.round(220 * Theme.scale)
+                placeholderText: qsTr("14:05 or 2026-12-18 14:05")
+                color: Theme.textPrimary
+                placeholderTextColor: Theme.textTertiary
+                font.pixelSize: Theme.fontS
+                Accessible.name: qsTr("Time")
+                onAccepted: if (Timeline.jumpTo(text)) text = ""
+                background: Rectangle {
+                    color: Theme.bgApp
+                    radius: Theme.radiusS
+                    border.color: jumpField.activeFocus ? Theme.focus : Theme.border
+                }
+            }
+            Text {
+                visible: text.length > 0
+                width: jumpField.width
+                wrapMode: Text.WordWrap
+                text: Timeline.jumpError
+                color: Theme.danger
+                font.pixelSize: Theme.fontXs
+                Accessible.role: Accessible.AlertMessage
+                Accessible.name: text
             }
         }
     }

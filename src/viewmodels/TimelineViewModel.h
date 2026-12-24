@@ -64,6 +64,10 @@ class TimelineViewModel : public QObject {
                    NOTIFY stateChanged)
     // Why the last jumpTo() failed, empty when it worked.
     Q_PROPERTY(QString jumpError READ jumpError NOTIFY jumpErrorChanged)
+    // The jump-to-time field is open (T).
+    Q_PROPERTY(bool jumpOpen READ jumpOpen WRITE setJumpOpen NOTIFY jumpOpenChanged)
+    // [{label, value, current}] for the speed menu.
+    Q_PROPERTY(QVariantList speeds READ speeds NOTIFY stateChanged)
 
   public:
     static TimelineViewModel* create(QQmlEngine*, QJSEngine*) {
@@ -134,6 +138,9 @@ class TimelineViewModel : public QObject {
     QStringList selectedCameraIds() const { return m_selected; }
     void setSelectedCameraIds(const QStringList& ids);
     QString jumpError() const { return m_jumpError; }
+    bool jumpOpen() const { return m_jumpOpen; }
+    void setJumpOpen(bool open);
+    QVariantList speeds() const;
 
     qint64 viewStart() const { return m_start; }
     qint64 viewEnd() const { return m_end; }
@@ -149,6 +156,7 @@ class TimelineViewModel : public QObject {
     Q_INVOKABLE void nextEvent();
     Q_INVOKABLE void slower();
     Q_INVOKABLE void faster();
+    Q_INVOKABLE void setSpeed(double speed);
     Q_INVOKABLE void seekToX(double fraction);
     Q_INVOKABLE void seekToMarker(int index);
     // Wheel zoom around a point of the scale; steps > 0 zooms in.
@@ -157,11 +165,14 @@ class TimelineViewModel : public QObject {
     Q_INVOKABLE void pressAt(double px);
     Q_INVOKABLE void moveTo(double px);
     Q_INVOKABLE void releaseAt(double px);
-    // Opens the jump-to-time field (T).
+    // Opens the jump-to-time field (T); jumpTo() closes it when it worked.
     Q_INVOKABLE void requestJump();
     Q_INVOKABLE bool jumpTo(const QString& text);
 
-    // Test seams.
+    // Test seams. The clock stops at the given time; screenshots need it.
+    Q_INVOKABLE void setClockForTest(const QString& isoTime) {
+        setNowForTest(QDateTime::fromString(isoTime, Qt::ISODate));
+    }
     void setNowForTest(const QDateTime& now);
     void setWindowForTest(qint64 start, qint64 end);
     void advanceForTest(int ms) { tick(ms); }
@@ -172,7 +183,7 @@ class TimelineViewModel : public QObject {
     void scaleChanged();
     void eventNavChanged();
     void jumpErrorChanged();
-    void jumpRequested();
+    void jumpOpenChanged();
 
   private:
     qint64 now() const;
@@ -229,4 +240,5 @@ class TimelineViewModel : public QObject {
     QTimer m_ticker;
     QDateTime m_nowOverride;
     QString m_jumpError;
+    bool m_jumpOpen = false;
 };

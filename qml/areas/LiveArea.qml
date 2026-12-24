@@ -67,7 +67,7 @@ AreaLayout {
         id: matrixView
         objectName: "matrixView"
         anchors { left: parent.left; right: parent.right; top: parent.top
-                  bottom: timelineBar.visible ? timelineBar.top : parent.bottom }
+                  bottom: timelineBar.top }
         selectedCameraId: root.cameraPanel ? root.cameraPanel.selectedCameraId : ""
         onCameraTileSelected: (cameraId, cameraName) => {
             if (root.cameraPanel)
@@ -94,11 +94,18 @@ AreaLayout {
     }
 
     /* Drives TimelineController, which every tile and the enlarged view read
-       to choose live video or a recording. */
+       to choose live video or a recording. Ctrl+T collapses it to a strip. */
     TimelineBar {
         id: timelineBar
         objectName: "timelineBar"
-        visible: Shell.timelineVisible
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+    }
+
+    /* The selected camera, or all cameras when none is. */
+    Binding {
+        target: Timeline
+        property: "selectedCameraIds"
+        value: root.cameraPanel && root.cameraPanel.selectedCameraId.length > 0
+               ? [root.cameraPanel.selectedCameraId] : []
     }
 }
