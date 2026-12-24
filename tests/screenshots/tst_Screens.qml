@@ -237,14 +237,17 @@ TestCase {
     }
 
     function test_11_timeline() {
-        const chunk = (id, start, end) => ({ id: id, chunk_index: 0, start_time: start, end_time: end,
-                                             size_bytes: 1, codec: "h264" });
-        const event = (id, type, at) => ({ id: id, event_type: type, occurred_at: at, payload: {} });
-        EmptyBackend.setRouteResponse("/cameras/cam-front/recordings?*", json([
-            chunk("r1", "2026-12-18T11:00:00Z", "2026-12-18T12:50:00Z"),
-            chunk("r2", "2026-12-18T12:56:00Z", null)
-        ]));
-        EmptyBackend.setRouteResponse("/cameras/cam-front/events*", json([
+        const interval = (start, end, open) => ({ start: start, end: end, open: open });
+        const event = (id, type, at) => ({ id: id, camera_id: "cam-front", event_type: type,
+                                           occurred_at: at, payload: {} });
+        EmptyBackend.setRouteResponse("/recordings/coverage?*", json({
+            from: "2026-12-18T09:00:00Z", to: "2026-12-18T18:00:00Z",
+            cameras: [{ camera_id: "cam-front", recording: true, intervals: [
+                interval("2026-12-18T11:00:00Z", "2026-12-18T12:50:00Z", false),
+                interval("2026-12-18T12:56:00Z", "2026-12-18T14:32:07Z", true)
+            ] }]
+        }));
+        EmptyBackend.setRouteResponse("/events?*", json({ next_cursor: null, events: [
             event("e1", "scene_change", "2026-12-18T11:50:00Z"),
             event("e2", "motion_started", "2026-12-18T12:06:00Z"),
             event("e3", "motion_started", "2026-12-18T12:15:00Z"),
@@ -254,7 +257,7 @@ TestCase {
             event("e7", "scene_change", "2026-12-18T13:48:00Z"),
             event("e8", "motion_started", "2026-12-18T14:10:00Z"),
             event("e9", "signal_lost", "2026-12-18T14:21:00Z")
-        ]));
+        ] }));
         Shell.timelineVisible = true;
         Timeline.setClockForTest("2026-12-18T14:32:07Z");
         Timeline.selectedCameraIds = ["cam-front"];
@@ -264,7 +267,7 @@ TestCase {
         compareInThemes(bar, "timeline");
         TimelineController.goLive();
         Timeline.selectedCameraIds = [];
-        EmptyBackend.setRouteResponse("/cameras/cam-front/recordings?*", json([]));
-        EmptyBackend.setRouteResponse("/cameras/cam-front/events*", json([]));
+        EmptyBackend.setRouteResponse("/recordings/coverage?*", json({ cameras: [] }));
+        EmptyBackend.setRouteResponse("/events?*", json({ events: [], next_cursor: null }));
     }
 }
