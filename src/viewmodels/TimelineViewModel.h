@@ -7,6 +7,7 @@
 #include <QColor>
 #include <QDateTime>
 #include <QHash>
+#include <QJsonObject>
 #include <QObject>
 #include <QPointer>
 #include <QStringList>
@@ -202,6 +203,9 @@ class TimelineViewModel : public QObject {
     void rebuildMarkers();
     void scheduleFetch();
     void fetch();
+    void applyCoverage(const QJsonObject& root);
+    void fetchDailyCoverage(BackendClient* client, int generation);
+    static bool usesDailyCoverage(qint64 span);
     void fetchEvents(BackendClient* client, const QString& query, int generation,
                      const QString& cursor, int pagesLeft);
     void refetchIfNeeded();
@@ -236,6 +240,7 @@ class TimelineViewModel : public QObject {
     qint64 m_fetchFrom = 0;
     qint64 m_fetchTo = 0;
     QStringList m_fetchedCameras;
+    bool m_fetchedDaily = false;
     QString m_fetchedSite;
     int m_generation = 0;
     QTimer m_fetchDelay;

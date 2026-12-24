@@ -333,17 +333,33 @@ class TestTimelineViewModel : public QObject {
         QCOMPARE(m_vm->coverage().size(), 1);
         QTRY_COMPARE_WITH_TIMEOUT(m_vm->scopeText(), QStringLiteral("Front Door"), 5000);
 
-        // Events come from the inbox call for the driven cameras, never per camera.
-        QStringList paths;
-        bool done = false;
-        client->get("/__fake/requests", this, [&](QRestReply& reply) {
-            for (const QJsonValue& v : reply.readJson()->array())
-                paths << v["path"].toString();
-            done = true;
-        });
-        QTRY_VERIFY_WITH_TIMEOUT(done, 5000);
-        QVERIFY(paths.filter(QRegularExpression("^/cameras/[^/]+/events")).isEmpty());
+        // Coverage and events come from one call each for the driven
+        // cameras, never one per camera.
+        auto requests = [&]() {
+            QStringList paths;
+            bool done = false;
+            client->get("/__fake/requests", this, [&](QRestReply& reply) {
+                for (const QJsonValue& v : reply.readJson()->array())
+                    paths << v["path"].toString();
+                done = true;
+            });
+            [&]() { QTRY_VERIFY_WITH_TIMEOUT(done, 5000); }();
+            return paths;
+        };
+        QStringList paths = requests();
+        QVERIFY(paths.filter(QRegularExpression("^/cameras/[^/]+/(events|recordings)")).isEmpty());
         QVERIFY(!paths.filter("/events?camera_id=cam-front&from=").isEmpty());
+        QVERIFY(!paths.filter("/recordings/coverage?camera_id=cam-front&from=").isEmpty());
+        QVERIFY(paths.filter("/recordings/daily-summary").isEmpty());
+
+        // Past 7 days the scale shows each day's sessions: today's three
+        // spans and the sessions 9 and 12 days ago.
+        m_vm->setSelectedCameraIds({"cam-front", "cam-yard"});
+        const qint64 nowMs = QDateTime::currentMSecsSinceEpoch();
+        m_vm->setWindowForTest(nowMs - 14 * 24 * 3600 * 1000LL, nowMs);
+        QTRY_COMPARE_WITH_TIMEOUT(m_vm->coverage().size(), 5, 5000);
+        paths = requests();
+        QVERIFY(!paths.filter("/recordings/daily-summary?camera_ids=cam-front,cam-yard&from=").isEmpty());
     }
 };
 
