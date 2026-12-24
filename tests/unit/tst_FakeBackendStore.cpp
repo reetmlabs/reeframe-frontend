@@ -122,6 +122,26 @@ class TestFakeBackendStore : public QObject {
         QCOMPARE(call("GET", "/cameras/cam-yard/events", 200).array().size(), 9);
     }
 
+    void eventsInboxFollowsCamerasRangeAndPages() {
+        start("operator");
+        auto since = [](int secondsAgo) {
+            return QUrl::toPercentEncoding(
+                QDateTime::currentDateTimeUtc().addSecs(-secondsAgo).toString(Qt::ISODate));
+        };
+        const QByteArray range = "&from=" + since(2500) + "&to=" + since(1000);
+        const QJsonArray ranged = call("GET", "/events?camera_id=cam-yard" + range, 200)["events"].toArray();
+        QCOMPARE(ranged.size(), 2);
+        QCOMPARE(ranged.at(0)["camera_id"].toString(), QStringLiteral("cam-yard"));
+        const QJsonObject first = call("GET", "/events?camera_id=cam-yard&limit=4", 200).object();
+        QCOMPARE(first["events"].toArray().size(), 4);
+        const QString cursor = first["next_cursor"].toString();
+        QVERIFY(!cursor.isEmpty());
+        const QJsonObject last =
+            call("GET", "/events?camera_id=cam-yard&limit=8&cursor=" + cursor.toUtf8(), 200).object();
+        QCOMPARE(last["events"].toArray().size(), 5);
+        QVERIFY(last["next_cursor"].isNull());
+    }
+
     void eventsAreAcknowledgedOnce() {
         start("operator");
         QJsonObject e = call("GET", "/events?acknowledged=false", 200)["events"][0].toObject();

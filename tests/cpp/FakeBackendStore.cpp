@@ -321,7 +321,7 @@ FakeBackendStore::Response FakeBackendStore::handleEvents(const QStringList& par
     for (auto it = m_events.cbegin(); it != m_events.cend(); ++it) {
         if (!cameras.isEmpty() && !cameras.contains(it.key()))
             continue;
-        for (const QJsonValue& v : *it) {
+        for (const QJsonValue& v : inRange(*it, query, "occurred_at", "occurred_at")) {
             QJsonObject e = v.toObject();
             e["camera_id"] = it.key();
             if (!e.contains("acknowledgement"))
@@ -335,10 +335,16 @@ FakeBackendStore::Response FakeBackendStore::handleEvents(const QStringList& par
     std::sort(all.begin(), all.end(), [](const QJsonObject& a, const QJsonObject& b) {
         return a["occurred_at"].toString() > b["occurred_at"].toString();
     });
+    // Pages of limit events, 50 by default and 200 at most; the cursor is an offset.
+    const int limit = std::clamp(query.value("limit", "50").toInt(), 1, 200);
+    const int offset = std::max(0, query.value("cursor").toInt());
     QJsonArray page;
-    for (const QJsonObject& e : all)
-        page.append(e);
-    return json(200, QJsonObject{{"events", page}, {"next_cursor", QJsonValue::Null}});
+    for (int i = offset; i < std::min<int>(all.size(), offset + limit); ++i)
+        page.append(all.at(i));
+    const int next = offset + limit;
+    return json(200, QJsonObject{{"events", page},
+                                 {"next_cursor", next < all.size() ? QJsonValue(QString::number(next))
+                                                                   : QJsonValue::Null}});
 }
 
 FakeBackendStore::Response FakeBackendStore::handleAudit(const QByteArray& method,
