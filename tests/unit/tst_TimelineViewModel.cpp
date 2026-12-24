@@ -12,6 +12,9 @@
 #include "TimelineController.h"
 #include "TimelineViewModel.h"
 
+#include <QJsonArray>
+#include <QRegularExpression>
+#include <QRestReply>
 #include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTest>
@@ -329,6 +332,18 @@ class TestTimelineViewModel : public QObject {
         QTRY_COMPARE_WITH_TIMEOUT(m_vm->markers().size(), 2, 5000);
         QCOMPARE(m_vm->coverage().size(), 1);
         QTRY_COMPARE_WITH_TIMEOUT(m_vm->scopeText(), QStringLiteral("Front Door"), 5000);
+
+        // Events come from the inbox call for the driven cameras, never per camera.
+        QStringList paths;
+        bool done = false;
+        client->get("/__fake/requests", this, [&](QRestReply& reply) {
+            for (const QJsonValue& v : reply.readJson()->array())
+                paths << v["path"].toString();
+            done = true;
+        });
+        QTRY_VERIFY_WITH_TIMEOUT(done, 5000);
+        QVERIFY(paths.filter(QRegularExpression("^/cameras/[^/]+/events")).isEmpty());
+        QVERIFY(!paths.filter("/events?camera_id=cam-front&from=").isEmpty());
     }
 };
 

@@ -14,6 +14,7 @@
 #include <QVariantList>
 #include <QtQml/qqmlregistration.h>
 
+class BackendClient;
 class CameraModel;
 class CommandRegistry;
 class SiteManager;
@@ -201,6 +202,8 @@ class TimelineViewModel : public QObject {
     void rebuildMarkers();
     void scheduleFetch();
     void fetch();
+    void fetchEvents(BackendClient* client, const QString& query, int generation,
+                     const QString& cursor, int pagesLeft);
     void refetchIfNeeded();
     const Event* neighbourEvent(int direction) const;
 
@@ -229,6 +232,7 @@ class TimelineViewModel : public QObject {
     // Loaded data per camera, for the range m_fetchFrom..m_fetchTo.
     QHash<QString, QList<Span>> m_recordings;
     QHash<QString, QList<Event>> m_events;
+    QHash<QString, QList<Event>> m_pendingEvents;
     qint64 m_fetchFrom = 0;
     qint64 m_fetchTo = 0;
     QStringList m_fetchedCameras;

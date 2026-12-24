@@ -12,12 +12,15 @@
 
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QPointer>
 #include <QRegularExpression>
 #include <QRestReply>
+#include <QSet>
 #include <QUrl>
 #include <QVariantMap>
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace {
 
@@ -40,6 +43,9 @@ constexpr double kZoomPerStep = 1.25;
 constexpr qint64 kLiveEdgeMs = 2 * kSecond;
 // Event navigation skips events this close to the playhead.
 constexpr qint64 kEventSlackMs = 500;
+// Events load in pages of kEventPageSize, at most kMaxEventPages of them.
+constexpr int kEventPageSize = 200;
+constexpr int kMaxEventPages = 10;
 
 qint64 parseTime(const QJsonValue& v) {
     if (!v.isString())
@@ -808,23 +814,46 @@ void TimelineViewModel::fetch() {
                         m_recordings.insert(id, mergeSpans(spans));
                         rebuildScale();
                     });
-        client->get(QStringLiteral("/cameras/%1/events?%2").arg(id, range), this,
-                    [this, id, generation](QRestReply& reply) {
-                        if (generation != m_generation || !reply.isSuccess())
-                            return;
-                        const auto doc = reply.readJson();
-                        if (!doc || !doc->isArray())
-                            return;
-                        QList<Event> events;
-                        for (const QJsonValue& v : doc->array()) {
-                            const QJsonObject o = v.toObject();
-                            const qint64 at = parseTime(o["occurred_at"]);
-                            if (at > 0)
-                                events.append({at, o["event_type"].toString(), id});
-                        }
-                        m_events.insert(id, events);
-                        rebuildScale();
-                        emit eventNavChanged();
-                    });
     }
+    // With every camera of the site driven, the camera filter is left out so
+    // the request stays short on a big site.
+    const bool allCameras = !m_cameras || cameras.size() == m_cameras->rowCount();
+    m_pendingEvents.clear();
+    fetchEvents(client, allCameras ? range : QStringLiteral("camera_id=%1&%2").arg(cameras.join(','), range),
+                generation, QString(), kMaxEventPages);
+}
+
+// The events of the driven cameras from one paged call, newest first. Events
+// of other cameras and system events about no camera are dropped.
+void TimelineViewModel::fetchEvents(BackendClient* client, const QString& query, int generation,
+                                    const QString& cursor, int pagesLeft) {
+    QString path = QStringLiteral("/events?%1&limit=%2").arg(query).arg(kEventPageSize);
+    if (!cursor.isEmpty())
+        path += QStringLiteral("&cursor=") + QString(QUrl::toPercentEncoding(cursor));
+    QPointer<BackendClient> guard(client);
+    client->get(path, this, [this, guard, query, generation, pagesLeft](QRestReply& reply) {
+        if (generation != m_generation || !reply.isSuccess())
+            return;
+        const auto doc = reply.readJson();
+        if (!doc || !doc->isObject())
+            return;
+        const QJsonObject root = doc->object();
+        const QSet<QString> driven(m_fetchedCameras.cbegin(), m_fetchedCameras.cend());
+        for (const QJsonValue& v : root["events"].toArray()) {
+            const QJsonObject o = v.toObject();
+            const QString id = o["camera_id"].toString();
+            const qint64 at = parseTime(o["occurred_at"]);
+            if (at > 0 && driven.contains(id))
+                m_pendingEvents[id].append({at, o["event_type"].toString(), id});
+        }
+        const QString next = root["next_cursor"].toString();
+        // Past the last page allowed the oldest events of the range stay out.
+        if (!next.isEmpty() && pagesLeft > 1 && guard) {
+            fetchEvents(guard, query, generation, next, pagesLeft - 1);
+            return;
+        }
+        m_events = std::exchange(m_pendingEvents, {});
+        rebuildScale();
+        emit eventNavChanged();
+    });
 }
