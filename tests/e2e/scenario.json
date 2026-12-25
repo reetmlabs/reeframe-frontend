@@ -2,6 +2,14 @@
   "user": { "username": "admin", "password": "e2e-password" },
   "health": { "version": "0.4.0-e2e" },
   "settings": [ { "key": "recordings.retention_days", "value": 14 } ],
+  "coordinator": {
+    "community_site_limit": 2,
+    "sites": [
+      { "be_id": "site-hq", "name": "Head office", "be_url": "" },
+      { "be_id": "site-depot", "name": "Depot East", "be_url": "" },
+      { "be_id": "site-warehouse", "name": "Warehouse site", "be_url": "" }
+    ]
+  },
   "collections": {
     "/cameras": [
       { "id": "cam-front", "name": "Front Door", "location": "Entrance",

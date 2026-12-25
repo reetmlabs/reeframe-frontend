@@ -23,6 +23,10 @@
 // /system/health is built from the cameras, /system/logs from the scenario's
 // logs; /events and its acknowledge routes cover every camera's events; PTZ
 // commands answer 501, like the real backend today.
+// With a "coordinator" section the same server also answers as a Coordinator:
+// /login, /refresh, GET /me/sites, POST /sites and POST /me/sites/{id}/token.
+// Like Community, sites past community_site_limit (by order) are marked
+// pro_required, cannot get a token, and registering another is refused.
 // Like the real backend, it answers 401 to requests without a token it issued.
 class FakeBackendStore {
   public:
@@ -45,6 +49,10 @@ class FakeBackendStore {
   private:
     Response handleAuth(const QString& path, const QJsonObject& body);
     Response handleSignedInAuth(const QString& path);
+    Response handleCoordinator(const QByteArray& method, const QStringList& parts,
+                               const QJsonObject& body);
+    Response coordinatorLogin(const QString& path, const QJsonObject& body);
+    bool siteProRequired(int index) const;
     Response handleAudit(const QByteArray& method, const QString& path,
                          const QHash<QString, QString>& query, const QJsonObject& body);
     Response handleRoles(const QByteArray& method, const QString& path);
@@ -99,6 +107,9 @@ class FakeBackendStore {
     QHash<QString, QJsonArray> m_events;
     QHash<QString, QJsonObject> m_runDetails;
     QHash<QString, QJsonObject> m_exportJobs;
+    bool m_coordinator = false;
+    QJsonArray m_coordinatorSites;
+    int m_communitySiteLimit = 2;
     QJsonArray m_requests;
     QSet<QString> m_issuedTokenSet;
     int m_idCounter = 0;

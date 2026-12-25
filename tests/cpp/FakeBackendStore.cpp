@@ -54,6 +54,10 @@ bool FakeBackendStore::load(const QString& scenarioPath, QString* error) {
     m_logs = root["logs"].toArray();
     m_health = root["health"].toObject();
     m_settings = root["settings"].toArray();
+    m_coordinator = root.contains("coordinator");
+    const QJsonObject coordinator = root["coordinator"].toObject();
+    m_coordinatorSites = coordinator["sites"].toArray();
+    m_communitySiteLimit = coordinator.value("community_site_limit").toInt(2);
 
     const QJsonObject collections = root["collections"].toObject();
     for (auto it = collections.begin(); it != collections.end(); ++it)
@@ -98,6 +102,8 @@ FakeBackendStore::Response FakeBackendStore::handle(const QByteArray& method,
     const bool signedInAuth = path == "/auth/me" || path == "/auth/logout";
     if (parts.value(0) == "auth" && !signedInAuth)
         return handleAuth(path, body);
+    if (m_coordinator && method == "POST" && (path == "/login" || path == "/refresh"))
+        return coordinatorLogin(path, body);
     if (parts.value(0) == "__fake" && parts.value(1) == "exports")
         return {200, QByteArray("fake mp4 export data\n"), "video/mp4"};
     const QByteArray bearer = "Bearer ";
@@ -106,6 +112,8 @@ FakeBackendStore::Response FakeBackendStore::handle(const QByteArray& method,
         return json(401, QJsonObject{{"error", "missing or invalid token"}});
     if (signedInAuth)
         return handleSignedInAuth(path);
+    if (m_coordinator && (parts.value(0) == "sites" || path.startsWith("/me/sites")))
+        return handleCoordinator(method, parts, body);
     if (parts.value(0) == "audit")
         return handleAudit(method, path, query, body);
     if (path == "/restream/credentials")
@@ -150,6 +158,68 @@ FakeBackendStore::Response FakeBackendStore::handleAuth(const QString& path,
     return json(200, QJsonObject{{"access_token", issueToken()},
                                  {"refresh_token", "refresh-" + QString::number(m_issuedTokens)},
                                  {"user", QJsonObject{{"username", m_username}, {"role", m_role}}}});
+}
+
+FakeBackendStore::Response FakeBackendStore::coordinatorLogin(const QString& path,
+                                                              const QJsonObject& body) {
+    if (path == "/login" && (body["username"].toString() != m_username ||
+                             body["password"].toString() != m_password))
+        return json(401, QJsonObject{{"error", "invalid username or password"}});
+    return json(200, QJsonObject{{"access_token", issueToken()},
+                                 {"refresh_token", "refresh-" + QString::number(m_issuedTokens)}});
+}
+
+bool FakeBackendStore::siteProRequired(int index) const {
+    return index >= m_communitySiteLimit;
+}
+
+FakeBackendStore::Response FakeBackendStore::handleCoordinator(const QByteArray& method,
+                                                               const QStringList& parts,
+                                                               const QJsonObject& body) {
+    const QString communityLimit =
+        QStringLiteral("Community supports up to %1 sites").arg(m_communitySiteLimit);
+    // GET /me/sites
+    if (method == "GET" && parts == QStringList{"me", "sites"}) {
+        QJsonArray sites;
+        for (int i = 0; i < m_coordinatorSites.size(); ++i) {
+            QJsonObject site = m_coordinatorSites.at(i).toObject();
+            if (site["be_url"].toString().isEmpty())
+                site["be_url"] = m_baseUrl;
+            site["online"] = true;
+            site["pro_required"] = siteProRequired(i);
+            sites.append(site);
+        }
+        return json(200, sites);
+    }
+    // POST /me/sites/{be_id}/token
+    if (method == "POST" && parts.size() == 4 && parts.value(3) == "token") {
+        for (int i = 0; i < m_coordinatorSites.size(); ++i) {
+            if (m_coordinatorSites.at(i)["be_id"].toString() != parts.value(2))
+                continue;
+            if (siteProRequired(i))
+                return proRequired("multi_site", communityLimit);
+            return json(200,
+                        QJsonObject{{"access_token", issueToken()},
+                                    {"user", QJsonObject{{"username", m_username},
+                                                         {"role", m_role}}}});
+        }
+        return notFound();
+    }
+    // POST /sites, admins only
+    if (method == "POST" && parts == QStringList{"sites"}) {
+        if (m_role != "admin")
+            return json(403, QJsonObject{{"error", "admin only"}});
+        if (body["be_url"].toString().trimmed().isEmpty())
+            return json(400, QJsonObject{{"error", "be_url must not be empty"}});
+        if (m_coordinatorSites.size() >= m_communitySiteLimit)
+            return proRequired("multi_site", communityLimit);
+        const QJsonObject site{{"be_id", nextId("site")},
+                               {"name", body["name"].toString()},
+                               {"be_url", body["be_url"].toString()}};
+        m_coordinatorSites.append(site);
+        return json(200, site);
+    }
+    return notFound();
 }
 
 QStringList FakeBackendStore::permissionsFor(const QString& role) {
@@ -201,7 +271,8 @@ FakeBackendStore::Response FakeBackendStore::forbidden(const QString& permission
 FakeBackendStore::Response FakeBackendStore::proRequired(const QString& feature,
                                                          const QString& message) {
     return json(403, QJsonObject{{"code", "pro_required"}, {"message", message},
-                                 {"feature", feature}});
+                                 {"feature", feature},
+                                 {"learn_more_url", "https://reeframe.com/pro"}});
 }
 
 FakeBackendStore::Response FakeBackendStore::handleRoles(const QByteArray& method,

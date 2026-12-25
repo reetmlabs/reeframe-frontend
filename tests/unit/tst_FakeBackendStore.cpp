@@ -142,6 +142,61 @@ class TestFakeBackendStore : public QObject {
         QVERIFY(last["next_cursor"].isNull());
     }
 
+    void coordinatorMarksSitesPastTheLimitAndRefusesAThird() {
+        start("admin");
+        const QJsonArray sites = call("GET", "/me/sites", 200).array();
+        QCOMPARE(sites.size(), 3);
+        QCOMPARE(sites.at(0)["pro_required"].toBool(), false);
+        QCOMPARE(sites.at(1)["pro_required"].toBool(), false);
+        QCOMPARE(sites.at(2)["name"].toString(), QStringLiteral("Warehouse site"));
+        QCOMPARE(sites.at(2)["pro_required"].toBool(), true);
+
+        call("POST", "/me/sites/site-hq/token", 200);
+        QCOMPARE(call("POST", "/me/sites/site-warehouse/token", 403)["code"].toString(),
+                 QStringLiteral("pro_required"));
+
+        const QJsonObject refused =
+            call("POST", "/sites", 403,
+                 QJsonObject{{"name", "Yard"}, {"be_url", "https://yard.example"}}).object();
+        QCOMPARE(refused["code"].toString(), QStringLiteral("pro_required"));
+        QCOMPARE(refused["feature"].toString(), QStringLiteral("multi_site"));
+        QCOMPARE(refused["message"].toString(), QStringLiteral("Community supports up to 2 sites"));
+        QCOMPARE(refused["learn_more_url"].toString(), QStringLiteral("https://reeframe.com/pro"));
+        call("POST", "/sites", 400, QJsonObject{{"name", "Yard"}, {"be_url", " "}});
+        QCOMPARE(call("GET", "/me/sites", 200).array().size(), 3);
+
+        const QJsonObject login{{"username", "admin"}, {"password", "e2e-password"}};
+        const auto r = m_store.handle("POST", "/login", QJsonDocument(login).toJson(), {});
+        QCOMPARE(r.status, 200);
+        QVERIFY(!QJsonDocument::fromJson(r.body)["access_token"].toString().isEmpty());
+    }
+
+    void coordinatorRegistersASiteBelowTheLimit() {
+        start("admin");
+        QFile f(QFINDTESTDATA("../e2e/scenario.json"));
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        QJsonObject root = QJsonDocument::fromJson(f.readAll()).object();
+        QJsonObject coordinator = root["coordinator"].toObject();
+        coordinator["community_site_limit"] = 5;
+        root["coordinator"] = coordinator;
+        const QString copy = m_dir.filePath("roomy.json");
+        QFile out(copy);
+        QVERIFY(out.open(QIODevice::WriteOnly));
+        out.write(QJsonDocument(root).toJson());
+        out.close();
+        QString error;
+        QVERIFY2(m_store.load(copy, &error), qPrintable(error));
+
+        const QJsonObject site =
+            call("POST", "/sites", 200,
+                 QJsonObject{{"name", "Yard"}, {"be_url", "https://yard.example"}}).object();
+        QVERIFY(!site["be_id"].toString().isEmpty());
+        const QJsonArray sites = call("GET", "/me/sites", 200).array();
+        QCOMPARE(sites.size(), 4);
+        QCOMPARE(sites.at(3)["be_url"].toString(), QStringLiteral("https://yard.example"));
+        QCOMPARE(sites.at(2)["pro_required"].toBool(), false);
+    }
+
     void coverageMergesChunksOfSeveralCameras() {
         start("operator");
         auto since = [](qint64 secondsAgo) {
