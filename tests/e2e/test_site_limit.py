@@ -8,17 +8,7 @@ from reeframe_e2e import flows
 
 
 def sign_in_to_coordinator(app, backend):
-    flows.go_to(app, "Sites")
-    app.find("list item", "Coordinators").click()
-    app.button("+ Add Coordinator").click()
-    dialog = app.find("dialog")
-    app.field("Coordinator URL", within=dialog).type(backend.url)
-    app.button("Add", within=dialog).click()
-    # The Coordinator sign-in opens by itself once the connection exists.
-    app.field("Username").type("admin")
-    app.password_field().type("e2e-password")
-    app.button("Sign In").click()
-    app.wait_gone("password text", timeout=10)
+    flows.sign_in_to_coordinator(app, backend.url)
     app.find("list item", "Sites").click()
     app.find("list item", "Head office", timeout=10)
 

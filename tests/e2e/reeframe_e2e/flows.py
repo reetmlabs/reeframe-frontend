@@ -28,6 +28,21 @@ def sign_in(app, username, password):
     app.wait_gone("password text", timeout=10)
 
 
+def sign_in_to_coordinator(app, url):
+    """Starts Coordinator mode at url and signs in as the scenario's admin."""
+    go_to(app, "Sites")
+    app.find("list item", "Coordinator").click()
+    app.button("+ Add Coordinator").click()
+    dialog = app.find("dialog")
+    app.field("Coordinator URL", within=dialog).type(url)
+    app.button("Add", within=dialog).click()
+    # The Coordinator sign-in opens by itself once the connection exists.
+    app.field("Username").type("admin")
+    app.password_field().type("e2e-password")
+    app.button("Sign In").click()
+    app.wait_gone("password text", timeout=10)
+
+
 def open_pipelines(app):
     """Opens the pipeline list in Automation."""
     go_to(app, "Automation")

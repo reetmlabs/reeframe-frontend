@@ -28,6 +28,21 @@ def backend():
     server.stop()
 
 
+@pytest.fixture
+def make_backend():
+    """Starts more fake backends, e.g. another endpoint or another site."""
+    started = []
+
+    def make(*args):
+        server = FakeBackend(args=args)
+        started.append(server)
+        return server
+
+    yield make
+    for server in started:
+        server.stop()
+
+
 class Session:
     """The app process of one test, which a test can restart with the same HOME."""
 

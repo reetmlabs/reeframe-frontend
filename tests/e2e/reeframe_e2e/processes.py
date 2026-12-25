@@ -21,9 +21,11 @@ def build_dir():
 
 
 class FakeBackend:
-    def __init__(self, scenario=HERE / "scenario.json"):
+    """args go to the fake backend, e.g. ("--deployment-id", "dep-other")."""
+
+    def __init__(self, scenario=HERE / "scenario.json", args=()):
         self.proc = subprocess.Popen(
-            [str(build_dir() / "reeframe-fe-fakebackend"), "--scenario", str(scenario)],
+            [str(build_dir() / "reeframe-fe-fakebackend"), "--scenario", str(scenario), *args],
             stdout=subprocess.PIPE,
             text=True,
         )
