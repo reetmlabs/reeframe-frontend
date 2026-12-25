@@ -258,6 +258,7 @@ Rectangle {
                     Checkbox {
                         id: separateCheckbox
                         objectName: "recordingsPanelSeparateCheckbox"
+                        Accessible.name: separateLabel.text
                         checked: root.separateSelection
                         anchors.verticalCenter: parent.verticalCenter
                         onToggled: (v) => {
@@ -270,6 +271,7 @@ Rectangle {
                     }
 
                     Text {
+                        id: separateLabel
                         text: qsTr("Select camera separately")
                         font.pixelSize: Theme.fontXs
                         color: Theme.textSecondary

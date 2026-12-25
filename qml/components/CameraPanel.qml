@@ -420,6 +420,7 @@ Rectangle {
                        selecting, so normal browsing keeps its usual layout. */
                     Checkbox {
                         id: rowCheckbox
+                        Accessible.name: qsTr("Select %1").arg(row.cameraName)
                         visible: root.selectionMode
                         checked: root.isSelected(row.cameraId)
                         anchors { left: parent.left; leftMargin: Theme.spaceS; verticalCenter: parent.verticalCenter }
