@@ -78,3 +78,29 @@ def test_an_endpoint_that_cannot_be_verified_is_refused(app, backend, make_backe
     app.button("Add", within=dialog).click()
     notice = app.find("alert", "Can't verify", contains=True, within=dialog, timeout=10)
     assert silent.url in notice.name
+
+
+def test_sign_out_only_signs_this_app_out(app, backend):
+    flows.sign_in_to_coordinator(app, backend.url)
+    app.button("Sign out").click()
+    app.button("Sign in")
+    # POST /logout would sign out every device of the user.
+    assert not backend.requests("POST", "/logout")
+
+
+def test_signing_out_on_all_devices_asks_first(app, backend):
+    flows.sign_in_to_coordinator(app, backend.url)
+    app.button("Sign out on all devices…").click()
+    dialog = app.find("dialog")
+    app.find("heading", "Sign out on all devices?", within=dialog)
+    text = app.find("label", "every device", contains=True, within=dialog)
+    assert "this one included" in text.name
+    app.button("Cancel", within=dialog).click()
+    app.wait_gone("heading", "Sign out on all devices?")
+    assert not backend.requests("POST", "/logout")
+
+    app.button("Sign out on all devices…").click()
+    app.button("Sign out everywhere", within=app.find("dialog")).click()
+    app.wait_gone("heading", "Sign out on all devices?", timeout=10)
+    assert backend.requests("POST", "/logout")
+    app.button("Sign in")

@@ -95,3 +95,32 @@ def test_in_coordinator_mode_the_coordinator_decides(app, backend):
     app.find(name="Front Door · Depot East", contains=True, within=matrix(app))
     assert not app.exists("label", LABEL)
     assert not app.exists("list item", "Front Door, Warehouse site")
+
+
+def test_another_sites_tile_enlarges_and_shows_that_sites_recordings(app, backend, make_backend):
+    head, depot = direct_sites(app, backend, make_backend)
+    place(app, "Front Door", "Head office")
+    place(app, "Depot Front Door", "Depot East")
+    tile = app.find("grouping", "Depot Front Door", within=matrix(app))
+    app.button("Expand", within=tile).click()
+    app.find("heading", "Depot Front Door · Depot East")
+    # Its recordings come from its own site, by that site's camera id.
+    app.button("Recordings").click()
+    app.wait_until(lambda: depot.requests("GET", "/cameras/cam-front/recordings"),
+                   message="the camera's own site was asked for its recordings")
+    app.button("Minimize").click()
+    app.wait_gone("heading", "Depot Front Door · Depot East")
+
+
+def test_the_status_bar_sums_up_the_sites_of_the_layout(app, backend, make_backend):
+    direct_sites(app, backend, make_backend)
+    place(app, "Front Door", "Head office")
+    place(app, "Depot Front Door", "Depot East")
+    item = app.find("push button", "2 sites in this layout", contains=True)
+    item.click()
+    popup = app.find("dialog")
+    app.find("heading", "Sites in this layout", within=popup)
+    app.find("list item", "Head office: Signed in as admin", within=popup)
+    app.find("list item", "Depot East: Signed in as admin", within=popup)
+    app.button("Close", within=popup).click()
+    app.wait_gone("heading", "Sites in this layout")
