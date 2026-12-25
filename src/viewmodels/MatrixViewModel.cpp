@@ -3,6 +3,8 @@
 
 #include "MatrixViewModel.h"
 #include "CameraModel.h"
+#include "MultiSiteViewModel.h"
+#include "SiteCameraDirectory.h"
 #include "TileLayoutModel.h"
 
 #include <QTimer>
@@ -16,7 +18,11 @@ const QList<int> kCameraRoles = {MatrixViewModel::HasCameraRole,
                                  MatrixViewModel::CameraLocationRole,
                                  MatrixViewModel::CameraRecordingRole,
                                  MatrixViewModel::RestreamUrlRole,
-                                 MatrixViewModel::AwaitingRestreamRole};
+                                 MatrixViewModel::AwaitingRestreamRole,
+                                 MatrixViewModel::OtherSiteRole,
+                                 MatrixViewModel::SiteNameRole};
+
+constexpr QChar kKeySeparator(0x1f);
 
 } // namespace
 
@@ -53,9 +59,13 @@ void MatrixViewModel::setCameras(CameraModel* cameras) {
     if (cameras) {
         m_cameraConnections = {
             connect(cameras, &CameraModel::restreamStateChanged, this,
-                    &MatrixViewModel::onRestreamStateChanged),
+                    [this](const QString& cameraId, const QString&, bool sub) {
+                        onRestreamStateChanged(cameraId, sub);
+                    }),
             connect(cameras, &CameraModel::restreamStartFailed, this,
-                    &MatrixViewModel::onRestreamStartFailed),
+                    [this](const QString& cameraId, bool sub) {
+                        onRestreamStartFailed(cameraId, sub);
+                    }),
             connect(cameras, &CameraModel::recordingStateChanged, this,
                     [this](const QString& cameraId, bool) {
                         emitCameraRows(cameraId, {CameraRecordingRole});
@@ -70,26 +80,61 @@ void MatrixViewModel::setCameras(CameraModel* cameras) {
     emit camerasChanged();
 }
 
+void MatrixViewModel::setSiteCameras(SiteCameraDirectory* siteCameras) {
+    if (m_siteCameras == siteCameras)
+        return;
+    for (const auto& connection : std::as_const(m_siteCameraConnections))
+        disconnect(connection);
+    m_siteCameraConnections.clear();
+    m_siteCameras = siteCameras;
+    if (siteCameras) {
+        m_siteCameraConnections = {
+            connect(siteCameras, &SiteCameraDirectory::restreamStateChanged, this,
+                    [this](const QString& siteId, const QString& cameraId, const QString&,
+                           bool sub) { onRestreamStateChanged(keyFor(siteId, cameraId), sub); }),
+            connect(siteCameras, &SiteCameraDirectory::restreamStartFailed, this,
+                    [this](const QString& siteId, const QString& cameraId, bool sub) {
+                        onRestreamStartFailed(keyFor(siteId, cameraId), sub);
+                    }),
+            connect(siteCameras, &SiteCameraDirectory::camerasChanged, this,
+                    &MatrixViewModel::onSiteCamerasChanged),
+            connect(siteCameras, &SiteCameraDirectory::backendRecovered, this,
+                    [this](const QString& siteId) {
+                        for (int row = 0; row < rowCount(); ++row)
+                            if (index(row, 0).data(TileLayoutModel::TileSiteIdRole) == siteId)
+                                startStreamOfRow(row);
+                    }),
+        };
+        onCamerasReset();
+    }
+    emit camerasChanged();
+}
+
 QVariant MatrixViewModel::data(const QModelIndex& index, int role) const {
     if (role < HasCameraRole)
         return QIdentityProxyModel::data(index, role);
     const QString cameraId = QIdentityProxyModel::data(index, TileLayoutModel::TileCameraIdRole)
                                  .toString();
+    const QString siteId = QIdentityProxyModel::data(index, TileLayoutModel::TileSiteIdRole)
+                               .toString();
+    const QString key = keyFor(siteId, cameraId);
     switch (role) {
     case HasCameraRole:
         return !cameraId.isEmpty();
+    case OtherSiteRole:
+        return !cameraId.isEmpty() && isOtherSite(siteId);
     case AwaitingRestreamRole: {
-        const auto it = m_retries.constFind(cameraId);
+        const auto it = m_retries.constFind(key);
         return it != m_retries.cend() && it->timer && it->timer->isActive();
     }
     case RestreamUrlRole:
-        if (cameraId.isEmpty() || m_blankedUrls.contains(cameraId))
+        if (cameraId.isEmpty() || m_blankedUrls.contains(key))
             return QString();
         break;
     default:
         break;
     }
-    const QVariantMap camera = cameraData(cameraId);
+    const QVariantMap camera = cameraDataOfRow(index.row());
     switch (role) {
     case CameraNameRole:
         return camera.value(QStringLiteral("cameraName")).toString();
@@ -99,6 +144,8 @@ QVariant MatrixViewModel::data(const QModelIndex& index, int role) const {
         return camera.value(QStringLiteral("cameraRecording")).toBool();
     case RestreamUrlRole:
         return camera.value(QStringLiteral("cameraSubRestreamUrl")).toString();
+    case SiteNameRole:
+        return camera.value(QStringLiteral("siteName")).toString();
     default:
         return {};
     }
@@ -112,12 +159,32 @@ QHash<int, QByteArray> MatrixViewModel::roleNames() const {
     names.insert(CameraRecordingRole, "tileCameraRecording");
     names.insert(RestreamUrlRole, "tileRestreamUrl");
     names.insert(AwaitingRestreamRole, "tileAwaitingRestream");
+    names.insert(OtherSiteRole, "tileOtherSite");
+    names.insert(SiteNameRole, "tileSiteName");
     return names;
 }
 
+bool MatrixViewModel::allowsDrop(const QString& siteId, const QString& replacedTileId) const {
+    if (!m_multiSite || !m_tileLayout)
+        return true;
+    QStringList next;
+    for (int row = 0; row < rowCount(); ++row) {
+        const QModelIndex idx = index(row, 0);
+        if (idx.data(TileLayoutModel::TileIdRole).toString() == replacedTileId ||
+            idx.data(TileLayoutModel::TileCameraIdRole).toString().isEmpty())
+            continue;
+        next.append(idx.data(TileLayoutModel::TileSiteIdRole).toString());
+    }
+    next.append(siteId);
+    return m_multiSite->tryGrid(next);
+}
+
 void MatrixViewModel::dropOnGrid(const QString& cameraId, qreal x, qreal y, qreal gridWidth,
-                                 qreal rowHeight) {
-    if (!m_tileLayout || cameraId.isEmpty() || m_tileLayout->hasCameraAssigned(cameraId))
+                                 qreal rowHeight, const QString& siteId) {
+    if (!m_tileLayout || cameraId.isEmpty())
+        return;
+    const QString site = siteId.isEmpty() ? m_tileLayout->activeSiteId() : siteId;
+    if (m_tileLayout->hasCameraAssigned(cameraId, site) || !allowsDrop(site, {}))
         return;
     const QString tileId = m_tileLayout->addTile();
     if (tileId.isEmpty())
@@ -127,38 +194,36 @@ void MatrixViewModel::dropOnGrid(const QString& cameraId, qreal x, qreal y, qrea
                         : 0;
     const int row = rowHeight > 0 ? std::max(0, int(std::lround(y / rowHeight))) : 0;
     m_tileLayout->moveTileWithPush(tileId, col, row);
-    m_tileLayout->assignCamera(tileId, cameraId);
-    startStream(cameraId);
+    m_tileLayout->assignCamera(tileId, cameraId, site);
+    startStreamOfRow(rowOf(tileId));
 }
 
-void MatrixViewModel::dropOnTile(const QString& tileId, const QString& cameraId) {
-    if (!m_tileLayout || cameraId.isEmpty() || m_tileLayout->hasCameraAssigned(cameraId))
+void MatrixViewModel::dropOnTile(const QString& tileId, const QString& cameraId,
+                                 const QString& siteId) {
+    if (!m_tileLayout || cameraId.isEmpty())
         return;
-    const QString previous = cameraOf(tileId);
-    if (!previous.isEmpty())
-        requestStream(previous, false);
-    m_tileLayout->assignCamera(tileId, cameraId);
-    startStream(cameraId);
+    const QString site = siteId.isEmpty() ? m_tileLayout->activeSiteId() : siteId;
+    if (m_tileLayout->hasCameraAssigned(cameraId, site) || !allowsDrop(site, tileId))
+        return;
+    stopStreamOfRow(rowOf(tileId));
+    m_tileLayout->assignCamera(tileId, cameraId, site);
+    startStreamOfRow(rowOf(tileId));
 }
 
-void MatrixViewModel::restartStream(const QString& tileId) {
-    startStream(cameraOf(tileId));
-}
+void MatrixViewModel::restartStream(const QString& tileId) { startStreamOfRow(rowOf(tileId)); }
 
 void MatrixViewModel::closeTile(const QString& tileId) {
     if (!m_tileLayout)
         return;
-    const QString cameraId = cameraOf(tileId);
-    if (!cameraId.isEmpty())
-        requestStream(cameraId, false);
+    stopStreamOfRow(rowOf(tileId));
     m_tileLayout->removeTile(tileId);
 }
 
 QVariantMap MatrixViewModel::fullScreenParams(const QString& tileId) const {
-    const QString cameraId = cameraOf(tileId);
-    const QVariantMap camera = cameraData(cameraId);
+    const int row = rowOf(tileId);
+    const QVariantMap camera = cameraDataOfRow(row);
     return {
-        {QStringLiteral("cameraId"), cameraId},
+        {QStringLiteral("cameraId"), cameraOf(tileId)},
         {QStringLiteral("cameraName"), camera.value(QStringLiteral("cameraName"))},
         {QStringLiteral("subRestreamUrl"), camera.value(QStringLiteral("cameraSubRestreamUrl"))},
         {QStringLiteral("mainRestreamUrl"),
@@ -178,88 +243,147 @@ void MatrixViewModel::requestStream(const QString& cameraId, bool start) {
         m_cameras->stopRestream(cameraId, true);
 }
 
+void MatrixViewModel::requestSiteStream(const QString& siteId, const QString& cameraId,
+                                        bool start) {
+    if (!m_siteCameras)
+        return;
+    if (start)
+        m_siteCameras->startRestream(siteId, cameraId, true);
+    else
+        m_siteCameras->stopRestream(siteId, cameraId, true);
+}
+
+bool MatrixViewModel::isOtherSite(const QString& siteId) const {
+    return m_tileLayout && !siteId.isEmpty() && siteId != m_tileLayout->activeSiteId();
+}
+
+QString MatrixViewModel::keyFor(const QString& siteId, const QString& cameraId) const {
+    if (cameraId.isEmpty() || !isOtherSite(siteId))
+        return cameraId;
+    return siteId + kKeySeparator + cameraId;
+}
+
+QString MatrixViewModel::keyOfRow(int row) const {
+    const QModelIndex idx = index(row, 0);
+    return keyFor(idx.data(TileLayoutModel::TileSiteIdRole).toString(),
+                  idx.data(TileLayoutModel::TileCameraIdRole).toString());
+}
+
+int MatrixViewModel::rowOf(const QString& tileId) const {
+    for (int row = 0; row < rowCount(); ++row)
+        if (index(row, 0).data(TileLayoutModel::TileIdRole).toString() == tileId)
+            return row;
+    return -1;
+}
+
 QString MatrixViewModel::cameraOf(const QString& tileId) const {
-    for (int row = 0; row < rowCount(); ++row) {
-        const QModelIndex idx = index(row, 0);
-        if (idx.data(TileLayoutModel::TileIdRole).toString() == tileId)
-            return idx.data(TileLayoutModel::TileCameraIdRole).toString();
-    }
-    return {};
+    const int row = rowOf(tileId);
+    return row < 0 ? QString() : index(row, 0).data(TileLayoutModel::TileCameraIdRole).toString();
 }
 
-QVariantMap MatrixViewModel::cameraData(const QString& cameraId) const {
-    if (!m_cameras || cameraId.isEmpty())
+QVariantMap MatrixViewModel::cameraDataOfRow(int row) const {
+    if (row < 0 || row >= rowCount())
         return {};
-    return m_cameras->cameraById(cameraId);
+    const QModelIndex idx = index(row, 0);
+    const QString cameraId = idx.data(TileLayoutModel::TileCameraIdRole).toString();
+    const QString siteId = idx.data(TileLayoutModel::TileSiteIdRole).toString();
+    if (cameraId.isEmpty())
+        return {};
+    if (isOtherSite(siteId))
+        return m_siteCameras ? m_siteCameras->camera(siteId, cameraId) : QVariantMap();
+    return m_cameras ? m_cameras->cameraById(cameraId) : QVariantMap();
 }
 
-QList<int> MatrixViewModel::rowsShowing(const QString& cameraId) const {
+QList<int> MatrixViewModel::rowsShowing(const QString& key) const {
     QList<int> rows;
-    if (cameraId.isEmpty())
+    if (key.isEmpty())
         return rows;
-    for (int row = 0; row < rowCount(); ++row) {
-        if (index(row, 0).data(TileLayoutModel::TileCameraIdRole).toString() == cameraId)
+    for (int row = 0; row < rowCount(); ++row)
+        if (keyOfRow(row) == key)
             rows.append(row);
-    }
     return rows;
 }
 
-void MatrixViewModel::emitCameraRows(const QString& cameraId, const QList<int>& roles) {
-    for (int row : rowsShowing(cameraId))
+void MatrixViewModel::emitCameraRows(const QString& key, const QList<int>& roles) {
+    for (int row : rowsShowing(key))
         emit dataChanged(index(row, 0), index(row, 0), roles);
 }
 
-void MatrixViewModel::startStream(const QString& cameraId) {
-    if (!cameraId.isEmpty())
+void MatrixViewModel::startStreamOfRow(int row) {
+    if (row < 0 || row >= rowCount())
+        return;
+    const QModelIndex idx = index(row, 0);
+    const QString cameraId = idx.data(TileLayoutModel::TileCameraIdRole).toString();
+    const QString siteId = idx.data(TileLayoutModel::TileSiteIdRole).toString();
+    if (cameraId.isEmpty())
+        return;
+    if (isOtherSite(siteId))
+        requestSiteStream(siteId, cameraId, true);
+    else
         requestStream(cameraId, true);
+}
+
+void MatrixViewModel::stopStreamOfRow(int row) {
+    if (row < 0 || row >= rowCount())
+        return;
+    const QModelIndex idx = index(row, 0);
+    const QString cameraId = idx.data(TileLayoutModel::TileCameraIdRole).toString();
+    const QString siteId = idx.data(TileLayoutModel::TileSiteIdRole).toString();
+    if (cameraId.isEmpty())
+        return;
+    if (isOtherSite(siteId))
+        requestSiteStream(siteId, cameraId, false);
+    else
+        requestStream(cameraId, false);
 }
 
 void MatrixViewModel::requestStreamsForRows(int first, int last) {
     for (int row = first; row <= last; ++row)
-        startStream(index(row, 0).data(TileLayoutModel::TileCameraIdRole).toString());
+        startStreamOfRow(row);
 }
 
-void MatrixViewModel::resetRetry(const QString& cameraId) {
-    auto it = m_retries.find(cameraId);
+void MatrixViewModel::resetRetry(const QString& key) {
+    auto it = m_retries.find(key);
     if (it == m_retries.end())
         return;
     const bool wasWaiting = it->timer->isActive();
     it->timer->stop();
     it->delayMs = kFirstRetryMs;
     if (wasWaiting)
-        emitCameraRows(cameraId, {AwaitingRestreamRole});
+        emitCameraRows(key, {AwaitingRestreamRole});
 }
 
-void MatrixViewModel::scheduleRetry(const QString& cameraId) {
-    Retry& retry = m_retries[cameraId];
+void MatrixViewModel::scheduleRetry(const QString& key) {
+    Retry& retry = m_retries[key];
     if (!retry.timer) {
         retry.timer = new QTimer(this);
         retry.timer->setSingleShot(true);
-        connect(retry.timer, &QTimer::timeout, this, [this, cameraId] {
-            emitCameraRows(cameraId, {AwaitingRestreamRole});
-            if (!rowsShowing(cameraId).isEmpty())
-                startStream(cameraId);
+        connect(retry.timer, &QTimer::timeout, this, [this, key] {
+            emitCameraRows(key, {AwaitingRestreamRole});
+            const QList<int> rows = rowsShowing(key);
+            if (!rows.isEmpty())
+                startStreamOfRow(rows.first());
         });
     }
     retry.timer->start(retry.delayMs);
     retry.delayMs = std::min(retry.delayMs * 2, kMaxRetryMs);
-    emitCameraRows(cameraId, {AwaitingRestreamRole});
+    emitCameraRows(key, {AwaitingRestreamRole});
 }
 
-void MatrixViewModel::onRestreamStateChanged(const QString& cameraId, const QString&, bool sub) {
-    if (!sub || rowsShowing(cameraId).isEmpty())
+void MatrixViewModel::onRestreamStateChanged(const QString& key, bool sub) {
+    if (!sub || rowsShowing(key).isEmpty())
         return;
-    resetRetry(cameraId);
+    resetRetry(key);
     // Passing through "" makes the tile reopen even an unchanged URL.
-    m_blankedUrls.insert(cameraId);
-    emitCameraRows(cameraId, {RestreamUrlRole});
-    m_blankedUrls.remove(cameraId);
-    emitCameraRows(cameraId, {RestreamUrlRole});
+    m_blankedUrls.insert(key);
+    emitCameraRows(key, {RestreamUrlRole});
+    m_blankedUrls.remove(key);
+    emitCameraRows(key, {RestreamUrlRole});
 }
 
-void MatrixViewModel::onRestreamStartFailed(const QString& cameraId, bool sub) {
-    if (sub && !rowsShowing(cameraId).isEmpty())
-        scheduleRetry(cameraId);
+void MatrixViewModel::onRestreamStartFailed(const QString& key, bool sub) {
+    if (sub && !rowsShowing(key).isEmpty())
+        scheduleRetry(key);
 }
 
 void MatrixViewModel::onCamerasReset() {
@@ -269,13 +393,28 @@ void MatrixViewModel::onCamerasReset() {
         const QModelIndex idx = index(row, 0);
         emit dataChanged(idx, idx, kCameraRoles);
         if (idx.data(HasCameraRole).toBool() && idx.data(RestreamUrlRole).toString().isEmpty())
-            startStream(idx.data(TileLayoutModel::TileCameraIdRole).toString());
+            startStreamOfRow(row);
+    }
+}
+
+void MatrixViewModel::onSiteCamerasChanged(const QString& siteId) {
+    for (int row = 0; row < rowCount(); ++row) {
+        const QModelIndex idx = index(row, 0);
+        if (idx.data(TileLayoutModel::TileSiteIdRole).toString() != siteId ||
+            !isOtherSite(siteId))
+            continue;
+        emit dataChanged(idx, idx, kCameraRoles);
+        if (idx.data(HasCameraRole).toBool() && idx.data(RestreamUrlRole).toString().isEmpty())
+            startStreamOfRow(row);
     }
 }
 
 void MatrixViewModel::onBackendRecovered() {
-    // A URL from before the outage may be dead, so every tile asks again.
-    requestStreamsForRows(0, rowCount() - 1);
+    // A URL from before the outage may be dead, so every active-site tile
+    // asks again.
+    for (int row = 0; row < rowCount(); ++row)
+        if (!isOtherSite(index(row, 0).data(TileLayoutModel::TileSiteIdRole).toString()))
+            startStreamOfRow(row);
 }
 
 void MatrixViewModel::onTilesChanged(const QModelIndex& topLeft, const QModelIndex& bottomRight,
@@ -284,7 +423,7 @@ void MatrixViewModel::onTilesChanged(const QModelIndex& topLeft, const QModelInd
         return;
     for (int row = topLeft.row(); row <= bottomRight.row(); ++row) {
         const QModelIndex idx = index(row, 0);
-        resetRetry(idx.data(TileLayoutModel::TileCameraIdRole).toString());
+        resetRetry(keyOfRow(row));
         emit dataChanged(idx, idx, kCameraRoles);
     }
 }

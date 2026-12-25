@@ -283,6 +283,8 @@ Item {
                 id: tiles
                 tileLayout: TileLayoutModel
                 cameras: CameraModel
+                siteCameras: SiteCameras
+                multiSite: MultiSite
             }
 
             delegate: Item {

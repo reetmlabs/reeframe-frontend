@@ -101,6 +101,7 @@ void TestSetup::qmlEngineAvailable(QQmlEngine* engine) {
         m_sitesView = new SitesViewModel(m_siteManager, m_coordinatorManager, this);
         m_connection = new ConnectionViewModel(m_db, m_siteManager, m_coordinatorManager, this);
         m_multiSite = new MultiSiteViewModel(m_siteManager, m_coordinatorManager, this);
+        m_multiSite->followLayout(m_tileLayoutModel);
         m_statusInfo = new StatusInfoViewModel(m_siteManager, m_cameraModel, m_videoSinkRegistry, m_exportModel, this);
 
         QObject::connect(m_siteManager, &SiteManager::activeSiteChanged, this, [this]() {

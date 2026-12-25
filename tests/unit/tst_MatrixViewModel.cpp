@@ -5,6 +5,8 @@
 #include "CameraModel.h"
 #include "CoordinatorManager.h"
 #include "MatrixViewModel.h"
+#include "MultiSiteViewModel.h"
+#include "SiteCameraDirectory.h"
 #include "SiteManager.h"
 #include "TileLayoutModel.h"
 
@@ -25,6 +27,10 @@ class RecordingMatrixViewModel : public MatrixViewModel {
   protected:
     void requestStream(const QString& cameraId, bool start) override {
         requests.append((start ? QStringLiteral("start ") : QStringLiteral("stop ")) + cameraId);
+    }
+    void requestSiteStream(const QString& siteId, const QString& cameraId, bool start) override {
+        requests.append((start ? QStringLiteral("start ") : QStringLiteral("stop ")) + siteId +
+                        '/' + cameraId);
     }
 };
 
@@ -200,6 +206,59 @@ class TestMatrixViewModel : public QObject {
         QCOMPARE(params.value("cameraName").toString(), QStringLiteral("Front Door"));
         QCOMPARE(params.value("subRestreamUrl").toString(), QStringLiteral("rtsp://r/s"));
         QCOMPARE(params.value("isRecording").toBool(), true);
+    }
+
+    void aTileOfAnotherSiteStreamsThroughThatSite() {
+        SiteCameraDirectory directory(m_sites);
+        directory.insertTestCamera("other-site", "Depot East", "cam-front", "Depot Front Door");
+        m_vm->setSiteCameras(&directory);
+        m_vm->requests.clear();
+        m_vm->dropOnGrid("cam-front", 0, 0, 800, 100);
+        m_vm->dropOnGrid("cam-front", 400, 0, 800, 100, "other-site");
+        // The same camera id on two sites is two tiles, two streams.
+        QCOMPARE(m_vm->requests,
+                 (QStringList{"start cam-front", "start other-site/cam-front"}));
+        QCOMPARE(m_vm->rowCount(), 2);
+        const QModelIndex remote = m_vm->index(1, 0);
+        QCOMPARE(remote.data(MatrixViewModel::OtherSiteRole).toBool(), true);
+        QCOMPARE(remote.data(MatrixViewModel::CameraNameRole).toString(),
+                 QStringLiteral("Depot Front Door"));
+        QCOMPARE(remote.data(MatrixViewModel::SiteNameRole).toString(), QStringLiteral("Depot East"));
+        QCOMPARE(m_vm->index(0, 0).data(MatrixViewModel::OtherSiteRole).toBool(), false);
+
+        directory.setRestreamUrlForTest("other-site", "cam-front", "rtsp://depot/sub");
+        QCOMPARE(remote.data(MatrixViewModel::RestreamUrlRole).toString(),
+                 QStringLiteral("rtsp://depot/sub"));
+        m_vm->closeTile(remote.data(TileLayoutModel::TileIdRole).toString());
+        QCOMPARE(m_vm->requests.last(), QStringLiteral("stop other-site/cam-front"));
+        m_vm->setSiteCameras(nullptr);
+    }
+
+    void aThirdSiteIsRefusedInlineInDirectMode() {
+        MultiSiteViewModel multiSite(m_sites, m_coordinators);
+        multiSite.followLayout(m_layout);
+        m_vm->setMultiSite(&multiSite);
+        m_vm->dropOnGrid("cam-front", 0, 0, 800, 100);
+        m_vm->dropOnGrid("cam-a", 200, 0, 800, 100, "site-two");
+        QCOMPARE(m_vm->rowCount(), 2);
+        // Two sites that don't report Pro run under the testing label.
+        QVERIFY(multiSite.gridLabelVisible());
+        QVERIFY(multiSite.noticeText().isEmpty());
+
+        m_vm->dropOnGrid("cam-b", 400, 0, 800, 100, "site-three");
+        QCOMPARE(m_vm->rowCount(), 2);
+        QVERIFY(multiSite.noticeText().contains("Reeframe Pro"));
+        // Replacing a camera with one of a site already shown is fine.
+        m_vm->dropOnTile(m_vm->index(1, 0).data(TileLayoutModel::TileIdRole).toString(), "cam-c",
+                         "site-two");
+        QCOMPARE(m_vm->index(1, 0).data(TileLayoutModel::TileCameraIdRole).toString(),
+                 QStringLiteral("cam-c"));
+        QVERIFY(multiSite.noticeText().isEmpty());
+        // Replacing the only tile of a site with a third site keeps two.
+        m_vm->dropOnTile(m_vm->index(1, 0).data(TileLayoutModel::TileIdRole).toString(), "cam-b",
+                         "site-three");
+        QCOMPARE(m_layout->siteIds().size(), 2);
+        m_vm->setMultiSite(nullptr);
     }
 
   private:

@@ -7,6 +7,7 @@
 #include "BackendClient.h"
 #include "CoordinatorManager.h"
 #include "SiteManager.h"
+#include "TileLayoutModel.h"
 
 #include <QDesktopServices>
 #include <QJsonObject>
@@ -82,14 +83,31 @@ bool MultiSiteViewModel::addToGrid(const QString& siteId) {
     }
     QStringList next = m_gridSiteIds;
     next.append(siteId);
-    if (!allows(next)) {
-        m_noticeText = refusalFor(next);
+    return tryGrid(next);
+}
+
+bool MultiSiteViewModel::tryGrid(const QStringList& siteIds) {
+    // Only a site the grid doesn't show yet can pass the limit.
+    bool addsASite = false;
+    for (const QString& id : siteIds)
+        addsASite = addsASite || (!id.isEmpty() && !m_gridSiteIds.contains(id));
+    if (addsASite && !allows(siteIds)) {
+        m_noticeText = refusalFor(siteIds);
         emit noticeChanged();
         return false;
     }
     dismissNotice();
-    setGridSiteIds(next);
+    setGridSiteIds(siteIds);
     return true;
+}
+
+void MultiSiteViewModel::followLayout(TileLayoutModel* layout) {
+    connect(layout, &TileLayoutModel::layoutChanged, this,
+            [this, layout] { setGridSiteIds(layout->siteIds()); });
+    // A layout loaded for another site starts without the last refusal.
+    connect(layout, &TileLayoutModel::activeProfileChanged, this,
+            &MultiSiteViewModel::dismissNotice);
+    setGridSiteIds(layout->siteIds());
 }
 
 void MultiSiteViewModel::dismissNotice() {

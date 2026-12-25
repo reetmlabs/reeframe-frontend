@@ -85,7 +85,8 @@ QVariantMap SiteCameraDirectory::camera(const QString& siteId, const QString& ca
     const CameraDto* cam = find(siteId, cameraId);
     if (!cam)
         return {};
-    return {{QStringLiteral("cameraId"), cam->id},
+    return {{QStringLiteral("siteName"), m_blocks.at(blockIndex(siteId)).name},
+            {QStringLiteral("cameraId"), cam->id},
             {QStringLiteral("cameraName"), cam->name},
             {QStringLiteral("cameraLocation"), cam->location},
             {QStringLiteral("cameraRecording"), cam->recording},

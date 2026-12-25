@@ -9,6 +9,9 @@
 #include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
 
+#include "MultiSiteViewModel.h"
+#include "SiteCameraDirectory.h"
+
 class CameraModel;
 class QTimer;
 class TileLayoutModel;
@@ -17,12 +20,19 @@ class TileLayoutModel;
 // the camera it shows and its live sub stream. It asks the backend for a
 // tile's restream when the tile appears, retries a failed request after 2,
 // 4, 8 and then every 10 seconds, and asks again after the backend recovers.
+// A tile shows a camera of one site: the active site's through CameraModel,
+// any other site's through SiteCameraDirectory, each over that site's own
+// session. A drop that would add a site goes through the multi-site limit.
 class MatrixViewModel : public QIdentityProxyModel {
     Q_OBJECT
     QML_ELEMENT
     Q_PROPERTY(TileLayoutModel* tileLayout READ tileLayout WRITE setTileLayout NOTIFY
                    tileLayoutChanged)
     Q_PROPERTY(CameraModel* cameras READ cameras WRITE setCameras NOTIFY camerasChanged)
+    Q_PROPERTY(SiteCameraDirectory* siteCameras READ siteCameras WRITE setSiteCameras NOTIFY
+                   camerasChanged)
+    Q_PROPERTY(MultiSiteViewModel* multiSite READ multiSite WRITE setMultiSite NOTIFY
+                   multiSiteChanged)
 
   public:
     // Added to TileLayoutModel's roles (tileId, tileCol, ..., tileCameraId).
@@ -35,6 +45,10 @@ class MatrixViewModel : public QIdentityProxyModel {
         RestreamUrlRole,
         // True while a failed restream request waits to be retried.
         AwaitingRestreamRole,
+        // The tile's camera belongs to a site other than the active one: it
+        // shows live video only, and its site's name.
+        OtherSiteRole,
+        SiteNameRole,
     };
     Q_ENUM(Role)
 
@@ -44,17 +58,25 @@ class MatrixViewModel : public QIdentityProxyModel {
     void setTileLayout(TileLayoutModel* tileLayout);
     CameraModel* cameras() const { return m_cameras; }
     void setCameras(CameraModel* cameras);
+    SiteCameraDirectory* siteCameras() const { return m_siteCameras; }
+    void setSiteCameras(SiteCameraDirectory* siteCameras);
+    MultiSiteViewModel* multiSite() const { return m_multiSite; }
+    void setMultiSite(MultiSiteViewModel* multiSite) {
+        m_multiSite = multiSite;
+        emit multiSiteChanged();
+    }
 
     QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const override;
     QHash<int, QByteArray> roleNames() const override;
 
     // A camera dropped on empty grid space at (x, y) gets a new tile in the
     // cell there, pushing tiles in the way to the right. A camera already on
-    // a tile isn't placed twice.
+    // a tile isn't placed twice. siteId empty means the active site.
     Q_INVOKABLE void dropOnGrid(const QString& cameraId, qreal x, qreal y, qreal gridWidth,
-                                qreal rowHeight);
+                                qreal rowHeight, const QString& siteId = {});
     // A camera dropped on a tile replaces the camera the tile showed.
-    Q_INVOKABLE void dropOnTile(const QString& tileId, const QString& cameraId);
+    Q_INVOKABLE void dropOnTile(const QString& tileId, const QString& cameraId,
+                                const QString& siteId = {});
     // Asks for a fresh sub stream, for a tile whose stream stalled.
     Q_INVOKABLE void restartStream(const QString& tileId);
     // Stops the tile's sub stream and removes the tile.
@@ -70,11 +92,14 @@ class MatrixViewModel : public QIdentityProxyModel {
   signals:
     void tileLayoutChanged();
     void camerasChanged();
+    void multiSiteChanged();
 
   protected:
     // Starts or stops a camera's sub restream through CameraModel. Unit
     // tests override it to see the requests without a backend.
     virtual void requestStream(const QString& cameraId, bool start);
+    // The same for a camera of another site, through SiteCameraDirectory.
+    virtual void requestSiteStream(const QString& siteId, const QString& cameraId, bool start);
 
   private:
     struct Retry {
@@ -82,24 +107,38 @@ class MatrixViewModel : public QIdentityProxyModel {
         int delayMs = kFirstRetryMs;
     };
 
+    // A tile's stream key: the camera id for the active site, site and
+    // camera for another site (camera ids repeat across sites).
+    QString keyFor(const QString& siteId, const QString& cameraId) const;
+    QString keyOfRow(int row) const;
+    bool isOtherSite(const QString& siteId) const;
+    int rowOf(const QString& tileId) const;
     QString cameraOf(const QString& tileId) const;
-    QVariantMap cameraData(const QString& cameraId) const;
-    QList<int> rowsShowing(const QString& cameraId) const;
-    void emitCameraRows(const QString& cameraId, const QList<int>& roles);
-    void startStream(const QString& cameraId);
+    QVariantMap cameraDataOfRow(int row) const;
+    QList<int> rowsShowing(const QString& key) const;
+    void emitCameraRows(const QString& key, const QList<int>& roles);
+    void startStreamOfRow(int row);
+    void stopStreamOfRow(int row);
     void requestStreamsForRows(int first, int last);
-    void resetRetry(const QString& cameraId);
-    void scheduleRetry(const QString& cameraId);
-    void onRestreamStateChanged(const QString& cameraId, const QString& url, bool sub);
-    void onRestreamStartFailed(const QString& cameraId, bool sub);
+    void resetRetry(const QString& key);
+    void scheduleRetry(const QString& key);
+    void onRestreamStateChanged(const QString& key, bool sub);
+    void onRestreamStartFailed(const QString& key, bool sub);
     void onCamerasReset();
+    void onSiteCamerasChanged(const QString& siteId);
+    // Whether a drop showing cameraId of siteId on tile (or a new tile)
+    // stays within the multi-site limit; refuses inline otherwise.
+    bool allowsDrop(const QString& siteId, const QString& replacedTileId) const;
     void onBackendRecovered();
     void onTilesChanged(const QModelIndex& topLeft, const QModelIndex& bottomRight,
                         const QList<int>& roles);
 
     QPointer<TileLayoutModel> m_tileLayout;
     QPointer<CameraModel> m_cameras;
+    QPointer<SiteCameraDirectory> m_siteCameras;
+    QPointer<MultiSiteViewModel> m_multiSite;
     QList<QMetaObject::Connection> m_cameraConnections;
+    QList<QMetaObject::Connection> m_siteCameraConnections;
     QHash<QString, Retry> m_retries;
     // Cameras whose URL reads as "" for a moment, so a tile reopens a
     // stream even when the backend hands back the same URL.

@@ -161,8 +161,9 @@ int main(int argc, char* argv[]) {
     QmlInstance<SitesViewModel>::set(new SitesViewModel(siteManager, coordinatorManager, &app));
     QmlInstance<ConnectionViewModel>::set(
         new ConnectionViewModel(db, siteManager, coordinatorManager, &app));
-    QmlInstance<MultiSiteViewModel>::set(
-        new MultiSiteViewModel(siteManager, coordinatorManager, &app));
+    auto* multiSite = new MultiSiteViewModel(siteManager, coordinatorManager, &app);
+    multiSite->followLayout(tileLayoutModel);
+    QmlInstance<MultiSiteViewModel>::set(multiSite);
     auto* timelineController = new TimelineController(&app);
     QmlInstance<TimelineController>::set(timelineController);
     QmlInstance<TimelineViewModel>::set(

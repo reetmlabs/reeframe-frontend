@@ -11,6 +11,7 @@
 
 class CoordinatorManager;
 class SiteManager;
+class TileLayoutModel;
 
 // Multi-site actions: anything that reads or changes several sites in one
 // step (the mixed-site grid today; later bulk settings or users, cross-site
@@ -63,6 +64,12 @@ class MultiSiteViewModel : public QObject {
     // Adding a camera of siteId to the mixed grid. Refused (false, with the
     // notice set) past the limit.
     Q_INVOKABLE bool addToGrid(const QString& siteId);
+    // The grid would show these sites after a change (a drop that adds or
+    // replaces a camera). Applied when allowed; otherwise refused (false,
+    // with the notice set) and the grid stays as it was.
+    bool tryGrid(const QStringList& siteIds);
+    // Keeps gridSiteIds equal to the sites the loaded layout shows.
+    void followLayout(TileLayoutModel* layout);
     Q_INVOKABLE void dismissNotice();
     Q_INVOKABLE QString learnMoreUrl() const;
     Q_INVOKABLE void learnMore();
