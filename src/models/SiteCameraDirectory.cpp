@@ -73,7 +73,7 @@ QHash<int, QByteArray> SiteCameraDirectory::roleNames() const {
 
 QString SiteCameraDirectory::stateText(const Block& block) {
     if (block.state == QLatin1String("signedOut"))
-        return tr("Not signed in. Open the site to sign in.");
+        return tr("Not signed in");
     if (block.state == QLatin1String("offline"))
         return tr("Offline");
     if (block.state == QLatin1String("loading"))
@@ -93,6 +93,26 @@ QVariantMap SiteCameraDirectory::camera(const QString& siteId, const QString& ca
             {QStringLiteral("cameraSubRtspUrl"), cam->subRtspUrl},
             {QStringLiteral("cameraSubRestreamUrl"), cam->subRestreamUrl},
             {QStringLiteral("cameraMainRestreamUrl"), cam->mainRestreamUrl}};
+}
+
+QString SiteCameraDirectory::siteState(const QString& siteId) const {
+    const int b = blockIndex(siteId);
+    return b < 0 ? QString() : m_blocks.at(b).state;
+}
+
+bool SiteCameraDirectory::recordingCounts(const QString& siteId, int* enabled,
+                                          int* recording) const {
+    const int b = blockIndex(siteId);
+    if (b < 0 || m_blocks.at(b).state != QLatin1String("ready"))
+        return false;
+    for (const CameraDto& cam : m_blocks.at(b).cameras) {
+        if (!cam.enabled)
+            continue;
+        ++*enabled;
+        if (cam.recording)
+            ++*recording;
+    }
+    return true;
 }
 
 void SiteCameraDirectory::sync() {

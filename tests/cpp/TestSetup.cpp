@@ -34,6 +34,7 @@
 #include "TimelineViewModel.h"
 #include "SitesViewModel.h"
 #include "ConnectionViewModel.h"
+#include "LayoutSitesViewModel.h"
 #include "MultiSiteViewModel.h"
 #include "SiteCameraDirectory.h"
 #include "SourceModel.h"
@@ -104,6 +105,9 @@ void TestSetup::qmlEngineAvailable(QQmlEngine* engine) {
         m_multiSite = new MultiSiteViewModel(m_siteManager, m_coordinatorManager, this);
         m_multiSite->followLayout(m_tileLayoutModel);
         m_statusInfo = new StatusInfoViewModel(m_siteManager, m_cameraModel, m_videoSinkRegistry, m_exportModel, this);
+        m_layoutSites = new LayoutSitesViewModel(m_tileLayoutModel, m_siteManager, m_siteCameras,
+                                                 m_coordinatorManager, m_commands, this);
+        m_statusInfo->setLayoutSites(m_layoutSites, m_shell);
 
         QObject::connect(m_siteManager, &SiteManager::activeSiteChanged, this, [this]() {
             m_tileLayoutModel->setActiveSiteId(m_siteManager->activeSiteId());
@@ -121,6 +125,7 @@ void TestSetup::qmlEngineAvailable(QQmlEngine* engine) {
     QmlInstance<SitesViewModel>::set(m_sitesView);
     QmlInstance<ConnectionViewModel>::set(m_connection);
     QmlInstance<MultiSiteViewModel>::set(m_multiSite);
+    QmlInstance<LayoutSitesViewModel>::set(m_layoutSites);
     QmlInstance<TimelineController>::set(m_timeline);
     QmlInstance<TimelineViewModel>::set(m_timelineBar);
     // Every test file starts in Live with all panels open.

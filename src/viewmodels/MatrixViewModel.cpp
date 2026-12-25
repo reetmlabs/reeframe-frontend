@@ -22,7 +22,8 @@ const QList<int> kCameraRoles = {MatrixViewModel::HasCameraRole,
                                  MatrixViewModel::AwaitingRestreamRole,
                                  MatrixViewModel::OtherSiteRole,
                                  MatrixViewModel::SiteNameRole,
-                                 MatrixViewModel::CameraKeyRole};
+                                 MatrixViewModel::CameraKeyRole,
+                                 MatrixViewModel::SiteSignedOutRole};
 
 } // namespace
 
@@ -105,6 +106,11 @@ void MatrixViewModel::setSiteCameras(SiteCameraDirectory* siteCameras) {
                     [this](const QString& siteId, const QString& cameraId, bool) {
                         emitCameraRows(keyFor(siteId, cameraId), {CameraRecordingRole});
                     }),
+            // A site's state (signed out, offline) changes its tiles.
+            connect(siteCameras, &QAbstractItemModel::dataChanged, this,
+                    &MatrixViewModel::emitSiteStates),
+            connect(siteCameras, &QAbstractItemModel::modelReset, this,
+                    &MatrixViewModel::emitSiteStates),
             connect(siteCameras, &SiteCameraDirectory::camerasChanged, this,
                     &MatrixViewModel::onSiteCamerasChanged),
             connect(siteCameras, &SiteCameraDirectory::backendRecovered, this,
@@ -134,6 +140,9 @@ QVariant MatrixViewModel::data(const QModelIndex& index, int role) const {
         return !cameraId.isEmpty() && isOtherSite(siteId);
     case CameraKeyRole:
         return key;
+    case SiteSignedOutRole:
+        return !cameraId.isEmpty() && isOtherSite(siteId) && m_siteCameras &&
+               m_siteCameras->siteState(siteId) == QLatin1String("signedOut");
     case AwaitingRestreamRole: {
         const auto it = m_retries.constFind(key);
         return it != m_retries.cend() && it->timer && it->timer->isActive();
@@ -173,6 +182,7 @@ QHash<int, QByteArray> MatrixViewModel::roleNames() const {
     names.insert(OtherSiteRole, "tileOtherSite");
     names.insert(SiteNameRole, "tileSiteName");
     names.insert(CameraKeyRole, "tileCameraKey");
+    names.insert(SiteSignedOutRole, "tileSiteSignedOut");
     return names;
 }
 
@@ -318,6 +328,11 @@ QList<int> MatrixViewModel::rowsShowing(const QString& key) const {
         if (keyOfRow(row) == key)
             rows.append(row);
     return rows;
+}
+
+void MatrixViewModel::emitSiteStates() {
+    if (rowCount() > 0)
+        emit dataChanged(index(0, 0), index(rowCount() - 1, 0), {SiteSignedOutRole});
 }
 
 void MatrixViewModel::emitCameraRows(const QString& key, const QList<int>& roles) {

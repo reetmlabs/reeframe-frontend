@@ -9,7 +9,7 @@ import QtQuick.Controls.Basic
 // The cameras of the other sites, grouped by site, under the active site's
 // list. Each camera can be dragged onto the grid like an active-site one;
 // SiteCameras fetches them through each site's own session. A site that
-// lists nothing says why, with Open site to sign in there.
+// lists nothing says why, with Sign in for a signed-out site.
 Item {
     id: root
     objectName: "otherSitesCameraList"
@@ -158,11 +158,12 @@ Item {
                 id: openSite
                 visible: !row.isCamera && row.siteState === "signedOut"
                 anchors { right: parent.right; rightMargin: Theme.spaceS; verticalCenter: parent.verticalCenter }
-                text: qsTr("Open site")
-                Accessible.name: qsTr("Open %1").arg(row.siteName)
+                objectName: "otherSiteSignIn_" + row.siteId
+                text: qsTr("Sign in")
+                Accessible.name: qsTr("Sign in to %1").arg(row.siteName)
                 showText: true
                 iconSize: 0
-                onClicked: SiteManager.activeSiteIndex = SiteManager.siteIndexById(row.siteId)
+                onClicked: LayoutSites.openSignIn(row.siteId)
             }
         }
     }

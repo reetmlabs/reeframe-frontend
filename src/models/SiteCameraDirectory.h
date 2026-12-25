@@ -55,6 +55,11 @@ class SiteCameraDirectory : public QAbstractListModel {
 
     // Same keys as CameraModel::cameraById, empty when the camera isn't known.
     Q_INVOKABLE QVariantMap camera(const QString& siteId, const QString& cameraId) const;
+    // As SiteStateRole, "" for a site not listed here.
+    Q_INVOKABLE QString siteState(const QString& siteId) const;
+    // How many of siteId's cameras are enabled and recording; false while the
+    // site has no camera list (signed out, offline, loading).
+    bool recordingCounts(const QString& siteId, int* enabled, int* recording) const;
     // Fetches every listed site's cameras again.
     Q_INVOKABLE void refresh();
 

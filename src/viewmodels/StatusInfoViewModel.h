@@ -11,6 +11,8 @@
 
 class CameraModel;
 class ExportModel;
+class LayoutSitesViewModel;
+class ShellViewModel;
 class SiteManager;
 class VideoSinkRegistry;
 
@@ -22,6 +24,11 @@ class StatusInfoViewModel : public QObject {
     QML_SINGLETON
     Q_PROPERTY(QString siteText READ siteText NOTIFY siteChanged)
     Q_PROPERTY(QString siteState READ siteState NOTIFY siteChanged)
+    // In Live with a layout that mixes sites the item sums up the layout's
+    // sites ("world") and opens "Sites in this layout"; otherwise it names
+    // the active site and opens Sites.
+    Q_PROPERTY(QString siteIcon READ siteIcon NOTIFY siteChanged)
+    Q_PROPERTY(QString siteCommand READ siteCommand NOTIFY siteChanged)
     Q_PROPERTY(QString recordingText READ recordingText NOTIFY camerasChanged)
     Q_PROPERTY(QString recordingState READ recordingState NOTIFY camerasChanged)
     Q_PROPERTY(QString streamsText READ streamsText NOTIFY streamsChanged)
@@ -42,6 +49,12 @@ class StatusInfoViewModel : public QObject {
 
     QString siteText() const;
     QString siteState() const;
+    QString siteIcon() const;
+    QString siteCommand() const;
+
+    // The layout's sites, for the items above while Live shows a layout that
+    // mixes sites. Recording then covers those sites too.
+    void setLayoutSites(LayoutSitesViewModel* layoutSites, ShellViewModel* shell);
     QString recordingText() const;
     QString recordingState() const;
     QString streamsText() const;
@@ -62,12 +75,16 @@ class StatusInfoViewModel : public QObject {
 
   private:
     void countCameras();
+    // Live shows a layout that mixes sites.
+    bool layoutScope() const;
     void scheduleClock();
 
     QPointer<SiteManager> m_sites;
     QPointer<CameraModel> m_cameras;
     QPointer<VideoSinkRegistry> m_sinks;
     QPointer<ExportModel> m_exports;
+    QPointer<LayoutSitesViewModel> m_layoutSites;
+    QPointer<ShellViewModel> m_shell;
     QTimer m_clock;
     int m_enabled = 0;
     int m_recording = 0;

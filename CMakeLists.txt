@@ -165,6 +165,8 @@ qt_add_qml_module(reeframe-fe-core
         qml/dialogs/RegisterSiteDialog.qml
         qml/dialogs/ConnectionSwitchDialog.qml
         qml/dialogs/SignOutAllDevicesDialog.qml
+        qml/dialogs/LayoutSitesPopup.qml
+        qml/dialogs/LayoutSignInDialog.qml
         qml/dialogs/AddEndpointDialog.qml
         qml/dialogs/AddCoordinatorDialog.qml
         qml/dialogs/CoordinatorLoginDialog.qml
@@ -282,6 +284,9 @@ qt_add_qml_module(reeframe-fe-core
         src/viewmodels/ConnectionViewModel.cpp
         src/viewmodels/MultiSiteViewModel.h
         src/viewmodels/MultiSiteViewModel.cpp
+        src/viewmodels/LayoutSitesViewModel.h
+        src/viewmodels/LayoutSitesViewModel.cpp
+        src/models/CameraKey.h
 )
 
 # -- Include paths --
@@ -613,6 +618,8 @@ reeframe_add_unit_test(tst_MultiSiteViewModel
     tests/cpp/FakeBackendServer.cpp tests/cpp/FakeBackendStore.cpp)
 reeframe_add_unit_test(tst_MixedLayouts)
 reeframe_add_unit_test(tst_SiteCameraDirectory
+    tests/cpp/FakeBackendServer.cpp tests/cpp/FakeBackendStore.cpp)
+reeframe_add_unit_test(tst_LayoutSitesViewModel
     tests/cpp/FakeBackendServer.cpp tests/cpp/FakeBackendStore.cpp)
 
 # Screenshot comparison of key screens in dark and light, see

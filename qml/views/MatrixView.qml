@@ -313,6 +313,7 @@ Item {
                 required property bool tileOtherSite
                 required property string tileSiteName
                 required property string tileCameraKey
+                required property bool tileSiteSignedOut
 
                 /* Committed (model) position */
                 readonly property real baseX: (tileCol / 8) * gridArea.width
@@ -433,6 +434,7 @@ Item {
                     isRecording: tile.tileCameraRecording
                     awaitingRestream: tile.tileAwaitingRestream
                     siteName: tile.tileOtherSite ? tile.tileSiteName : ""
+                    siteSignedOut: tile.tileSiteSignedOut
                     onLiveStreamStalled: tiles.restartStream(tile.tileId)
                     onOpenFullScreen: root.requestFullScreen(tiles.fullScreenParams(tile.tileId))
                     onCloseRequested: tiles.closeTile(tile.tileId)

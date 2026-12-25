@@ -52,6 +52,8 @@ class MatrixViewModel : public QIdentityProxyModel {
         // The camera key (see CameraKey.h) that tiles, recordings, snapshots
         // and the enlarged view use for the tile's camera.
         CameraKeyRole,
+        // Another site's tile whose site isn't signed in: it offers Sign in.
+        SiteSignedOutRole,
     };
     Q_ENUM(Role)
 
@@ -119,6 +121,7 @@ class MatrixViewModel : public QIdentityProxyModel {
     QString cameraOf(const QString& tileId) const;
     QVariantMap cameraDataOfRow(int row) const;
     QList<int> rowsShowing(const QString& key) const;
+    void emitSiteStates();
     void emitCameraRows(const QString& key, const QList<int>& roles);
     void startStreamOfRow(int row);
     void stopStreamOfRow(int row);

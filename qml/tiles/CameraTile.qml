@@ -20,6 +20,8 @@ Item {
     // A camera of a site other than the active one names its site here;
     // cameraId is then its camera key (site and camera).
     property string siteName: ""
+    // That site isn't signed in: the tile says so and offers Sign in.
+    property bool siteSignedOut: false
 
     signal openFullScreen(string cameraId)
     // The live stream stopped delivering frames or failed, so its restream
@@ -299,6 +301,42 @@ Item {
             Accessible.name: text
             font.pixelSize: Theme.fontS
             color: _noLiveView ? Theme.textDisabled : "white"
+        }
+    }
+
+    /* ----- Another site that isn't signed in ----- */
+    Rectangle {
+        objectName: "cameraTileSiteSignIn"
+        anchors.fill: parent
+        color: Qt.rgba(0, 0, 0, 0.75)
+        visible: root.siteSignedOut
+        Accessible.role: Accessible.Grouping
+        Accessible.name: signInText.text
+
+        Column {
+            anchors.centerIn: parent
+            spacing: Theme.spaceS
+            width: parent.width - Theme.spaceM * 2
+            Text {
+                id: signInText
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                text: qsTr("Sign in to %1").arg(root.siteName)
+                wrapMode: Text.Wrap
+                maximumLineCount: 2
+                elide: Text.ElideRight
+                font.pixelSize: Theme.fontS
+                color: "white"
+            }
+            ToolbarButton {
+                objectName: "cameraTileSignInButton"
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: qsTr("Sign in")
+                Accessible.name: qsTr("Sign in to %1").arg(root.siteName)
+                showText: true
+                iconName: "lock"
+                onClicked: LayoutSites.openSignIn()
+            }
         }
     }
 

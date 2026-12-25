@@ -92,6 +92,7 @@ void addDefaultCommands(CommandRegistry* registry) {
     live.add("matrix.float", "Float or dock this matrix", "app-window",
              {QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_D)});
     live.add("tile.remove", "Remove from layout", "x", {QKeySequence(Qt::Key_Delete)});
+    live.add("layout.sites", "Sites in this layout", "world", {});
 
     Builder timeline{registry, QStringLiteral("timeline"), tr("Timeline")};
     timeline.add("playback.toggle", "Play or pause", "player-play", {QKeySequence(Qt::Key_Space)});

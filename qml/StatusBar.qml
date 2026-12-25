@@ -77,10 +77,10 @@ Rectangle {
 
         Item_ {
             objectName: "statusSite"
-            iconName: "wifi"
+            iconName: StatusInfo.siteIcon
             text: StatusInfo.siteText
             state_: StatusInfo.siteState === "ok" ? "" : StatusInfo.siteState
-            commandId: "area.sites"
+            commandId: StatusInfo.siteCommand
         }
         Item_ {
             objectName: "statusRecording"

@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include "StatusInfoViewModel.h"
+#include "LayoutSitesViewModel.h"
+#include "ShellViewModel.h"
 
 #include "BackendClient.h"
 #include "CameraModel.h"
@@ -64,7 +66,37 @@ void StatusInfoViewModel::countCameras() {
     emit camerasChanged();
 }
 
+void StatusInfoViewModel::setLayoutSites(LayoutSitesViewModel* layoutSites,
+                                         ShellViewModel* shell) {
+    m_layoutSites = layoutSites;
+    m_shell = shell;
+    const auto changed = [this] {
+        emit siteChanged();
+        emit camerasChanged();
+    };
+    if (layoutSites)
+        connect(layoutSites, &LayoutSitesViewModel::summaryChanged, this, changed);
+    if (shell)
+        connect(shell, &ShellViewModel::currentAreaChanged, this, changed);
+    changed();
+}
+
+bool StatusInfoViewModel::layoutScope() const {
+    return m_layoutSites && m_layoutSites->mixed() && m_shell &&
+           m_shell->currentArea() == QLatin1String("live");
+}
+
+QString StatusInfoViewModel::siteIcon() const {
+    return layoutScope() ? QStringLiteral("world") : QStringLiteral("wifi");
+}
+
+QString StatusInfoViewModel::siteCommand() const {
+    return layoutScope() ? QStringLiteral("layout.sites") : QStringLiteral("area.sites");
+}
+
 QString StatusInfoViewModel::siteText() const {
+    if (layoutScope())
+        return m_layoutSites->summaryText();
     if (!m_sites || m_sites->activeSiteId().isEmpty())
         return tr("Not connected to a site");
     const QString name = m_sites->activeSiteName();
@@ -83,6 +115,8 @@ QString StatusInfoViewModel::siteText() const {
 }
 
 QString StatusInfoViewModel::siteState() const {
+    if (layoutScope())
+        return m_layoutSites->attention() ? QStringLiteral("warning") : QStringLiteral("ok");
     if (!m_sites || m_sites->activeSiteId().isEmpty())
         return QStringLiteral("warning");
     switch (BackendClient::Status(m_sites->activeSiteStatus())) {
@@ -96,19 +130,39 @@ QString StatusInfoViewModel::siteState() const {
 }
 
 QString StatusInfoViewModel::recordingText() const {
-    if (m_enabled == 0)
-        return tr("No cameras");
-    const int missing = m_enabled - m_recording;
-    if (missing == 0)
-        return m_enabled == 1 ? tr("The camera is recording")
-                              : tr("All %1 cameras recording").arg(m_enabled);
-    return missing == 1 ? tr("1 camera not recording") : tr("%1 cameras not recording").arg(missing);
+    // With a mixed layout, the cameras of its other sites count too, and
+    // sites that can't tell (signed out, offline) are named as unknown.
+    LayoutSitesViewModel::Recording other;
+    if (layoutScope())
+        other = m_layoutSites->otherSitesRecording();
+    const int enabled = m_enabled + other.enabled;
+    const int missing = enabled - m_recording - other.recording;
+    QString text;
+    if (enabled == 0)
+        text = tr("No cameras");
+    else if (missing == 0)
+        text = enabled == 1 ? tr("The camera is recording")
+                            : tr("All %1 cameras recording").arg(enabled);
+    else
+        text = missing == 1 ? tr("1 camera not recording")
+                            : tr("%1 cameras not recording").arg(missing);
+    if (other.unknownSites > 0)
+        text += QStringLiteral(" · ") + (other.unknownSites == 1
+                                             ? tr("1 site unknown")
+                                             : tr("%1 sites unknown").arg(other.unknownSites));
+    return text;
 }
 
 QString StatusInfoViewModel::recordingState() const {
-    if (m_enabled == 0)
-        return {};
-    return m_recording == m_enabled ? QStringLiteral("ok") : QStringLiteral("danger");
+    LayoutSitesViewModel::Recording other;
+    if (layoutScope())
+        other = m_layoutSites->otherSitesRecording();
+    const int enabled = m_enabled + other.enabled;
+    if (enabled == 0)
+        return other.unknownSites > 0 ? QStringLiteral("warning") : QString();
+    if (m_recording + other.recording != enabled)
+        return QStringLiteral("danger");
+    return other.unknownSites > 0 ? QStringLiteral("warning") : QStringLiteral("ok");
 }
 
 QString StatusInfoViewModel::streamsText() const {

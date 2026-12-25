@@ -331,6 +331,10 @@ Item {
         objectName: "coordinatorSignInDialog"
     }
 
+    // A layout that mixes sites: its sites, and signing in to them.
+    LayoutSitesPopup {}
+    LayoutSignInDialog {}
+
     // Checks CoordinatorManager directly rather than SiteManager's active site:
     // SiteManager only learns about a Coordinator site via GET /me/sites, which
     // itself requires the Coordinator session that's missing here.

@@ -1,0 +1,169 @@
+// SPDX-FileCopyrightText: 2026 Reeframe contributors
+// SPDX-License-Identifier: Apache-2.0
+
+#include "AppDatabase.h"
+#include "BackendClient.h"
+#include "CameraModel.h"
+#include "CommandRegistry.h"
+#include "CoordinatorManager.h"
+#include "FakeBackendServer.h"
+#include "LayoutSitesViewModel.h"
+#include "ShellViewModel.h"
+#include "SiteCameraDirectory.h"
+#include "SiteManager.h"
+#include "StatusInfoViewModel.h"
+#include "TileLayoutModel.h"
+
+#include <QSignalSpy>
+#include <QStandardPaths>
+#include <QTest>
+
+// The sites of a layout that mixes sites: the status bar's summary, the
+// "Sites in this layout" popup and signing in to each site, against fake
+// direct sites that serve the same camera ids.
+class TestLayoutSitesViewModel : public QObject {
+    Q_OBJECT
+
+    AppDatabase* m_db = nullptr;
+    CoordinatorManager* m_coordinators = nullptr;
+    SiteManager* m_sites = nullptr;
+    SiteCameraDirectory* m_dir = nullptr;
+    TileLayoutModel* m_layout = nullptr;
+    CommandRegistry* m_commands = nullptr;
+    LayoutSitesViewModel* m_vm = nullptr;
+    QList<FakeBackendServer*> m_servers;
+
+    QString addSite(const QString& name, bool signIn) {
+        auto* server = new FakeBackendServer(QFINDTESTDATA("../e2e/scenario.json"), 0, this);
+        m_servers.append(server);
+        const QString id = m_sites->addSite(name);
+        m_sites->addNode(id, server->url());
+        if (signIn) {
+            BackendClient* client = m_sites->clientForSite(id);
+            client->signIn("admin", "e2e-password");
+            [&]() { QTRY_VERIFY_WITH_TIMEOUT(client->hasSession(), 5000); }();
+        }
+        return id;
+    }
+
+    QVariant row(const QString& siteId, int role) const {
+        for (int r = 0; r < m_vm->rowCount(); ++r)
+            if (m_vm->index(r).data(LayoutSitesViewModel::SiteIdRole) == siteId)
+                return m_vm->index(r).data(role);
+        return {};
+    }
+
+  private slots:
+    void initTestCase() {
+        QStandardPaths::setTestModeEnabled(true);
+        QCoreApplication::setApplicationName(QStringLiteral("Reeframe VMS Layout Sites Tests"));
+        m_db = new AppDatabase(this);
+        m_db->setPreference("coordinator.deployment", {});
+        for (const auto& site : m_db->loadSites())
+            m_db->deleteSite(site.id);
+        m_coordinators = new CoordinatorManager(m_db, this);
+        m_sites = new SiteManager(m_db, m_coordinators, this);
+        m_dir = new SiteCameraDirectory(m_sites, this);
+        m_layout = new TileLayoutModel(m_db, this);
+        m_commands = new CommandRegistry(this);
+        { Command c; c.id = QStringLiteral("layout.sites"); m_commands->add(c); }
+        m_vm = new LayoutSitesViewModel(m_layout, m_sites, m_dir, m_coordinators, m_commands, this);
+    }
+
+    void cleanup() {
+        m_vm->closeSignIn();
+        m_vm->closePopup();
+        m_sites->forgetDirectSites();
+        qDeleteAll(m_servers);
+        m_servers.clear();
+    }
+
+    void aMixedLayoutSumsUpItsSitesAndSignsInToEach() {
+        const QString a = addSite("Head office", true);
+        const QString b = addSite("Depot East", false);
+        m_sites->setActiveSiteIndex(m_sites->siteIndexById(a));
+        m_layout->setActiveSiteId(a);
+        m_layout->setActiveProfileId(m_layout->createProfile("Wall " + a));
+        QVERIFY(!m_vm->mixed());
+        QVERIFY(m_vm->summaryText().isEmpty());
+
+        const QString t1 = m_layout->addTile();
+        const QString t2 = m_layout->addTile();
+        const QString t3 = m_layout->addTile();
+        m_layout->assignCamera(t1, "cam-front");
+        m_layout->assignCamera(t2, "cam-front", b);
+        m_layout->assignCamera(t3, "cam-yard", b);
+        QVERIFY(m_vm->mixed());
+        QCOMPARE(m_vm->rowCount(), 2);
+        QCOMPARE(m_vm->index(0).data(LayoutSitesViewModel::SiteIdRole).toString(), a);
+        QCOMPARE(row(b, LayoutSitesViewModel::SiteStateRole).toString(), QStringLiteral("signedOut"));
+        QCOMPARE(row(b, LayoutSitesViewModel::SiteTilesTextRole).toString(), QStringLiteral("2 tiles"));
+        QCOMPARE(row(a, LayoutSitesViewModel::SiteStateTextRole).toString(),
+                 QStringLiteral("Signed in as admin"));
+        QCOMPARE(m_vm->summaryText(), QStringLiteral("2 sites in this layout · 1 needs sign-in"));
+        QVERIFY(m_vm->attention());
+
+        // The status bar's command opens the popup.
+        m_commands->trigger("layout.sites");
+        QVERIFY(m_vm->popupOpen());
+
+        // A wrong password says why, inline; the right one closes the dialog.
+        m_vm->openSignIn();
+        QVERIFY(m_vm->signInOpen());
+        QVERIFY(!m_vm->popupOpen());
+        m_vm->signIn(b, "admin", "wrong");
+        QVERIFY(row(b, LayoutSitesViewModel::SiteBusyRole).toBool());
+        QTRY_VERIFY_WITH_TIMEOUT(!row(b, LayoutSitesViewModel::SiteErrorRole).toString().isEmpty(),
+                                 5000);
+        QVERIFY(m_vm->signInOpen());
+        m_vm->signIn(b, "admin", "e2e-password");
+        QTRY_VERIFY_WITH_TIMEOUT(!m_vm->signInOpen(), 5000);
+        QCOMPARE(row(b, LayoutSitesViewModel::SiteStateRole).toString(), QStringLiteral("ready"));
+        QCOMPARE(m_vm->summaryText(), QStringLiteral("2 sites in this layout"));
+        QVERIFY(!m_vm->attention());
+    }
+
+    void theStatusBarSumsUpTheLayoutInLive() {
+        const QString a = addSite("Head office", true);
+        const QString b = addSite("Depot East", false);
+        m_sites->setActiveSiteIndex(m_sites->siteIndexById(a));
+        m_layout->setActiveSiteId(a);
+        m_layout->setActiveProfileId(m_layout->createProfile("Status " + a));
+        m_layout->assignCamera(m_layout->addTile(), "cam-front");
+        m_layout->assignCamera(m_layout->addTile(), "cam-front", b);
+
+        ShellViewModel shell(m_db, m_commands);
+        CameraModel cameras(m_sites);
+        StatusInfoViewModel status(m_sites, &cameras, nullptr, nullptr);
+        status.setLayoutSites(m_vm, &shell);
+        shell.setCurrentArea("live");
+        QCOMPARE(status.siteIcon(), QStringLiteral("world"));
+        QCOMPARE(status.siteCommand(), QStringLiteral("layout.sites"));
+        QCOMPARE(status.siteText(), QStringLiteral("2 sites in this layout · 1 needs sign-in"));
+        QCOMPARE(status.siteState(), QStringLiteral("warning"));
+        // The signed-out site can't say what it records.
+        QVERIFY(status.recordingText().endsWith(QStringLiteral(" · 1 site unknown")));
+
+        // Elsewhere it names the active site again.
+        shell.setCurrentArea("sites");
+        QCOMPARE(status.siteIcon(), QStringLiteral("wifi"));
+        QCOMPARE(status.siteCommand(), QStringLiteral("area.sites"));
+        QVERIFY(!status.recordingText().contains(QStringLiteral("unknown")));
+    }
+
+    void aSiteFromTheCameraTreeJoinsTheDialogUntilItCloses() {
+        const QString a = addSite("Head office", true);
+        const QString c = addSite("Warehouse", false);
+        m_sites->setActiveSiteIndex(m_sites->siteIndexById(a));
+        m_layout->setActiveSiteId(a);
+        m_layout->setActiveProfileId(m_layout->createProfile("Tree " + a));
+        m_vm->openSignIn(c);
+        QCOMPARE(row(c, LayoutSitesViewModel::SiteTilesTextRole).toString(),
+                 QStringLiteral("Not in this layout"));
+        m_vm->closeSignIn();
+        QVERIFY(!row(c, LayoutSitesViewModel::SiteIdRole).isValid());
+    }
+};
+
+QTEST_MAIN(TestLayoutSitesViewModel)
+#include "tst_LayoutSitesViewModel.moc"
