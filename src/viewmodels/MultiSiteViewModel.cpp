@@ -20,6 +20,12 @@ MultiSiteViewModel::MultiSiteViewModel(SiteManager* sites, CoordinatorManager* c
                                        QObject* parent)
     : QObject(parent), m_sites(sites), m_coordinators(coordinators) {
     connect(m_sites, &SiteManager::countChanged, this, &MultiSiteViewModel::refreshEditions);
+    // A new site gets its node, and so its client, after the row itself.
+    connect(m_sites, &QAbstractItemModel::dataChanged, this,
+            [this](const QModelIndex&, const QModelIndex&, const QList<int>& roles) {
+                if (roles.contains(SiteManager::SiteNodeCountRole))
+                    refreshEditions();
+            });
     connect(m_coordinators, &CoordinatorManager::modeChanged, this, [this] {
         m_editions.clear();
         emit editionsChanged();

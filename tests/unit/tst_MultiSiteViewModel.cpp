@@ -89,6 +89,12 @@ class TestMultiSiteViewModel : public QObject {
         QVERIFY(!m_vm->showsTestingLabel({a, b, c}));
     }
 
+    void theSiteAddedLastIsAskedOnceItSignsIn() {
+        // Its node and session arrive after the site itself.
+        const QString a = addSignedInSite("A", "pro");
+        QTRY_COMPARE_WITH_TIMEOUT(m_vm->edition(a), QStringLiteral("pro"), 5000);
+    }
+
     void aSiteThatHasNotAnsweredCountsAsNotPro() {
         const QString a = addSignedInSite("A", "pro");
         const QString b = addSignedInSite("B", "pro");
