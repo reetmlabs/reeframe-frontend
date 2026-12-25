@@ -195,8 +195,13 @@ void SiteFacts::fetch(const QString& siteId) {
         m_free.insert(siteId, -1);
     client->get(QStringLiteral("/system/health"), this, [this, siteId](QRestReply& reply) {
         const auto doc = reply.isSuccess() ? reply.readJson() : std::nullopt;
-        const QJsonObject storage =
-            doc && doc->isObject() ? doc->object().value("storage").toObject() : QJsonObject();
+        const QJsonObject health = doc && doc->isObject() ? doc->object() : QJsonObject();
+        const QJsonObject storage = health.value("storage").toObject();
+        const QString zone = health.value("timezone").toString();
+        if (zone != m_systemZones.value(siteId)) {
+            m_systemZones.insert(siteId, zone);
+            emit factsChanged(siteId);
+        }
         const qint64 free = storage.contains("available_bytes")
                                 ? qint64(storage.value("available_bytes").toDouble())
                                 : -1;

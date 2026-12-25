@@ -22,6 +22,7 @@ int main(int argc, char* argv[]) {
     parser.addOption({"camera-prefix", "Put before every camera name, to tell sites apart.",
                       "prefix"});
     parser.addOption({"timezone", "The site's recordings.timezone setting.", "zone"});
+    parser.addOption({"system-timezone", "The site's time zone at /system/health.", "zone"});
     parser.addOption({"available-bytes", "Free bytes of the recording storage.", "bytes"});
     parser.process(app);
     if (!parser.isSet("scenario"))
@@ -36,6 +37,8 @@ int main(int argc, char* argv[]) {
         server.setCameraPrefix(parser.value("camera-prefix"));
     if (parser.isSet("timezone"))
         server.setTimezone(parser.value("timezone"));
+    if (parser.isSet("system-timezone"))
+        server.setSystemTimezone(parser.value("system-timezone"));
     if (parser.isSet("available-bytes"))
         server.setAvailableBytes(parser.value("available-bytes").toLongLong());
     QTextStream(stdout) << server.url() << Qt::endl;

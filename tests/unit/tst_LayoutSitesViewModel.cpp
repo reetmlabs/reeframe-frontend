@@ -255,6 +255,11 @@ class TestLayoutSitesViewModel : public QObject {
         QTRY_COMPARE_WITH_TIMEOUT(facts.timeZone(b), QString::fromLatin1(far), 5000);
         QTRY_COMPARE_WITH_TIMEOUT(facts.freeBytes(a), qint64(1'400'000'000'000), 5000);
         QCOMPARE(facts.otherTimeZone(b), QString::fromLatin1(far));
+        // A zone at /system/health wins over the setting.
+        m_servers.at(0)->setTimezone(QString::fromLatin1(far));
+        m_servers.at(0)->setSystemTimezone(QTimeZone::systemTimeZoneId());
+        facts.refresh();
+        QTRY_COMPARE_WITH_TIMEOUT(facts.timeZone(a), QString::fromLatin1(QTimeZone::systemTimeZoneId()), 5000);
         QVERIFY(facts.otherTimeZone(a).isEmpty());
         // The remote time shows its zone after it; this computer's doesn't.
         const QString remote = facts.timestamp(QString::fromLatin1(far));
@@ -279,6 +284,7 @@ class TestLayoutSitesViewModel : public QObject {
         QCOMPARE(StatusInfoViewModel::formatBytes(2'500'000'000), QStringLiteral("2.5 GB"));
         m_vm->setSiteFacts(nullptr);
     }
+
 };
 
 QTEST_MAIN(TestLayoutSitesViewModel)

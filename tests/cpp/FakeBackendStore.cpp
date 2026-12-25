@@ -51,6 +51,7 @@ bool FakeBackendStore::load(const QString& scenarioPath, QString* error) {
     m_retentionDays = audit["settings"].toObject().value("retention_days").toInt(90);
     m_maxRetentionDays = audit["settings"].toObject().value("max_retention_days").toInt(90);
     m_storage = root["storage"].toObject();
+    m_systemTimezone = root["health"].toObject().value("timezone").toString();
     m_logs = root["logs"].toArray();
     m_health = root["health"].toObject();
     m_settings = root["settings"].toArray();
@@ -365,6 +366,7 @@ FakeBackendStore::Response FakeBackendStore::handleSystem(const QString& path,
             {"uptime_secs", m_startedAt.secsTo(QDateTime::currentDateTimeUtc())},
             {"database", QJsonObject{{"ok", true}, {"error", QJsonValue::Null}}},
             {"storage", m_storage.isEmpty() ? QJsonValue::Null : QJsonValue(m_storage)},
+            {"timezone", m_systemTimezone.isEmpty() ? QJsonValue::Null : QJsonValue(m_systemTimezone)},
             {"cameras", cameras}});
     }
     static const QStringList levels{"error", "warn", "info", "debug", "trace"};

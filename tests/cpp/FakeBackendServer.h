@@ -63,6 +63,10 @@ class FakeBackendServer : public QObject {
         if (m_store)
             m_store->setTimezone(timezone);
     }
+    Q_INVOKABLE void setSystemTimezone(const QString& timezone) {
+        if (m_store)
+            m_store->setSystemTimezone(timezone);
+    }
     Q_INVOKABLE void setAvailableBytes(qint64 bytes) {
         if (m_store)
             m_store->setAvailableBytes(bytes);

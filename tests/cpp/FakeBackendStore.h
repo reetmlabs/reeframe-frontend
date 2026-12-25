@@ -53,6 +53,8 @@ class FakeBackendStore {
     void setCameraPrefix(const QString& prefix);
     // The site's recordings.timezone setting at /system/settings.
     void setTimezone(const QString& timezone);
+    // The site's system time zone, `timezone` at /system/health.
+    void setSystemTimezone(const QString& timezone) { m_systemTimezone = timezone; }
     // Free bytes of the recording storage at /system/health.
     void setAvailableBytes(qint64 bytes);
     // The base URL download links in export jobs point at.
@@ -115,6 +117,7 @@ class FakeBackendStore {
     int m_maxRetentionDays = 90;
     QJsonObject m_health;
     QJsonObject m_storage;
+    QString m_systemTimezone;
     QJsonArray m_logs;
     QDateTime m_startedAt = QDateTime::currentDateTimeUtc();
     QJsonArray m_settings;
