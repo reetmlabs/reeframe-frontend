@@ -15,11 +15,19 @@ int main(int argc, char* argv[]) {
     parser.addHelpOption();
     parser.addOption({"scenario", "Scenario JSON file.", "path"});
     parser.addOption({"port", "Port to listen on, 0 for any free one.", "port", "0"});
+    parser.addOption({"deployment-id", "Coordinator deployment id at /status, empty for none.",
+                      "id"});
+    parser.addOption({"issuer", "Coordinator token issuer at /status.", "issuer"});
+    parser.addOption({"edition", "Edition at /system/license.", "edition"});
     parser.process(app);
     if (!parser.isSet("scenario"))
         parser.showHelp(1);
 
     FakeBackendServer server(parser.value("scenario"), parser.value("port").toUShort());
+    if (parser.isSet("deployment-id"))
+        server.setDeployment(parser.value("deployment-id"), parser.value("issuer"));
+    if (parser.isSet("edition"))
+        server.setEdition(parser.value("edition"));
     QTextStream(stdout) << server.url() << Qt::endl;
     return app.exec();
 }

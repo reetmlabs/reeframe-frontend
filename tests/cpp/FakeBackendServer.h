@@ -46,6 +46,16 @@ class FakeBackendServer : public QObject {
     }
     Q_INVOKABLE void clearRouteResponses() { m_routeResponses.clear(); }
 
+    // Scenario servers only: see FakeBackendStore::setDeployment and setEdition.
+    Q_INVOKABLE void setDeployment(const QString& deploymentId, const QString& issuer) {
+        if (m_store)
+            m_store->setDeployment(deploymentId, issuer);
+    }
+    Q_INVOKABLE void setEdition(const QString& edition) {
+        if (m_store)
+            m_store->setEdition(edition);
+    }
+
   signals:
     void requestCountChanged();
 

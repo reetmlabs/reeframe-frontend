@@ -2,8 +2,11 @@
   "user": { "username": "admin", "password": "e2e-password" },
   "health": { "version": "0.4.0-e2e" },
   "settings": [ { "key": "recordings.retention_days", "value": 14 } ],
+  "license": { "edition": "community" },
   "coordinator": {
     "community_site_limit": 2,
+    "deployment_id": "dep-e2e-work",
+    "issuer": "https://coordinator.work.example",
     "sites": [
       { "be_id": "site-hq", "name": "Head office", "be_url": "" },
       { "be_id": "site-depot", "name": "Depot East", "be_url": "" },

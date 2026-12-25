@@ -197,6 +197,46 @@ class TestFakeBackendStore : public QObject {
         QCOMPARE(sites.at(2)["pro_required"].toBool(), false);
     }
 
+    void statusNamesTheDeploymentAndTokensCrossEndpoints() {
+        start("admin");
+        const auto status = m_store.handle("GET", "/status", {}, {});
+        QCOMPARE(status.status, 200);
+        const QJsonObject s = QJsonDocument::fromJson(status.body).object();
+        QCOMPARE(s["state"].toString(), QStringLiteral("ready"));
+        QCOMPARE(s["deployment_id"].toString(), QStringLiteral("dep-e2e-work"));
+        QCOMPARE(s["issuer"].toString(), QStringLiteral("https://coordinator.work.example"));
+
+        // A second endpoint of the same deployment takes this one's token;
+        // one of another deployment does not.
+        const QJsonObject login{{"username", "admin"}, {"password", "e2e-password"}};
+        const auto r = m_store.handle("POST", "/login", QJsonDocument(login).toJson(), {});
+        const QByteArray token =
+            "Bearer " + QJsonDocument::fromJson(r.body)["access_token"].toString().toUtf8();
+        FakeBackendStore same;
+        QString error;
+        QVERIFY(same.load(QFINDTESTDATA("../e2e/scenario.json"), &error));
+        QCOMPARE(same.handle("GET", "/me/sites", {}, token).status, 200);
+        FakeBackendStore other;
+        QVERIFY(other.load(QFINDTESTDATA("../e2e/scenario.json"), &error));
+        other.setDeployment("dep-other", "https://coordinator.other.example");
+        QCOMPARE(other.handle("GET", "/me/sites", {}, token).status, 401);
+        QCOMPARE(QJsonDocument::fromJson(other.handle("GET", "/status", {}, {}).body)["deployment_id"]
+                     .toString(),
+                 QStringLiteral("dep-other"));
+        other.setDeployment({}, {});
+        QVERIFY(!QJsonDocument::fromJson(other.handle("GET", "/status", {}, {}).body)
+                     .object()
+                     .contains("deployment_id"));
+    }
+
+    void licenseReportsTheEdition() {
+        start("viewer");
+        QCOMPARE(call("GET", "/system/license", 200)["edition"].toString(),
+                 QStringLiteral("community"));
+        m_store.setEdition("pro");
+        QCOMPARE(call("GET", "/system/license", 200)["edition"].toString(), QStringLiteral("pro"));
+    }
+
     void coverageMergesChunksOfSeveralCameras() {
         start("operator");
         auto since = [](qint64 secondsAgo) {

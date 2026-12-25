@@ -58,6 +58,11 @@ bool FakeBackendStore::load(const QString& scenarioPath, QString* error) {
     const QJsonObject coordinator = root["coordinator"].toObject();
     m_coordinatorSites = coordinator["sites"].toArray();
     m_communitySiteLimit = coordinator.value("community_site_limit").toInt(2);
+    m_deploymentId = coordinator["deployment_id"].toString();
+    m_issuer = coordinator["issuer"].toString();
+    const QJsonObject license = root["license"].toObject();
+    for (auto it = license.begin(); it != license.end(); ++it)
+        m_license.insert(it.key(), it.value());
 
     const QJsonObject collections = root["collections"].toObject();
     for (auto it = collections.begin(); it != collections.end(); ++it)
@@ -102,13 +107,21 @@ FakeBackendStore::Response FakeBackendStore::handle(const QByteArray& method,
     const bool signedInAuth = path == "/auth/me" || path == "/auth/logout";
     if (parts.value(0) == "auth" && !signedInAuth)
         return handleAuth(path, body);
+    if (m_coordinator && method == "GET" && path == "/status") {
+        QJsonObject status{{"state", "ready"}};
+        if (!m_deploymentId.isEmpty()) {
+            status["deployment_id"] = m_deploymentId;
+            status["issuer"] = m_issuer;
+        }
+        return json(200, status);
+    }
     if (m_coordinator && method == "POST" && (path == "/login" || path == "/refresh"))
         return coordinatorLogin(path, body);
     if (parts.value(0) == "__fake" && parts.value(1) == "exports")
         return {200, QByteArray("fake mp4 export data\n"), "video/mp4"};
     const QByteArray bearer = "Bearer ";
     if (!authorization.startsWith(bearer) ||
-        !m_issuedTokenSet.contains(QString::fromLatin1(authorization.mid(bearer.size()))))
+        !acceptsToken(QString::fromLatin1(authorization.mid(bearer.size()))))
         return json(401, QJsonObject{{"error", "missing or invalid token"}});
     if (signedInAuth)
         return handleSignedInAuth(path);
@@ -120,6 +133,8 @@ FakeBackendStore::Response FakeBackendStore::handle(const QByteArray& method,
         return json(404, QJsonObject{{"error", "not found"}});
     if (path == "/system/settings")
         return json(200, m_settings);
+    if (path == "/system/license")
+        return json(200, m_license);
     if (path == "/system/health" || path == "/system/logs")
         return handleSystem(path, query);
     if (parts.value(0) == "roles")
@@ -747,13 +762,32 @@ FakeBackendStore::Response FakeBackendStore::handleCollection(const QByteArray& 
 QString FakeBackendStore::issueToken() {
     // A decodable JWT whose expiry is far enough out that the app's renewal
     // timer stays quiet for the length of a test.
-    const QJsonObject claims{{"exp", QDateTime::currentSecsSinceEpoch() + 3600},
-                             {"n", ++m_issuedTokens}};
+    QJsonObject claims{{"exp", QDateTime::currentSecsSinceEpoch() + 3600},
+                       {"n", ++m_issuedTokens}};
+    if (!m_issuer.isEmpty())
+        claims["iss"] = m_issuer;
     const QByteArray payload = QJsonDocument(claims).toJson(QJsonDocument::Compact).toBase64(
         QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals);
     const QString token = QString::fromLatin1("e30." + payload + ".sig");
     m_issuedTokenSet.insert(token);
     return token;
+}
+
+bool FakeBackendStore::acceptsToken(const QString& token) const {
+    if (m_issuedTokenSet.contains(token))
+        return true;
+    // Another endpoint of the same deployment issued it.
+    if (m_issuer.isEmpty())
+        return false;
+    const QByteArray payload = QByteArray::fromBase64(
+        token.section('.', 1, 1).toLatin1(),
+        QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals);
+    return QJsonDocument::fromJson(payload)["iss"].toString() == m_issuer;
+}
+
+void FakeBackendStore::setDeployment(const QString& deploymentId, const QString& issuer) {
+    m_deploymentId = deploymentId;
+    m_issuer = deploymentId.isEmpty() ? QString() : issuer;
 }
 
 QString FakeBackendStore::nextId(const QString& prefix) {

@@ -27,6 +27,10 @@
 // /login, /refresh, GET /me/sites, POST /sites and POST /me/sites/{id}/token.
 // Like Community, sites past community_site_limit (by order) are marked
 // pro_required, cannot get a token, and registering another is refused.
+// GET /status (no login) answers {state, deployment_id, issuer}, and tokens
+// carry the issuer, so endpoints of one deployment accept each other's
+// sessions. GET /system/license answers the scenario's license (edition
+// community unless set).
 // Like the real backend, it answers 401 to requests without a token it issued.
 class FakeBackendStore {
   public:
@@ -38,6 +42,11 @@ class FakeBackendStore {
 
     // Returns false and sets error if the file can't be read or parsed.
     bool load(const QString& scenarioPath, QString* error);
+    // Overrides the scenario: the deployment this endpoint reports at
+    // /status (an empty id leaves deployment_id and issuer out), and the
+    // edition at /system/license.
+    void setDeployment(const QString& deploymentId, const QString& issuer);
+    void setEdition(const QString& edition) { m_license["edition"] = edition; }
     // The base URL download links in export jobs point at.
     void setBaseUrl(const QString& baseUrl) { m_baseUrl = baseUrl; }
 
@@ -107,7 +116,12 @@ class FakeBackendStore {
     QHash<QString, QJsonArray> m_events;
     QHash<QString, QJsonObject> m_runDetails;
     QHash<QString, QJsonObject> m_exportJobs;
+    bool acceptsToken(const QString& token) const;
     bool m_coordinator = false;
+    QString m_deploymentId;
+    QString m_issuer;
+    QJsonObject m_license{{"edition", "community"}, {"valid_until", QJsonValue::Null},
+                          {"features", QJsonArray{}}};
     QJsonArray m_coordinatorSites;
     int m_communitySiteLimit = 2;
     QJsonArray m_requests;
