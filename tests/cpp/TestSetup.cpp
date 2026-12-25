@@ -35,6 +35,7 @@
 #include "SitesViewModel.h"
 #include "ConnectionViewModel.h"
 #include "AccountSitesViewModel.h"
+#include "SiteFacts.h"
 #include "LayoutSitesViewModel.h"
 #include "MultiSiteViewModel.h"
 #include "SiteCameraDirectory.h"
@@ -66,6 +67,7 @@ void TestSetup::qmlEngineAvailable(QQmlEngine* engine) {
         m_db = new AppDatabase(this);
         m_coordinatorManager = new CoordinatorManager(m_db, this);
         m_siteManager = new SiteManager(m_db, m_coordinatorManager, this);
+        m_siteFacts = new SiteFacts(m_db, m_siteManager, this);
         m_thumbnailCache = new ThumbnailCache(m_siteManager, this);
         m_cameraModel = new CameraModel(m_siteManager, this);
         m_siteCameras = new SiteCameraDirectory(m_siteManager, this);
@@ -110,6 +112,8 @@ void TestSetup::qmlEngineAvailable(QQmlEngine* engine) {
         m_layoutSites = new LayoutSitesViewModel(m_tileLayoutModel, m_siteManager, m_siteCameras,
                                                  m_coordinatorManager, m_commands, this);
         m_statusInfo->setLayoutSites(m_layoutSites, m_shell);
+        m_statusInfo->setSiteFacts(m_siteFacts);
+        m_layoutSites->setSiteFacts(m_siteFacts);
         m_accountSites = new AccountSitesViewModel(m_siteManager, this);
 
         QObject::connect(m_siteManager, &SiteManager::activeSiteChanged, this, [this]() {
@@ -130,6 +134,7 @@ void TestSetup::qmlEngineAvailable(QQmlEngine* engine) {
     QmlInstance<MultiSiteViewModel>::set(m_multiSite);
     QmlInstance<LayoutSitesViewModel>::set(m_layoutSites);
     QmlInstance<AccountSitesViewModel>::set(m_accountSites);
+    QmlInstance<SiteFacts>::set(m_siteFacts);
     QmlInstance<TimelineController>::set(m_timeline);
     QmlInstance<TimelineViewModel>::set(m_timelineBar);
     // Every test file starts in Live with all panels open.

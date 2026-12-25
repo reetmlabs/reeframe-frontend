@@ -11,6 +11,7 @@
 
 #include "MultiSiteViewModel.h"
 #include "SiteCameraDirectory.h"
+#include "SiteFacts.h"
 
 class CameraModel;
 class QTimer;
@@ -33,6 +34,8 @@ class MatrixViewModel : public QIdentityProxyModel {
                    camerasChanged)
     Q_PROPERTY(MultiSiteViewModel* multiSite READ multiSite WRITE setMultiSite NOTIFY
                    multiSiteChanged)
+    // Site badges and time zones of the tiles' sites.
+    Q_PROPERTY(SiteFacts* siteFacts READ siteFacts WRITE setSiteFacts NOTIFY siteFactsChanged)
 
   public:
     // Added to TileLayoutModel's roles (tileId, tileCol, ..., tileCameraId).
@@ -54,6 +57,13 @@ class MatrixViewModel : public QIdentityProxyModel {
         CameraKeyRole,
         // Another site's tile whose site isn't signed in: it offers Sign in.
         SiteSignedOutRole,
+        // The site badge: short code, colour, and whether tiles show it
+        // (only while the layout mixes sites).
+        SiteCodeRole,
+        SiteColorRole,
+        ShowSiteBadgeRole,
+        // The tile's site's time zone when it differs from this computer's.
+        TimeZoneRole,
     };
     Q_ENUM(Role)
 
@@ -65,6 +75,8 @@ class MatrixViewModel : public QIdentityProxyModel {
     void setCameras(CameraModel* cameras);
     SiteCameraDirectory* siteCameras() const { return m_siteCameras; }
     void setSiteCameras(SiteCameraDirectory* siteCameras);
+    SiteFacts* siteFacts() const { return m_siteFacts; }
+    void setSiteFacts(SiteFacts* facts);
     MultiSiteViewModel* multiSite() const { return m_multiSite; }
     void setMultiSite(MultiSiteViewModel* multiSite) {
         m_multiSite = multiSite;
@@ -98,6 +110,7 @@ class MatrixViewModel : public QIdentityProxyModel {
     void tileLayoutChanged();
     void camerasChanged();
     void multiSiteChanged();
+    void siteFactsChanged();
 
   protected:
     // Starts or stops a camera's sub restream through CameraModel. Unit
@@ -122,6 +135,8 @@ class MatrixViewModel : public QIdentityProxyModel {
     QVariantMap cameraDataOfRow(int row) const;
     QList<int> rowsShowing(const QString& key) const;
     void emitSiteStates();
+    // The site of a tile: its own, or the active site for an empty one.
+    QString tileSite(const QString& siteId) const;
     void emitCameraRows(const QString& key, const QList<int>& roles);
     void startStreamOfRow(int row);
     void stopStreamOfRow(int row);
@@ -143,6 +158,8 @@ class MatrixViewModel : public QIdentityProxyModel {
     QPointer<CameraModel> m_cameras;
     QPointer<SiteCameraDirectory> m_siteCameras;
     QPointer<MultiSiteViewModel> m_multiSite;
+    QPointer<SiteFacts> m_siteFacts;
+    bool m_mixed = false;
     QList<QMetaObject::Connection> m_cameraConnections;
     QList<QMetaObject::Connection> m_siteCameraConnections;
     QHash<QString, Retry> m_retries;

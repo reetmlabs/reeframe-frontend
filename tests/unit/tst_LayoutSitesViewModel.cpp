@@ -11,6 +11,7 @@
 #include "LayoutSitesViewModel.h"
 #include "ShellViewModel.h"
 #include "SiteCameraDirectory.h"
+#include "SiteFacts.h"
 #include "SiteManager.h"
 #include "StatusInfoViewModel.h"
 #include "TileLayoutModel.h"
@@ -18,6 +19,7 @@
 #include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTest>
+#include <QTimeZone>
 
 // The sites of a layout that mixes sites: the status bar's summary, the
 // "Sites in this layout" popup and signing in to each site, against fake
@@ -208,6 +210,74 @@ class TestLayoutSitesViewModel : public QObject {
         QCOMPARE(account.rowCount(), 4);
         QCOMPARE(account.summaryText(), QStringLiteral("Signed in to 2 of 4 sites"));
         QCOMPARE(account.missingCount(), 2);
+    }
+
+    // Short codes: 2 or 3 letters from the name, unique in the app.
+    void shortCodesComeFromTheNameAndStayUnique() {
+        QCOMPARE(SiteFacts::codeFor("HQ Building", {}), QStringLiteral("HQ"));
+        QCOMPARE(SiteFacts::codeFor("Depot East", {}), QStringLiteral("DE"));
+        QCOMPARE(SiteFacts::codeFor("Warehouse", {}), QStringLiteral("WA"));
+        QCOMPARE(SiteFacts::codeFor("Depot East", {"DE"}), QStringLiteral("DEA"));
+        QCOMPARE(SiteFacts::codeFor("Warehouse", {"WA", "WAR"}), QStringLiteral("WA2"));
+        QCOMPARE(SiteFacts::palette().size(), 6);
+    }
+
+    // Badges, free space for Disk and the site's time zone, each from the
+    // site's own client.
+    void siteFactsGiveBadgesDiskAndTimeZone() {
+        SiteFacts facts(m_db, m_sites);
+        m_vm->setSiteFacts(&facts);
+        const QString a = addSite("Head office", true);
+        const QString b = addSite("Shop Altstadt", true);
+        // A zone far from this computer's.
+        const QByteArray far = QDateTime::currentDateTime().offsetFromUtc() == 14 * 3600
+                                   ? "Pacific/Pago_Pago" : "Pacific/Kiritimati";
+        m_servers.at(1)->setTimezone(QString::fromLatin1(far));
+        m_servers.at(1)->setAvailableBytes(80'000'000'000);
+        m_sites->setActiveSiteIndex(m_sites->siteIndexById(a));
+        m_layout->setActiveSiteId(a);
+        m_layout->setActiveProfileId(m_layout->createProfile("Facts " + a));
+        m_layout->assignCamera(m_layout->addTile(), "cam-front");
+        m_layout->assignCamera(m_layout->addTile(), "cam-front", b);
+
+        QCOMPARE(facts.shortCode(a), QStringLiteral("HO"));
+        QCOMPARE(facts.shortCode(b), QStringLiteral("SA"));
+        QVERIFY(facts.color(a) != facts.color(b));
+        QCOMPARE(row(b, LayoutSitesViewModel::SiteCodeRole).toString(), QStringLiteral("SA"));
+        facts.setShortCode(b, "shp");
+        QCOMPARE(facts.shortCode(b), QStringLiteral("SHP"));
+        QCOMPARE(m_db->preference("site.badges").contains("SHP"), true);
+        facts.setShortCode(b, "");
+        QCOMPARE(facts.shortCode(b), QStringLiteral("SA"));
+
+        facts.refresh();
+        QTRY_COMPARE_WITH_TIMEOUT(facts.freeBytes(b), qint64(80'000'000'000), 5000);
+        QTRY_COMPARE_WITH_TIMEOUT(facts.timeZone(b), QString::fromLatin1(far), 5000);
+        QTRY_COMPARE_WITH_TIMEOUT(facts.freeBytes(a), qint64(1'400'000'000'000), 5000);
+        QCOMPARE(facts.otherTimeZone(b), QString::fromLatin1(far));
+        QVERIFY(facts.otherTimeZone(a).isEmpty());
+        // The remote time shows its zone after it; this computer's doesn't.
+        const QString remote = facts.timestamp(QString::fromLatin1(far));
+        QCOMPARE(remote.left(10), QDateTime::currentDateTime()
+                                      .toTimeZone(QTimeZone(far)).toString("yyyy-MM-dd"));
+        QVERIFY(remote.size() > 20);
+        QCOMPARE(facts.timestamp({}).size(), 19);
+
+        // Disk: the active site alone, or in Live with a mixed layout the site
+        // with the least free space; under 5 % free is a danger.
+        ShellViewModel shell(m_db, m_commands);
+        CameraModel cameras(m_sites);
+        StatusInfoViewModel status(m_sites, &cameras, nullptr, nullptr);
+        status.setLayoutSites(m_vm, &shell);
+        status.setSiteFacts(&facts);
+        shell.setCurrentArea("sites");
+        QCOMPARE(status.diskText(), QStringLiteral("1.4 TB free"));
+        QCOMPARE(status.diskState(), QStringLiteral("ok"));
+        shell.setCurrentArea("live");
+        QCOMPARE(status.diskText(), QStringLiteral("Shop Altstadt 80 GB free"));
+        QCOMPARE(status.diskState(), QStringLiteral("danger"));
+        QCOMPARE(StatusInfoViewModel::formatBytes(2'500'000'000), QStringLiteral("2.5 GB"));
+        m_vm->setSiteFacts(nullptr);
     }
 };
 

@@ -12,6 +12,7 @@
 class CameraModel;
 class ExportModel;
 class LayoutSitesViewModel;
+class SiteFacts;
 class ShellViewModel;
 class SiteManager;
 class VideoSinkRegistry;
@@ -32,6 +33,12 @@ class StatusInfoViewModel : public QObject {
     Q_PROPERTY(QString recordingText READ recordingText NOTIFY camerasChanged)
     Q_PROPERTY(QString recordingState READ recordingState NOTIFY camerasChanged)
     Q_PROPERTY(QString streamsText READ streamsText NOTIFY streamsChanged)
+    // Free recording space: the active site's ("1.4 TB free"), or in Live
+    // with a mixed layout the site with the least ("Shop 80 GB free").
+    // Empty while no site reports its storage.
+    Q_PROPERTY(QString diskText READ diskText NOTIFY diskChanged)
+    // "ok", "warning" under 15 % free, "danger" under 5 %.
+    Q_PROPERTY(QString diskState READ diskState NOTIFY diskChanged)
     Q_PROPERTY(bool exportRunning READ exportRunning NOTIFY exportChanged)
     Q_PROPERTY(QString exportText READ exportText NOTIFY exportChanged)
     Q_PROPERTY(QString clockText READ clockText NOTIFY clockChanged)
@@ -55,6 +62,11 @@ class StatusInfoViewModel : public QObject {
     // The layout's sites, for the items above while Live shows a layout that
     // mixes sites. Recording then covers those sites too.
     void setLayoutSites(LayoutSitesViewModel* layoutSites, ShellViewModel* shell);
+    void setSiteFacts(SiteFacts* facts);
+    QString diskText() const;
+    QString diskState() const;
+    // "80 GB", "1.4 TB".
+    static QString formatBytes(qint64 bytes);
     QString recordingText() const;
     QString recordingState() const;
     QString streamsText() const;
@@ -72,6 +84,7 @@ class StatusInfoViewModel : public QObject {
     void streamsChanged();
     void exportChanged();
     void clockChanged();
+    void diskChanged();
 
   private:
     void countCameras();
@@ -85,6 +98,9 @@ class StatusInfoViewModel : public QObject {
     QPointer<ExportModel> m_exports;
     QPointer<LayoutSitesViewModel> m_layoutSites;
     QPointer<ShellViewModel> m_shell;
+    QPointer<SiteFacts> m_facts;
+    // The site Disk speaks for, "" when none reports its storage.
+    QString diskSite() const;
     QTimer m_clock;
     int m_enabled = 0;
     int m_recording = 0;

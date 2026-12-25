@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include "StatusInfoViewModel.h"
+
+#include "SiteFacts.h"
 #include "LayoutSitesViewModel.h"
 #include "ShellViewModel.h"
 
@@ -73,12 +75,68 @@ void StatusInfoViewModel::setLayoutSites(LayoutSitesViewModel* layoutSites,
     const auto changed = [this] {
         emit siteChanged();
         emit camerasChanged();
+        emit diskChanged();
     };
     if (layoutSites)
         connect(layoutSites, &LayoutSitesViewModel::summaryChanged, this, changed);
     if (shell)
         connect(shell, &ShellViewModel::currentAreaChanged, this, changed);
     changed();
+}
+
+void StatusInfoViewModel::setSiteFacts(SiteFacts* facts) {
+    m_facts = facts;
+    if (facts)
+        connect(facts, &SiteFacts::factsChanged, this, &StatusInfoViewModel::diskChanged);
+    if (m_sites)
+        connect(m_sites, &SiteManager::activeSiteChanged, this, &StatusInfoViewModel::diskChanged);
+    emit diskChanged();
+}
+
+QString StatusInfoViewModel::formatBytes(qint64 bytes) {
+    static const char* const units[] = {"B", "KB", "MB", "GB", "TB", "PB"};
+    double value = double(qMax<qint64>(bytes, 0));
+    int unit = 0;
+    while (value >= 1000.0 && unit < 5) {
+        value /= 1000.0;
+        ++unit;
+    }
+    return QLocale().toString(value, 'f', value < 10.0 && unit > 0 ? 1 : 0) + QLatin1Char(' ') +
+           QLatin1String(units[unit]);
+}
+
+QString StatusInfoViewModel::diskSite() const {
+    if (!m_facts || !m_sites)
+        return {};
+    const QStringList sites =
+        layoutScope() ? m_layoutSites->layoutSites() : QStringList{m_sites->activeSiteId()};
+    QString least;
+    for (const QString& site : sites) {
+        const qint64 free = m_facts->freeBytes(site);
+        if (free >= 0 && (least.isEmpty() || free < m_facts->freeBytes(least)))
+            least = site;
+    }
+    return least;
+}
+
+QString StatusInfoViewModel::diskText() const {
+    const QString site = diskSite();
+    if (site.isEmpty())
+        return {};
+    const QString free = formatBytes(m_facts->freeBytes(site));
+    return layoutScope() ? tr("%1 %2 free").arg(m_sites->siteName(site), free)
+                         : tr("%1 free").arg(free);
+}
+
+QString StatusInfoViewModel::diskState() const {
+    const QString site = diskSite();
+    const qint64 total = site.isEmpty() ? -1 : m_facts->totalBytes(site);
+    if (total <= 0)
+        return QStringLiteral("ok");
+    const double share = double(m_facts->freeBytes(site)) / double(total);
+    return share < 0.05 ? QStringLiteral("danger")
+         : share < 0.15 ? QStringLiteral("warning")
+                        : QStringLiteral("ok");
 }
 
 bool StatusInfoViewModel::layoutScope() const {

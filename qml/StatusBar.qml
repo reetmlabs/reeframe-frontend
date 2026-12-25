@@ -90,6 +90,14 @@ Rectangle {
             commandId: "area.cameras"
         }
         Item_ {
+            objectName: "statusDisk"
+            visible: StatusInfo.diskText.length > 0
+            iconName: "database"
+            text: StatusInfo.diskText
+            state_: StatusInfo.diskState === "ok" ? "" : StatusInfo.diskState
+            commandId: "area.health"
+        }
+        Item_ {
             objectName: "statusStreams"
             iconName: "video"
             text: StatusInfo.streamsText

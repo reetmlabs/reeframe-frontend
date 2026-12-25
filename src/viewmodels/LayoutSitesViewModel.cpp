@@ -3,6 +3,8 @@
 
 #include "LayoutSitesViewModel.h"
 
+#include "SiteFacts.h"
+
 #include "BackendClient.h"
 #include "CommandRegistry.h"
 #include "CoordinatorClient.h"
@@ -111,6 +113,10 @@ QVariant LayoutSitesViewModel::data(const QModelIndex& index, int role) const {
         return state == QLatin1String("ready")       ? QStringLiteral("ok")
                : state == QLatin1String("offline")   ? QStringLiteral("danger")
                                                      : QStringLiteral("warning");
+    case SiteCodeRole:
+        return m_facts ? m_facts->shortCode(siteId) : QString();
+    case SiteColorRole:
+        return m_facts ? m_facts->color(siteId) : QColor();
     default:
         return {};
     }
@@ -124,7 +130,8 @@ QHash<int, QByteArray> LayoutSitesViewModel::roleNames() const {
             {SiteCanSignInRole, "siteCanSignIn"}, {SiteCanRetryRole, "siteCanRetry"},
             {SiteBusyRole, "siteBusy"},       {SiteErrorRole, "siteError"},
             {SiteIconRole, "siteIcon"},       {SiteToneRole, "siteTone"},
-            {SiteTitleRole, "siteTitle"},     {SiteDetailsRole, "siteDetails"}};
+            {SiteTitleRole, "siteTitle"},     {SiteDetailsRole, "siteDetails"},
+            {SiteCodeRole, "siteCode"},       {SiteColorRole, "siteColor"}};
 }
 
 bool LayoutSitesViewModel::mixed() const { return m_layout && m_layout->siteIds().size() > 1; }
@@ -268,6 +275,22 @@ QVariantList LayoutSitesViewModel::banners() const {
 QString LayoutSitesViewModel::moreText() const {
     const int more = int(troubledSites().size()) - kMaxBanners;
     return more > 0 ? tr("+%1 more").arg(more) : QString();
+}
+
+void LayoutSitesViewModel::setSiteFacts(SiteFacts* facts) {
+    m_facts = facts;
+    if (facts)
+        connect(facts, &SiteFacts::badgesChanged, this, [this] {
+            if (rowCount() > 0)
+                emit dataChanged(index(0), index(rowCount() - 1), {SiteCodeRole, SiteColorRole});
+        });
+}
+
+QStringList LayoutSitesViewModel::layoutSites() const {
+    QStringList ids = listedSites();
+    if (!m_extraSite.isEmpty() && !(m_layout && m_layout->siteIds().contains(m_extraSite)))
+        ids.removeAll(m_extraSite);
+    return ids;
 }
 
 QStringList LayoutSitesViewModel::listedSites() const {

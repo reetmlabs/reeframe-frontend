@@ -11,6 +11,7 @@ class AuditViewModel;
 class SitesViewModel;
 class ConnectionViewModel;
 class AccountSitesViewModel;
+class SiteFacts;
 class LayoutSitesViewModel;
 class MultiSiteViewModel;
 class SiteCameraDirectory;
@@ -81,6 +82,7 @@ class TestSetup : public QObject {
     MultiSiteViewModel* m_multiSite = nullptr;
     LayoutSitesViewModel* m_layoutSites = nullptr;
     AccountSitesViewModel* m_accountSites = nullptr;
+    SiteFacts* m_siteFacts = nullptr;
     SiteCameraDirectory* m_siteCameras = nullptr;
     TimelineController* m_timeline = nullptr;
     TimelineViewModel* m_timelineBar = nullptr;

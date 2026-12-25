@@ -3,6 +3,8 @@
 
 #include "MatrixViewModel.h"
 #include "CameraKey.h"
+
+#include <utility>
 #include "CameraModel.h"
 #include "MultiSiteViewModel.h"
 #include "SiteCameraDirectory.h"
@@ -23,7 +25,11 @@ const QList<int> kCameraRoles = {MatrixViewModel::HasCameraRole,
                                  MatrixViewModel::OtherSiteRole,
                                  MatrixViewModel::SiteNameRole,
                                  MatrixViewModel::CameraKeyRole,
-                                 MatrixViewModel::SiteSignedOutRole};
+                                 MatrixViewModel::SiteSignedOutRole,
+                                 MatrixViewModel::SiteCodeRole,
+                                 MatrixViewModel::SiteColorRole,
+                                 MatrixViewModel::ShowSiteBadgeRole,
+                                 MatrixViewModel::TimeZoneRole};
 
 } // namespace
 
@@ -45,6 +51,13 @@ void MatrixViewModel::setTileLayout(TileLayoutModel* tileLayout) {
                 [this] { requestStreamsForRows(0, rowCount() - 1); });
         connect(tileLayout, &QAbstractItemModel::dataChanged, this,
                 &MatrixViewModel::onTilesChanged);
+        // Badges show only while the layout mixes sites.
+        connect(tileLayout, &TileLayoutModel::layoutChanged, this, [this] {
+            const bool mixed = m_tileLayout->siteIds().size() > 1;
+            if (mixed != std::exchange(m_mixed, mixed))
+                emitSiteStates();
+        });
+        m_mixed = tileLayout->siteIds().size() > 1;
         requestStreamsForRows(0, rowCount() - 1);
     }
     emit tileLayoutChanged();
@@ -140,6 +153,14 @@ QVariant MatrixViewModel::data(const QModelIndex& index, int role) const {
         return !cameraId.isEmpty() && isOtherSite(siteId);
     case CameraKeyRole:
         return key;
+    case SiteCodeRole:
+        return m_siteFacts ? m_siteFacts->shortCode(tileSite(siteId)) : QString();
+    case SiteColorRole:
+        return m_siteFacts ? m_siteFacts->color(tileSite(siteId)) : QColor();
+    case ShowSiteBadgeRole:
+        return !cameraId.isEmpty() && m_tileLayout && m_tileLayout->siteIds().size() > 1;
+    case TimeZoneRole:
+        return m_siteFacts ? m_siteFacts->otherTimeZone(tileSite(siteId)) : QString();
     case SiteSignedOutRole:
         return !cameraId.isEmpty() && isOtherSite(siteId) && m_siteCameras &&
                m_siteCameras->siteState(siteId) == QLatin1String("signedOut");
@@ -183,6 +204,10 @@ QHash<int, QByteArray> MatrixViewModel::roleNames() const {
     names.insert(SiteNameRole, "tileSiteName");
     names.insert(CameraKeyRole, "tileCameraKey");
     names.insert(SiteSignedOutRole, "tileSiteSignedOut");
+    names.insert(SiteCodeRole, "tileSiteCode");
+    names.insert(SiteColorRole, "tileSiteColor");
+    names.insert(ShowSiteBadgeRole, "tileShowSiteBadge");
+    names.insert(TimeZoneRole, "tileTimeZone");
     return names;
 }
 
@@ -332,7 +357,27 @@ QList<int> MatrixViewModel::rowsShowing(const QString& key) const {
 
 void MatrixViewModel::emitSiteStates() {
     if (rowCount() > 0)
-        emit dataChanged(index(0, 0), index(rowCount() - 1, 0), {SiteSignedOutRole});
+        emit dataChanged(index(0, 0), index(rowCount() - 1, 0),
+                         {SiteSignedOutRole, SiteCodeRole, SiteColorRole, ShowSiteBadgeRole,
+                          TimeZoneRole});
+}
+
+QString MatrixViewModel::tileSite(const QString& siteId) const {
+    return siteId.isEmpty() && m_tileLayout ? m_tileLayout->activeSiteId() : siteId;
+}
+
+void MatrixViewModel::setSiteFacts(SiteFacts* facts) {
+    if (m_siteFacts == facts)
+        return;
+    if (m_siteFacts)
+        disconnect(m_siteFacts, nullptr, this, nullptr);
+    m_siteFacts = facts;
+    if (facts) {
+        connect(facts, &SiteFacts::badgesChanged, this, &MatrixViewModel::emitSiteStates);
+        connect(facts, &SiteFacts::factsChanged, this, &MatrixViewModel::emitSiteStates);
+    }
+    emitSiteStates();
+    emit siteFactsChanged();
 }
 
 void MatrixViewModel::emitCameraRows(const QString& key, const QList<int>& roles) {

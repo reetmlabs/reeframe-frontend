@@ -17,6 +17,7 @@ class CommandRegistry;
 class CoordinatorManager;
 class SiteCameraDirectory;
 class SiteManager;
+class SiteFacts;
 class TileLayoutModel;
 
 // The sites of the layout on the grid, for a layout that mixes sites: one
@@ -70,6 +71,9 @@ class LayoutSitesViewModel : public QAbstractListModel {
         // The state's icon name and tone ("ok", "warning" or "danger").
         SiteIconRole,
         SiteToneRole,
+        // The site badge.
+        SiteCodeRole,
+        SiteColorRole,
         // "Depot East · active site" and "3 tiles · Direct · Signed in as ana".
         SiteTitleRole,
         SiteDetailsRole,
@@ -106,6 +110,9 @@ class LayoutSitesViewModel : public QAbstractListModel {
         int unknownSites = 0;
     };
     Recording otherSitesRecording() const;
+    // The sites the current layout's tiles come from, the active one first.
+    QStringList layoutSites() const;
+    void setSiteFacts(SiteFacts* facts);
 
     Q_INVOKABLE void openPopup();
     Q_INVOKABLE void closePopup();
@@ -149,6 +156,7 @@ class LayoutSitesViewModel : public QAbstractListModel {
     bool m_signInOpen = false;
     // When each site was first seen offline, for "offline since 09:12".
     QHash<QString, QDateTime> m_offlineSince;
+    QPointer<SiteFacts> m_facts;
     QHash<QString, bool> m_busy;
     QHash<QString, QString> m_errors;
     QList<QMetaObject::Connection> m_clientConnections;

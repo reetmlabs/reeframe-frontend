@@ -69,14 +69,22 @@ TestCase {
         // The other site's tile names its site and keys its camera by site.
         const names = [];
         let remote = null;
+        let local = null;
         for (let i = 0; i < 2; i++) {
             const tile = findChild(appUnderTest, "matrixTile_" + TileLayoutModel.tileIdAt(i));
             const stream = findChild(tile, "matrixTileCameraStream");
             if (stream.siteName.length > 0) {
                 names.push(stream.siteName);
                 remote = stream;
+            } else {
+                local = stream;
             }
         }
+        // A mixed grid asks every tile for its site badge; the test sites
+        // aren't added to this app, so they have no short code to show.
+        for (let i = 0; i < 2; i++)
+            compare(findChild(appUnderTest, "matrixTile_" + TileLayoutModel.tileIdAt(i)).tileShowSiteBadge, true);
+        compare(findChild(local, "tileSiteBadge").visible, false);
         compare(names, ["Depot East"]);
         compare(remote.cameraId, "qmltest-site-b/cam-front");
 

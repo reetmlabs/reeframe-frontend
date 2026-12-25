@@ -298,6 +298,7 @@ Item {
                 cameras: CameraModel
                 siteCameras: SiteCameras
                 multiSite: MultiSite
+                siteFacts: SiteFacts
             }
 
             delegate: Item {
@@ -320,6 +321,10 @@ Item {
                 required property string tileSiteName
                 required property string tileCameraKey
                 required property bool tileSiteSignedOut
+                required property string tileSiteCode
+                required property color tileSiteColor
+                required property bool tileShowSiteBadge
+                required property string tileTimeZone
 
                 /* Committed (model) position */
                 readonly property real baseX: (tileCol / 8) * gridArea.width
@@ -441,6 +446,9 @@ Item {
                     awaitingRestream: tile.tileAwaitingRestream
                     siteName: tile.tileOtherSite ? tile.tileSiteName : ""
                     siteSignedOut: tile.tileSiteSignedOut
+                    siteCode: tile.tileShowSiteBadge ? tile.tileSiteCode : ""
+                    siteColor: tile.tileSiteColor
+                    timeZone: tile.tileTimeZone
                     onLiveStreamStalled: tiles.restartStream(tile.tileId)
                     onOpenFullScreen: root.requestFullScreen(tiles.fullScreenParams(tile.tileId))
                     onCloseRequested: tiles.closeTile(tile.tileId)

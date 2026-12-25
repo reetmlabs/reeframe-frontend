@@ -13,6 +13,9 @@ Item {
     property bool backendReachable: true
     property bool showClose: true
     property bool showExpand: true
+    // The site badge, while the layout mixes sites.
+    property string siteCode: ""
+    property color siteColor: Theme.textTertiary
 
     signal expandClicked()
     signal closeClicked()
@@ -36,6 +39,14 @@ Item {
             }
             height: parent.height
             spacing: 6
+
+            SiteBadge {
+                objectName: "tileSiteBadge"
+                visible: root.siteCode.length > 0
+                code: root.siteCode
+                swatch: root.siteColor
+                size: 16
+            }
 
             Rectangle {
                 Layout.preferredWidth: 8

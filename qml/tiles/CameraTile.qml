@@ -7,7 +7,9 @@ import QtMultimedia
 Item {
     id: root
     Accessible.role: Accessible.Grouping
-    Accessible.name: root.cameraName
+    // With the badge shown the name gains the site ("Lobby, Depot East").
+    Accessible.name: root.siteCode.length === 0 ? root.cameraName
+        : qsTr("%1, %2").arg(root.cameraName).arg(root.siteName.length > 0 ? root.siteName : root.siteCode)
 
     property string cameraId: ""
     property string cameraName: ""
@@ -22,6 +24,12 @@ Item {
     property string siteName: ""
     // That site isn't signed in: the tile says so and offers Sign in.
     property bool siteSignedOut: false
+    // The site badge, empty when tiles don't show it.
+    property string siteCode: ""
+    property color siteColor: Theme.textTertiary
+    // The tile's site's time zone when it differs from this computer's: the
+    // timestamp is in it, with the zone after the time.
+    property string timeZone: ""
 
     signal openFullScreen(string cameraId)
     // The live stream stopped delivering frames or failed, so its restream
@@ -216,8 +224,8 @@ Item {
         interval: 1000
         running: root.needsTimestamp
         repeat: true
-        onTriggered: root.currentTime = Qt.formatDateTime(new Date(), "yyyy-MM-dd HH:mm:ss")
-        Component.onCompleted: root.currentTime = Qt.formatDateTime(new Date(), "yyyy-MM-dd HH:mm:ss")
+        onTriggered: root.currentTime = SiteFacts.timestamp(root.timeZone)
+        Component.onCompleted: root.currentTime = SiteFacts.timestamp(root.timeZone)
     }
 
     function updateStream() {
@@ -398,6 +406,8 @@ Item {
         cameraName: root.siteName.length > 0 ? qsTr("%1 · %2").arg(root.cameraName).arg(root.siteName)
                                              : root.cameraName
         connectionState: root.connectionState
+        siteCode: root.siteCode
+        siteColor: root.siteColor
         backendReachable: SiteManager.activeSiteStatus === 2
         isRecording: root.isRecording
         showClose: OverlayPrefs.headerShowClose

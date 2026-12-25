@@ -82,6 +82,8 @@ Popup {
                 required property bool siteCanRetry
                 required property string siteIcon
                 required property string siteTone
+                required property string siteCode
+                required property color siteColor
 
                 width: list.width
                 height: Math.max(56, details.implicitHeight + Theme.spaceS * 2)
@@ -90,9 +92,17 @@ Popup {
                 Accessible.role: Accessible.ListItem
                 Accessible.name: qsTr("%1: %2").arg(row.siteName).arg(row.siteStateText)
 
+                SiteBadge {
+                    id: rowBadge
+                    anchors { left: parent.left; leftMargin: Theme.spaceM; verticalCenter: parent.verticalCenter }
+                    code: row.siteCode
+                    swatch: row.siteColor
+                    size: 18
+                }
+
                 TblIcon {
                     id: stateIcon
-                    anchors { left: parent.left; leftMargin: Theme.spaceM; verticalCenter: parent.verticalCenter }
+                    anchors { left: rowBadge.right; leftMargin: Theme.spaceS; verticalCenter: parent.verticalCenter }
                     source: "qrc:/tb/" + row.siteIcon + ".svg"
                     size: Theme.iconS
                     color: row.siteTone === "ok" ? Theme.ok : row.siteTone === "danger" ? Theme.danger : Theme.warning
