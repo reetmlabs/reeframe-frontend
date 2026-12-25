@@ -39,4 +39,5 @@ AreaLayout {
     }
 
     ConnectionSwitchDialog {}
+    SignOutAllDevicesDialog {}
 }

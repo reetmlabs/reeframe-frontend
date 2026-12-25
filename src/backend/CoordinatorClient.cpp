@@ -7,6 +7,7 @@
 #include <QNetworkRequest>
 #include <QRestReply>
 #include <algorithm>
+#include <utility>
 
 // reply.errorString() is transport-level only (empty for an ordinary non-2xx
 // reply, e.g. a 401 from bad credentials). The real reason lives in the
@@ -151,14 +152,20 @@ void CoordinatorClient::refreshAccessToken() {
 
     post("/refresh", QJsonDocument(body), this, [this](QRestReply& reply) {
         m_refreshInFlight = false;
+        const bool signOutAll = std::exchange(m_signOutAllAfterRefresh, false);
         if (!reply.isSuccess()) {
             emit refreshFailed(describeFailure(reply));
+            if (signOutAll)
+                emit signOutAllDevicesFailed(tr("The session had already ended. Sign in again "
+                                                "to sign out on all devices."));
             clearSession();
             return;
         }
         const auto doc = reply.readJson();
         if (!doc || !doc->isObject()) {
             emit refreshFailed(QStringLiteral("malformed refresh response"));
+            if (signOutAll)
+                emit signOutAllDevicesFailed(QStringLiteral("malformed refresh response"));
             clearSession();
             return;
         }
@@ -166,15 +173,48 @@ void CoordinatorClient::refreshAccessToken() {
         m_accessTokenExpiresAt = decodeJwtExpiry(m_accessToken);
         scheduleExpiryRefresh();
         emit sessionChanged();
+        if (signOutAll)
+            postLogoutAll(true);
     });
 }
 
 void CoordinatorClient::logout() {
-    // POST /logout revokes the session's tokens on the Coordinator. The
-    // request carries the token, so the local session can go right away.
-    if (!m_accessToken.isEmpty())
-        post("/logout", {}, this, [](QRestReply&) {});
+    // Only this app forgets its tokens: the Coordinator's POST /logout would
+    // sign out every device of the user (see signOutAllDevices).
     clearSession();
+}
+
+void CoordinatorClient::signOutAllDevices() {
+    if (m_accessToken.isEmpty()) {
+        emit signOutAllDevicesFailed(tr("Not signed in."));
+        return;
+    }
+    // /logout needs a valid access token: refresh an expired one first.
+    const bool expired = m_accessTokenExpiresAt > 0 &&
+                         m_accessTokenExpiresAt <= QDateTime::currentSecsSinceEpoch() + 5;
+    if (expired && !m_refreshToken.isEmpty()) {
+        m_signOutAllAfterRefresh = true;
+        refreshAccessToken();
+        return;
+    }
+    postLogoutAll(false);
+}
+
+void CoordinatorClient::postLogoutAll(bool refreshed) {
+    post("/logout", {}, this, [this, refreshed](QRestReply& reply) {
+        if (reply.isSuccess()) {
+            clearSession();
+            emit signedOutAllDevices();
+            return;
+        }
+        // A token that expired without an expiry claim: refresh once, retry.
+        if (reply.httpStatus() == 401 && !refreshed && !m_refreshToken.isEmpty()) {
+            m_signOutAllAfterRefresh = true;
+            refreshAccessToken();
+            return;
+        }
+        emit signOutAllDevicesFailed(describeFailure(reply));
+    });
 }
 
 void CoordinatorClient::clearSession() {

@@ -28,6 +28,54 @@ ConnectionViewModel::ConnectionViewModel(AppDatabase* db, SiteManager* sites,
                     m_endpointDialogOpen = false;
                 emit endpointChanged();
             });
+    connect(m_coordinators, &CoordinatorManager::signedOutAllDevices, this, [this] {
+        m_signOutAllBusy = false;
+        m_signOutAllOpen = false;
+        m_signOutAllNotice.clear();
+        emit signOutAllChanged();
+    });
+    connect(m_coordinators, &CoordinatorManager::signOutAllDevicesFailed, this,
+            [this](const QString& message) {
+                if (!m_signOutAllBusy)
+                    return;
+                m_signOutAllBusy = false;
+                m_signOutAllNotice = tr("Couldn't sign out on all devices: %1").arg(message);
+                emit signOutAllChanged();
+            });
+}
+
+QString ConnectionViewModel::signOutAllText() const {
+    return tr("This signs you out of Coordinator %1 on every device and app where you are "
+              "signed in, this one included. Each of them has to sign in again.")
+        .arg(coordinatorName());
+}
+
+void ConnectionViewModel::requestSignOutAllDevices() {
+    if (!m_coordinators->hasSession())
+        return;
+    m_signOutAllOpen = true;
+    m_signOutAllBusy = false;
+    m_signOutAllNotice.clear();
+    emit signOutAllChanged();
+}
+
+void ConnectionViewModel::confirmSignOutAllDevices() {
+    if (!m_signOutAllOpen || m_signOutAllBusy)
+        return;
+    m_signOutAllBusy = true;
+    m_signOutAllNotice.clear();
+    emit signOutAllChanged();
+    m_coordinators->signOutAllDevices();
+}
+
+void ConnectionViewModel::cancelSignOutAllDevices() {
+    if (!m_signOutAllOpen)
+        return;
+    // The request, once sent, still finishes; only the dialog goes.
+    m_signOutAllOpen = false;
+    m_signOutAllBusy = false;
+    m_signOutAllNotice.clear();
+    emit signOutAllChanged();
 }
 
 QString ConnectionViewModel::mode() const {
@@ -56,7 +104,8 @@ QString ConnectionViewModel::confirmText() const {
     const QStringList direct = m_sites->storedDirectSiteNames();
     const QString nothingDeleted = tr("Nothing is deleted on any server.");
     if (m_confirmAction == QLatin1String("toDirect"))
-        return tr("This signs you out of Coordinator %1 and removes its site list from this app.")
+        return tr("This signs this app out of Coordinator %1 and removes its site list from this "
+                  "app. Other devices stay signed in.")
                    .arg(coordinatorName()) +
                ' ' + nothingDeleted;
     if (m_confirmAction == QLatin1String("toCoordinator"))
@@ -64,8 +113,8 @@ QString ConnectionViewModel::confirmText() const {
                    .arg(locale.createSeparatedList(direct)) +
                ' ' + nothingDeleted;
     if (m_confirmAction == QLatin1String("changeCoordinator"))
-        return tr("This signs you out of Coordinator %1 and removes it and its site list "
-                  "from this app.")
+        return tr("This signs this app out of Coordinator %1 and removes it and its site list "
+                  "from this app. Other devices stay signed in.")
                    .arg(coordinatorName()) +
                ' ' + nothingDeleted;
     return {};

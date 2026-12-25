@@ -3,6 +3,7 @@
 
 #include "AppDatabase.h"
 #include "ConnectionViewModel.h"
+#include "CoordinatorClient.h"
 #include "CoordinatorManager.h"
 #include "FakeBackendServer.h"
 #include "SiteManager.h"
@@ -14,7 +15,7 @@
 #include <QTest>
 
 // The connection mode rules: never mixed, switching asks first and says
-// what goes, and the notice for installs an older version left mixed.
+// what goes; signing out on all devices asks first too.
 class TestConnectionViewModel : public QObject {
     Q_OBJECT
 
@@ -43,6 +44,7 @@ class TestConnectionViewModel : public QObject {
         m_vm->cancelSwitch();
         m_vm->clearPendingAdd();
         m_vm->closeEndpointDialog();
+        m_vm->cancelSignOutAllDevices();
         m_coordinators->removeAll();
         m_sites->forgetDirectSites();
     }
@@ -100,6 +102,7 @@ class TestConnectionViewModel : public QObject {
         m_vm->requestSwitchToDirect();
         QCOMPARE(m_vm->confirmTitle(), QStringLiteral("Switch to direct sites?"));
         QVERIFY(m_vm->confirmText().contains("Coordinator work.example"));
+        QVERIFY(m_vm->confirmText().contains("Other devices stay signed in"));
         m_vm->confirmSwitch();
         QVERIFY(!m_coordinators->isCoordinatorMode());
         QVERIFY(!m_coordinators->hasSession());
@@ -141,6 +144,31 @@ class TestConnectionViewModel : public QObject {
         QCOMPARE(m_coordinators->rowCount(), 1);
         m_vm->removeEndpoint(a.url()); // the last one goes only with the Coordinator
         QCOMPARE(m_coordinators->rowCount(), 1);
+    }
+
+    void signingOutOnAllDevicesAsksFirstAndSaysWhatFails() {
+        FakeBackendServer a(QFINDTESTDATA("../e2e/scenario.json"), 0);
+        QVERIFY(m_vm->addCoordinator(a.url()));
+        m_vm->requestSignOutAllDevices();
+        QVERIFY(!m_vm->signOutAllOpen()); // not signed in: nothing to ask
+
+        m_coordinators->client()->restoreSession("admin", "never-issued", {});
+        m_vm->requestSignOutAllDevices();
+        QVERIFY(m_vm->signOutAllOpen());
+        QVERIFY(m_vm->signOutAllText().contains("every device"));
+        m_vm->confirmSignOutAllDevices();
+        QVERIFY(m_vm->signOutAllBusy());
+        QTRY_VERIFY_WITH_TIMEOUT(!m_vm->signOutAllBusy(), 5000);
+        QVERIFY(m_vm->signOutAllNotice().startsWith("Couldn't sign out on all devices"));
+        QVERIFY(m_vm->signOutAllOpen());
+        QVERIFY(m_coordinators->hasSession()); // still signed in here: it can be retried
+
+        m_coordinators->client()->signIn("admin", "e2e-password");
+        QTRY_VERIFY_WITH_TIMEOUT(m_coordinators->client()->accessToken() != "never-issued", 5000);
+        m_vm->confirmSignOutAllDevices();
+        QTRY_VERIFY_WITH_TIMEOUT(!m_vm->signOutAllOpen(), 5000);
+        QVERIFY(m_vm->signOutAllNotice().isEmpty());
+        QVERIFY(!m_coordinators->hasSession());
     }
 };
 

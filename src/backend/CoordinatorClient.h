@@ -54,8 +54,13 @@ class CoordinatorClient : public QObject {
     // flight; see BackendClient::refreshAccessToken for why.
     Q_INVOKABLE void refreshAccessToken();
 
-    // Signs out here and on the Coordinator (POST /logout).
+    // Signs this app out: forgets its tokens, nothing is sent.
     Q_INVOKABLE void logout();
+    // POST /logout: the Coordinator revokes every token of the user, on every
+    // device. Refreshes an expired access token first. Answers
+    // signedOutAllDevices (and the session ends here too) or
+    // signOutAllDevicesFailed.
+    Q_INVOKABLE void signOutAllDevices();
     // Where requests start: index into the endpoints, e.g. a random one at
     // each app start so clients spread over the deployment's endpoints.
     void startAt(int index);
@@ -66,12 +71,16 @@ class CoordinatorClient : public QObject {
     void endpointChanged();
     void signInFailed(const QString& message);
     void refreshFailed(const QString& message);
+    void signedOutAllDevices();
+    void signOutAllDevicesFailed(const QString& message);
 
   private:
     // attempt counts the endpoints tried so far for this request.
     void sendRequest(const QByteArray& verb, const QString& path, const QJsonDocument& body,
                      QObject* ctx, ReplyCallback cb, int attempt = 0);
     void clearSession();
+    // refreshed: the token was already refreshed for this sign-out.
+    void postLogoutAll(bool refreshed);
     void scheduleExpiryRefresh();
     static qint64 decodeJwtExpiry(const QString& jwt);
 
@@ -82,6 +91,7 @@ class CoordinatorClient : public QObject {
     QString m_refreshToken;
     qint64 m_accessTokenExpiresAt = 0;
     bool m_refreshInFlight = false;
+    bool m_signOutAllAfterRefresh = false;
     QTimer m_expiryTimer;
     QNetworkAccessManager m_nam;
     QRestAccessManager m_rest{&m_nam};

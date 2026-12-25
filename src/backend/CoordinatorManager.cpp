@@ -43,6 +43,10 @@ void CoordinatorManager::createClient() {
         setSession(primaryUrl(), m_client->accessToken(), m_client->refreshToken(),
                    m_client->username());
     });
+    connect(m_client, &CoordinatorClient::signedOutAllDevices, this,
+            &CoordinatorManager::signedOutAllDevices);
+    connect(m_client, &CoordinatorClient::signOutAllDevicesFailed, this,
+            &CoordinatorManager::signOutAllDevicesFailed);
     connect(m_client, &CoordinatorClient::endpointChanged, this, [this] {
         emit activeEndpointChanged();
         if (!m_endpoints.isEmpty())
@@ -64,12 +68,12 @@ void CoordinatorManager::load() {
     }
 }
 
-void CoordinatorManager::signOutOnServer(const QString& endpoint, const QString& accessToken) {
-    QNetworkRequest req(QUrl(endpoint + QStringLiteral("/logout")));
-    req.setRawHeader("Authorization", "Bearer " + accessToken.toUtf8());
-    req.setTransferTimeout(kStatusTimeoutMs);
-    QNetworkReply* reply = m_nam.post(req, QByteArray());
-    connect(reply, &QNetworkReply::finished, reply, &QObject::deleteLater);
+void CoordinatorManager::revokeThisSessionOnServer(const QString& endpoint,
+                                                   const QString& refreshToken) {
+    // The Coordinator has no way yet to revoke only this app's session: its
+    // POST /logout signs out every device. When it offers one, send it here.
+    Q_UNUSED(endpoint);
+    Q_UNUSED(refreshToken);
 }
 
 int CoordinatorManager::rowCount(const QModelIndex& parent) const {
@@ -241,10 +245,9 @@ void CoordinatorManager::removeConnection(const QString& rawUrl) {
 void CoordinatorManager::removeAll() {
     if (m_endpoints.isEmpty())
         return;
-    // Revoke the session on the Coordinator first. Sent on its own: the
-    // client, and anything it has in flight, is deleted below.
+    // Only this app's session goes; other devices stay signed in.
     if (!m_accessToken.isEmpty())
-        signOutOnServer(activeEndpoint(), m_accessToken);
+        revokeThisSessionOnServer(activeEndpoint(), m_refreshToken);
     beginResetModel();
     m_endpoints.clear();
     endResetModel();
@@ -282,8 +285,18 @@ void CoordinatorManager::setSession(const QString& url, const QString& accessTok
 }
 
 void CoordinatorManager::logout(const QString&) {
+    if (!m_client)
+        return;
+    if (!m_accessToken.isEmpty())
+        revokeThisSessionOnServer(activeEndpoint(), m_refreshToken);
+    m_client->logout();
+}
+
+void CoordinatorManager::signOutAllDevices() {
     if (m_client)
-        m_client->logout();
+        m_client->signOutAllDevices();
+    else
+        emit signOutAllDevicesFailed(tr("Not signed in."));
 }
 
 bool CoordinatorManager::hasSession(const QString& url) const {

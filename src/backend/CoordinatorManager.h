@@ -78,8 +78,12 @@ class CoordinatorManager : public QAbstractListModel {
     // The deployment's session; url only has to be one of its endpoints.
     Q_INVOKABLE void setSession(const QString& url, const QString& accessToken,
                                 const QString& refreshToken, const QString& username = {});
-    // Signs the live client out, never just this mirror.
+    // Signs this app out of the deployment: its tokens are forgotten, and
+    // other devices stay signed in. Never just this mirror.
     Q_INVOKABLE void logout(const QString& url = {});
+    // Signs the user out on every device (the Coordinator's POST /logout).
+    // Answers signedOutAllDevices or signOutAllDevicesFailed.
+    Q_INVOKABLE void signOutAllDevices();
     Q_INVOKABLE bool hasSession(const QString& url = {}) const;
     Q_INVOKABLE QString accessToken(const QString& url = {}) const;
     Q_INVOKABLE QString refreshToken(const QString& url = {}) const;
@@ -104,6 +108,8 @@ class CoordinatorManager : public QAbstractListModel {
     void sessionsChanged();
     void activeEndpointChanged();
     void deploymentChanged();
+    void signedOutAllDevices();
+    void signOutAllDevicesFailed(const QString& message);
     // The answer to addEndpoint(url): message is empty when it was added.
     void endpointChecked(const QString& url, const QString& message);
 
@@ -115,9 +121,10 @@ class CoordinatorManager : public QAbstractListModel {
     // GET /status at url, unauthenticated. done(reached, body).
     void fetchStatus(const QString& url, std::function<void(bool, const QJsonObject&)> done);
     void compareDeployment(const QString& url);
-    // POST /logout at endpoint: the Coordinator revokes the session's tokens.
-    // Nothing waits for the answer; the app forgets the session anyway.
-    void signOutOnServer(const QString& endpoint, const QString& accessToken);
+    // Hook for revoking only this app's session on the Coordinator when this
+    // app signs out or forgets the deployment. Empty until the Coordinator
+    // offers a per-session sign-out.
+    void revokeThisSessionOnServer(const QString& endpoint, const QString& refreshToken);
 
     AppDatabase* m_db;
     QStringList m_endpoints;

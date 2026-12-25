@@ -7,6 +7,7 @@
 #include "FakeBackendServer.h"
 #include "SiteManager.h"
 
+#include <QDateTime>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -182,20 +183,52 @@ class TestCoordinatorManager : public QObject {
         m_db->setPreference("coordinator.deployment", {});
     }
 
-    void signingOutAndRemovingTheCoordinatorRevokeTheSession() {
+    void signingOutAndRemovingTheCoordinatorOnlyForgetThisApp() {
         FakeBackendServer* a = server();
         QVERIFY(m_coordinators->addConnection(a->url()));
         m_coordinators->client()->signIn("admin", "e2e-password");
         QTRY_VERIFY_WITH_TIMEOUT(m_coordinators->hasSession(), 5000);
         m_coordinators->logout();
         QVERIFY(!m_coordinators->hasSession());
-        QTRY_VERIFY_WITH_TIMEOUT(requestsTo(a).contains("POST /logout"), 5000);
 
-        // A mode switch removes the Coordinator: its session is revoked too.
         m_coordinators->client()->signIn("admin", "e2e-password");
         QTRY_VERIFY_WITH_TIMEOUT(m_coordinators->hasSession(), 5000);
         m_coordinators->removeAll();
-        QTRY_COMPARE_WITH_TIMEOUT(requestsTo(a).count("POST /logout"), 2, 5000);
+        // POST /logout would sign out every device: never sent for these.
+        QTest::qWait(300);
+        QVERIFY(!requestsTo(a).contains("POST /logout"));
+    }
+
+    void signingOutOnAllDevicesRevokesEverySession() {
+        FakeBackendServer* a = server();
+        QVERIFY(m_coordinators->addConnection(a->url()));
+        m_coordinators->client()->signIn("admin", "e2e-password");
+        QTRY_VERIFY_WITH_TIMEOUT(m_coordinators->hasSession(), 5000);
+        QSignalSpy done(m_coordinators, &CoordinatorManager::signedOutAllDevices);
+        m_coordinators->signOutAllDevices();
+        QTRY_COMPARE_WITH_TIMEOUT(done.count(), 1, 5000);
+        QVERIFY(!m_coordinators->hasSession());
+        QCOMPARE(requestsTo(a).count("POST /logout"), 1);
+    }
+
+    void anExpiredAccessTokenIsRefreshedBeforeSigningOutEverywhere() {
+        FakeBackendServer* a = server();
+        QVERIFY(m_coordinators->addConnection(a->url()));
+        // A JWT whose exp is in the past; the fake never issued it.
+        const QByteArray claims =
+            QJsonDocument(QJsonObject{{"exp", QDateTime::currentSecsSinceEpoch() - 60}})
+                .toJson(QJsonDocument::Compact)
+                .toBase64(QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals);
+        m_coordinators->client()->restoreSession("admin", "e30." + QString::fromLatin1(claims) +
+                                                              ".sig",
+                                                 "refresh-1");
+        QSignalSpy done(m_coordinators, &CoordinatorManager::signedOutAllDevices);
+        m_coordinators->signOutAllDevices();
+        QTRY_COMPARE_WITH_TIMEOUT(done.count(), 1, 5000);
+        const QStringList requests = requestsTo(a);
+        QVERIFY(requests.indexOf("POST /refresh") >= 0);
+        QVERIFY(requests.indexOf("POST /refresh") < requests.indexOf("POST /logout"));
+        QVERIFY(!m_coordinators->hasSession());
     }
 };
 

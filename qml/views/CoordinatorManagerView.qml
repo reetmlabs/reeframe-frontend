@@ -78,7 +78,7 @@ Item {
         anchors { left: parent.left; right: parent.right; top: header.bottom }
 
         Column {
-            anchors { left: parent.left; leftMargin: Theme.spaceL; right: signInButton.left; rightMargin: Theme.spaceM; verticalCenter: parent.verticalCenter }
+            anchors { left: parent.left; leftMargin: Theme.spaceL; right: signInActions.left; rightMargin: Theme.spaceM; verticalCenter: parent.verticalCenter }
             spacing: 2
             Text {
                 objectName: "coordinatorSessionLabel"
@@ -97,10 +97,25 @@ Item {
             }
         }
 
+        Row {
+            id: signInActions
+            anchors { right: parent.right; rightMargin: Theme.spaceL; verticalCenter: parent.verticalCenter }
+            spacing: Theme.spaceXs
+
+        // Ends every session of the user, so it asks first and is kept apart
+        // from the plain Sign out, which only signs this app out.
+        ToolbarButton {
+            objectName: "signOutAllDevicesButton"
+            visible: !CoordinatorManager.hasUnsignedConnection
+            text: qsTr("Sign out on all devices…")
+            showText: true
+            iconSize: 0
+            onClicked: Connection.requestSignOutAllDevices()
+        }
+
         ToolbarButton {
             id: signInButton
             objectName: "coordinatorSignInButton"
-            anchors { right: parent.right; rightMargin: Theme.spaceL; verticalCenter: parent.verticalCenter }
             text: CoordinatorManager.hasUnsignedConnection ? qsTr("Sign in") : qsTr("Sign out")
             showText: true
             iconName: CoordinatorManager.hasUnsignedConnection ? "key" : "logout"
@@ -113,6 +128,7 @@ Item {
                     CoordinatorManager.logout()
                 }
             }
+        }
         }
 
         Rectangle {

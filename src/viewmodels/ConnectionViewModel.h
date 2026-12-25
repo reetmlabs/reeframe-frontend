@@ -40,6 +40,13 @@ class ConnectionViewModel : public QObject {
     Q_PROPERTY(bool endpointChecking READ endpointChecking NOTIFY endpointChanged)
     Q_PROPERTY(QString endpointNotice READ endpointNotice NOTIFY endpointChanged)
 
+    // "Sign out on all devices": its confirm, the request in flight, and
+    // why it failed.
+    Q_PROPERTY(bool signOutAllOpen READ signOutAllOpen NOTIFY signOutAllChanged)
+    Q_PROPERTY(bool signOutAllBusy READ signOutAllBusy NOTIFY signOutAllChanged)
+    Q_PROPERTY(QString signOutAllNotice READ signOutAllNotice NOTIFY signOutAllChanged)
+    Q_PROPERTY(QString signOutAllText READ signOutAllText NOTIFY signOutAllChanged)
+
   public:
     static ConnectionViewModel* create(QQmlEngine*, QJSEngine*) {
         return QmlInstance<ConnectionViewModel>::get();
@@ -61,6 +68,10 @@ class ConnectionViewModel : public QObject {
     bool endpointDialogOpen() const { return m_endpointDialogOpen; }
     bool endpointChecking() const { return m_endpointChecking; }
     QString endpointNotice() const { return m_endpointNotice; }
+    bool signOutAllOpen() const { return m_signOutAllOpen; }
+    bool signOutAllBusy() const { return m_signOutAllBusy; }
+    QString signOutAllNotice() const { return m_signOutAllNotice; }
+    QString signOutAllText() const;
 
     // Add Site in direct mode or with no mode yet. In Coordinator mode a
     // site is registered on the Coordinator instead (Sites view model).
@@ -82,11 +93,18 @@ class ConnectionViewModel : public QObject {
     Q_INVOKABLE void addEndpoint(const QString& url);
     Q_INVOKABLE void removeEndpoint(const QString& url);
 
+    // Asks first; confirming calls the Coordinator's POST /logout, which ends
+    // every session of the user, on this and every other device.
+    Q_INVOKABLE void requestSignOutAllDevices();
+    Q_INVOKABLE void confirmSignOutAllDevices();
+    Q_INVOKABLE void cancelSignOutAllDevices();
+
   signals:
     void modeChanged();
     void pendingAddChanged();
     void confirmChanged();
     void endpointChanged();
+    void signOutAllChanged();
 
   private:
     void setPendingAdd(const QString& what);
@@ -102,4 +120,7 @@ class ConnectionViewModel : public QObject {
     bool m_endpointChecking = false;
     QString m_endpointUrl;
     QString m_endpointNotice;
+    bool m_signOutAllOpen = false;
+    bool m_signOutAllBusy = false;
+    QString m_signOutAllNotice;
 };

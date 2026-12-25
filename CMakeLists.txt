@@ -164,6 +164,7 @@ qt_add_qml_module(reeframe-fe-core
         qml/dialogs/AddSiteDialog.qml
         qml/dialogs/RegisterSiteDialog.qml
         qml/dialogs/ConnectionSwitchDialog.qml
+        qml/dialogs/SignOutAllDevicesDialog.qml
         qml/dialogs/AddEndpointDialog.qml
         qml/dialogs/AddCoordinatorDialog.qml
         qml/dialogs/CoordinatorLoginDialog.qml
