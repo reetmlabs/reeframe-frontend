@@ -109,9 +109,8 @@ struct RunDto {
     QString nodeId;
 };
 
-// A site as reported by a Coordinator connection's GET /me/sites, tagged
-// with which connection it came from, since Coordinator mode's site list is the union
-// of every configured Coordinator's own answer.
+// A site as reported by the Coordinator deployment's GET /me/sites, tagged
+// with the deployment's primary endpoint.
 struct RemoteSiteDto {
     QString beId;
     QString name;

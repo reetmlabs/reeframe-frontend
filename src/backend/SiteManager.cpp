@@ -33,7 +33,9 @@ SiteManager::SiteManager(AppDatabase* db, CoordinatorManager* coordinatorManager
     : QAbstractListModel(parent), m_db(db), m_coordinatorManager(coordinatorManager) {
     connect(this, &QAbstractListModel::rowsInserted, this, &SiteManager::countChanged);
     connect(this, &QAbstractListModel::rowsRemoved, this, &SiteManager::countChanged);
-    connect(m_coordinatorManager, &CoordinatorManager::countChanged, this,
+    // Only a mode change rebuilds: adding or removing an endpoint of the
+    // deployment keeps the same sites.
+    connect(m_coordinatorManager, &CoordinatorManager::modeChanged, this,
             &SiteManager::rebuildForModeChange);
     // A session change (sign-in or sign-out) needs the same rebuild: a fresh
     // GET /me/sites, or pruning a signed-out connection's sites from the
@@ -177,18 +179,13 @@ int SiteManager::importDefaultSites(const QString& path) {
         entries.append({name, url});
     }
 
-    // Local mode holds a single site, so only the first entry is added.
-    if (entries.size() > 1) {
-        QStringList skipped;
-        for (qsizetype i = 1; i < entries.size(); ++i)
-            skipped.append(entries.at(i).first);
-        qInfo() << "SiteManager: local mode holds one site, so only" << entries.first().first
-                << "was imported from" << path << "and these were skipped:" << skipped;
-    }
+    // Direct mode holds any number of sites, each with its own sign-in.
+    for (const auto& entry : entries)
+        addNode(addSite(entry.first), entry.second);
     if (!entries.isEmpty())
-        addNode(addSite(entries.first().first), entries.first().second);
+        setActiveSiteIndex(0);
     m_db->setPreference(kDefaultSitesImportedKey, "1");
-    return entries.isEmpty() ? 0 : 1;
+    return int(entries.size());
 }
 
 void SiteManager::resetDefaultSitesImportForTest() {
@@ -431,41 +428,29 @@ void SiteManager::refreshCoordinatorSites() {
     if (!m_coordinatorManager->isCoordinatorMode())
         return;
     ++m_coordinatorRefreshAttemptCount;
-
-    const int n = m_coordinatorManager->rowCount();
-    for (int i = 0; i < n; ++i) {
-        const QString url =
-            m_coordinatorManager->data(m_coordinatorManager->index(i), CoordinatorManager::UrlRole)
-                .toString();
-        auto* client = m_coordinatorManager->clientFor(url);
-        if (!client)
-            continue;
-
-        client->get("/me/sites", this, [this, url](QRestReply& reply) {
-            if (!reply.isSuccess())
-                return;
-            const auto doc = reply.readJson();
-            QList<RemoteSiteDto> parsed;
-            if (doc && doc->isArray()) {
-                for (const auto& v : doc->array())
-                    parsed.append(fromJson(v.toObject(), url));
-            }
-            applyRemoteSites(url, parsed);
-        });
-    }
+    auto* client = m_coordinatorManager->client();
+    if (!client)
+        return;
+    // One deployment, one site list. A failed request (every endpoint down)
+    // keeps the list as it was: losing an endpoint never drops sites.
+    const QString url = m_coordinatorManager->primaryUrl();
+    client->get("/me/sites", this, [this, url](QRestReply& reply) {
+        if (!reply.isSuccess())
+            return;
+        const auto doc = reply.readJson();
+        QList<RemoteSiteDto> parsed;
+        if (doc && doc->isArray()) {
+            for (const auto& v : doc->array())
+                parsed.append(fromJson(v.toObject(), url));
+        }
+        applyRemoteSites(parsed);
+    });
 }
 
 void SiteManager::wireCoordinatorSessionRetries() {
-    if (!m_coordinatorManager->isCoordinatorMode())
-        return;
-    for (int i = 0; i < m_coordinatorManager->rowCount(); ++i) {
-        const QString url =
-            m_coordinatorManager->data(m_coordinatorManager->index(i), CoordinatorManager::UrlRole)
-                .toString();
-        if (auto* client = m_coordinatorManager->clientFor(url)) {
-            connect(client, &CoordinatorClient::sessionChanged, this,
-                    &SiteManager::refreshCoordinatorSites, Qt::UniqueConnection);
-        }
+    if (auto* client = m_coordinatorManager->client()) {
+        connect(client, &CoordinatorClient::sessionChanged, this,
+                &SiteManager::refreshCoordinatorSites, Qt::UniqueConnection);
     }
 }
 
@@ -499,46 +484,50 @@ void SiteManager::requestCoordinatorSiteToken(const QString& coordinatorUrl, con
 void SiteManager::seedRemoteSiteForTest(const QString& coordinatorUrl, const QString& beId,
                                         const QString& name, const QString& beUrl,
                                         bool proRequired) {
-    auto sites = m_remoteSitesByConnection.value(coordinatorUrl);
-    sites.append({beId, name, beUrl, coordinatorUrl, proRequired});
-    applyRemoteSites(coordinatorUrl, sites);
+    if (!m_coordinatorManager->clientFor(coordinatorUrl))
+        return;
+    auto sites = m_remoteSites;
+    sites.append({beId, name, beUrl, m_coordinatorManager->primaryUrl(), proRequired});
+    applyRemoteSites(sites);
 }
 
 void SiteManager::clearRemoteSitesForTest() {
-    m_remoteSitesByConnection.clear();
-    // Only rebuild the visible list from it in Coordinator mode. In local
-    // mode the visible list is local sites, and rebuildVisibleSitesFromRemote()
-    // would otherwise wipe them from the in-memory model (though not from
-    // AppDatabase) for no reason.
+    m_remoteSites.clear();
+    // Only rebuild the visible list from it in Coordinator mode. In direct
+    // mode the visible list is the direct sites.
     if (m_coordinatorManager->isCoordinatorMode())
         rebuildVisibleSitesFromRemote();
 }
 
-void SiteManager::applyRemoteSites(const QString& coordinatorUrl,
-                                   const QList<RemoteSiteDto>& sites) {
-    m_remoteSitesByConnection.insert(coordinatorUrl, sites);
+void SiteManager::applyRemoteSites(const QList<RemoteSiteDto>& sites) {
+    // A site listed twice (one be_id) is one site.
+    QList<RemoteSiteDto> unique;
+    QSet<QString> seen;
+    for (const auto& site : sites) {
+        if (!site.beId.isEmpty() && !seen.contains(site.beId)) {
+            seen.insert(site.beId);
+            unique.append(site);
+        }
+    }
+    m_remoteSites = unique;
     rebuildVisibleSitesFromRemote();
 }
 
-// Rebuilds the whole visible list from the union of every connection's
-// last-known answer each time any one of them changes, rather than trying
-// to patch the model incrementally. Connections are few and this runs
-// only on a Coordinator response, never on a hot path.
+// Rebuilds the whole visible list from the deployment's last-known answer
+// rather than patching the model. It runs only on a Coordinator response,
+// never on a hot path.
 void SiteManager::rebuildVisibleSitesFromRemote() {
     beginResetModel();
     clearSitesAndClients();
-    for (auto it = m_remoteSitesByConnection.constBegin();
-         it != m_remoteSitesByConnection.constEnd(); ++it) {
-        for (const auto& remote : it.value()) {
-            SiteEntry site{remote.beId, remote.name, {{remote.beId, remote.beUrl}},
-                           remote.coordinatorUrl, remote.proRequired};
-            m_sites.append(std::move(site));
-            // A site the Coordinator won't open is listed without a client,
-            // so the app never asks for its token or reaches it.
-            if (!remote.proRequired)
-                createClient(remote.beId, remote.beUrl, remote.beId, remote.coordinatorUrl)
-                    ->checkHealth();
-        }
+    for (const auto& remote : m_remoteSites) {
+        SiteEntry site{remote.beId, remote.name, {{remote.beId, remote.beUrl}},
+                       remote.coordinatorUrl, remote.proRequired};
+        m_sites.append(std::move(site));
+        // A site the Coordinator won't open is listed without a client, so
+        // the app never asks for its token or reaches it.
+        if (!remote.proRequired)
+            createClient(remote.beId, remote.beUrl, remote.beId, remote.coordinatorUrl)
+                ->checkHealth();
     }
     endResetModel();
     // The active site is the first one the Coordinator opens.
@@ -549,25 +538,13 @@ void SiteManager::rebuildVisibleSitesFromRemote() {
     emit activeSiteChanged();
 }
 
-// Prunes any connection that's removed or has lost its session (signed
-// out) from the remote-sites cache, so its sites stop showing in the
-// dropdown/menus as if still reachable. Falls back to local AppDatabase
-// sites only once no connection remains.
+// Coordinator mode started or ended, or the deployment's session changed.
+// Signed out, its sites stop showing as if still reachable. Without a
+// Coordinator the direct sites show.
 void SiteManager::rebuildForModeChange() {
-    QSet<QString> liveSignedInUrls;
-    for (int i = 0; i < m_coordinatorManager->rowCount(); ++i) {
-        const QString url =
-            m_coordinatorManager->data(m_coordinatorManager->index(i), CoordinatorManager::UrlRole)
-                .toString();
-        if (m_coordinatorManager->hasSession(url))
-            liveSignedInUrls.insert(url);
-    }
-    for (auto it = m_remoteSitesByConnection.begin(); it != m_remoteSitesByConnection.end();) {
-        it = liveSignedInUrls.contains(it.key()) ? std::next(it)
-                                                 : m_remoteSitesByConnection.erase(it);
-    }
-
     if (m_coordinatorManager->isCoordinatorMode()) {
+        if (!m_coordinatorManager->hasSession())
+            m_remoteSites.clear();
         rebuildVisibleSitesFromRemote();
         refreshCoordinatorSites();
         wireCoordinatorSessionRetries();
@@ -576,7 +553,7 @@ void SiteManager::rebuildForModeChange() {
 
     beginResetModel();
     clearSitesAndClients();
-    m_remoteSitesByConnection.clear();
+    m_remoteSites.clear();
     loadLocalSites();
     endResetModel();
     m_activeSiteIndex = 0;

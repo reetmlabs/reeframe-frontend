@@ -199,7 +199,8 @@ void AppDatabase::setPreference(const QString& key, const QString& value) {
     QSqlQuery q(m_db);
     q.prepare("INSERT OR REPLACE INTO preferences (key, value) VALUES (?, ?)");
     q.addBindValue(key);
-    q.addBindValue(value);
+    // A null QString would bind as SQL NULL, which the column refuses.
+    q.addBindValue(value.isNull() ? QStringLiteral("") : value);
     q.exec();
 }
 

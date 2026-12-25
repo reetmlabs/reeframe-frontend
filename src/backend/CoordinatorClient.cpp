@@ -20,11 +20,15 @@ static QString describeFailure(QRestReply& reply) {
         .arg(message.isEmpty() ? QString{} : QStringLiteral(" - ") + message);
 }
 
+// A dead endpoint must not hold a request for minutes before failover.
+constexpr int kRequestTimeoutMs = 10000;
+
 CoordinatorClient::CoordinatorClient(const QUrl& baseUrl, QObject* parent) : QObject(parent) {
     QString base = baseUrl.toString();
     if (base.endsWith('/'))
         base.chop(1);
     m_baseUrl = QUrl(base);
+    m_endpoints = {base};
 
     m_expiryTimer.setSingleShot(true);
     connect(&m_expiryTimer, &QTimer::timeout, this, &CoordinatorClient::refreshAccessToken);
@@ -39,17 +43,46 @@ void CoordinatorClient::post(const QString& path, const QJsonDocument& body, QOb
     sendRequest("POST", path, body, ctx, std::move(cb));
 }
 
+void CoordinatorClient::setEndpoints(const QStringList& urls) {
+    m_endpoints.clear();
+    for (QString url : urls) {
+        while (url.endsWith('/'))
+            url.chop(1);
+        if (!url.isEmpty() && !m_endpoints.contains(url))
+            m_endpoints.append(url);
+    }
+    if (!m_endpoints.isEmpty() && !m_endpoints.contains(currentEndpoint())) {
+        m_baseUrl = QUrl(m_endpoints.first());
+        emit endpointChanged();
+    }
+}
+
 void CoordinatorClient::sendRequest(const QByteArray& verb, const QString& path,
-                                    const QJsonDocument& body, QObject* ctx, ReplyCallback cb) {
+                                    const QJsonDocument& body, QObject* ctx, ReplyCallback cb,
+                                    int attempt) {
     QNetworkRequest req(QUrl(m_baseUrl.toString() + path));
     req.setRawHeader("Accept", "application/json");
+    req.setTransferTimeout(kRequestTimeoutMs);
     if (!m_accessToken.isEmpty())
         req.setRawHeader("Authorization", "Bearer " + m_accessToken.toUtf8());
 
     // /login and /refresh aren't gated by RequireUser, so a 401 from one of
     // them means bad credentials, not an expired token.
     const bool isAuthRoute = path == QLatin1String("/login") || path == QLatin1String("/refresh");
-    ReplyCallback wrapped = [this, isAuthRoute, cb](QRestReply& reply) {
+    const QString sentTo = currentEndpoint();
+    ReplyCallback wrapped = [this, isAuthRoute, cb, verb, path, body, ctx, attempt,
+                             sentTo](QRestReply& reply) {
+        // Not reached at all (no HTTP answer): try the next endpoint of the
+        // deployment, once each, with the same session.
+        if (reply.httpStatus() == 0 && attempt + 1 < m_endpoints.size()) {
+            if (currentEndpoint() == sentTo) {
+                const int i = m_endpoints.indexOf(sentTo);
+                m_baseUrl = QUrl(m_endpoints.at((i + 1) % m_endpoints.size()));
+                emit endpointChanged();
+            }
+            sendRequest(verb, path, body, ctx, cb, attempt + 1);
+            return;
+        }
         if (!isAuthRoute && reply.httpStatus() == 401 && !m_refreshToken.isEmpty())
             refreshAccessToken();
         cb(reply);

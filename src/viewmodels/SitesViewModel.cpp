@@ -17,7 +17,7 @@
 SitesViewModel::SitesViewModel(SiteManager* sites, CoordinatorManager* coordinators,
                                QObject* parent)
     : QObject(parent), m_sites(sites), m_coordinators(coordinators) {
-    connect(m_coordinators, &CoordinatorManager::countChanged, this, &SitesViewModel::modeChanged);
+    connect(m_coordinators, &CoordinatorManager::modeChanged, this, &SitesViewModel::modeChanged);
     connect(m_coordinators, &CoordinatorManager::sessionsChanged, this,
             &SitesViewModel::modeChanged);
     connect(m_sites, &SiteManager::countChanged, this, &SitesViewModel::modeChanged);

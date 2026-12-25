@@ -39,27 +39,23 @@ TestCase {
         compare(CoordinatorManager.isCoordinatorMode, false);
     }
 
-    function test_connectionsAreIndependent() {
-        CoordinatorManager.addConnection("https://coord-a.test");
-        CoordinatorManager.addConnection("https://coord-b.test");
+    function test_oneDeploymentHoldsOneSessionForEveryEndpoint() {
+        verify(CoordinatorManager.addConnection("https://coord-a.test"));
+        // A second, different Coordinator is not offered.
+        verify(!CoordinatorManager.addConnection("https://coord-b.test"));
+        compare(CoordinatorManager.count, 1);
 
         CoordinatorManager.setSession("https://coord-a.test", "atoken", "arefresh");
-
         compare(CoordinatorManager.hasSession("https://coord-a.test"), true);
+        compare(CoordinatorManager.hasSession(), true);
         compare(CoordinatorManager.hasSession("https://coord-b.test"), false);
         compare(CoordinatorManager.accessToken("https://coord-a.test"), "atoken");
         compare(CoordinatorManager.refreshToken("https://coord-a.test"), "arefresh");
+        compare(CoordinatorManager.activeEndpoint, "https://coord-a.test");
 
-        // Removing/logging out of one must never touch the other's session.
-        CoordinatorManager.logout("https://coord-a.test");
-        compare(CoordinatorManager.hasSession("https://coord-a.test"), false);
-
-        CoordinatorManager.setSession("https://coord-b.test", "btoken", "brefresh");
         CoordinatorManager.removeConnection("https://coord-a.test");
-        compare(CoordinatorManager.hasSession("https://coord-b.test"), true);
-        compare(CoordinatorManager.accessToken("https://coord-b.test"), "btoken");
-
-        CoordinatorManager.removeConnection("https://coord-b.test");
         compare(CoordinatorManager.count, 0);
+        compare(CoordinatorManager.isCoordinatorMode, false);
+        compare(CoordinatorManager.hasSession(), false);
     }
 }

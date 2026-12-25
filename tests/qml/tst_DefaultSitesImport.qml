@@ -76,18 +76,20 @@ TestCase {
         compare(testCase.sites.activeSiteName, "This computer");
     }
 
-    function test_importsOnlyTheFirstSiteInLocalMode() {
+    function test_importsEverySiteInDirectMode() {
         const path = writeDefaults(JSON.stringify({
             sites: [{ name: "First", url: EmptyBackend.url },
                     { name: "Second", url: EmptyBackend.url.replace("http:", "https:") },
                     { name: "Third", url: "http://127.0.0.1:1" }]
         }));
 
-        compare(testCase.sites.importDefaultSites(path), 1);
-        compare(testCase.sites.count, 1);
-        compare(rows.count, 1);
+        compare(testCase.sites.importDefaultSites(path), 3);
+        compare(testCase.sites.count, 3);
+        compare(rows.count, 3);
         compare(rows.objectAt(0).siteName, "First");
         compare(rows.objectAt(0).sitePrimaryUrl, EmptyBackend.url);
+        compare(rows.objectAt(2).siteName, "Third");
+        compare(testCase.sites.activeSiteName, "First");
     }
 
     function test_emptySiteListAddsNothing() {

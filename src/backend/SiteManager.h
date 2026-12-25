@@ -95,10 +95,10 @@ class SiteManager : public QAbstractListModel {
     // What the Coordinator said about the site, false for a direct site.
     Q_INVOKABLE bool siteProRequired(const QString& siteId) const;
 
-    // Adds the first site listed in a defaults file such as
-    // /etc/reeframe/frontend-defaults.json, without credentials, and logs the
-    // names of any others as skipped. Runs only in local mode, only while no
-    // site exists, and only until one import has succeeded. A missing file is
+    // Adds the sites listed in a defaults file such as
+    // /etc/reeframe/frontend-defaults.json, without credentials. Runs only in
+    // direct mode, only while no site exists, and only until one import has
+    // succeeded. A missing file is
     // skipped quietly, an invalid one is logged and ignored. Returns how many
     // sites were added.
     Q_INVOKABLE int importDefaultSites(const QString& path);
@@ -110,9 +110,9 @@ class SiteManager : public QAbstractListModel {
     Q_INVOKABLE BackendClient* clientForNode(const QString& nodeId) const;
     Q_INVOKABLE BackendClient* clientForSite(const QString& siteId) const;
 
-    // Re-fetches GET /me/sites from every Coordinator connection and
-    // rebuilds the list as their union (no-op in local mode). Runs
-    // automatically on any connection change; callable directly too.
+    // Re-fetches GET /me/sites from the Coordinator deployment, at whichever
+    // endpoint answers, and rebuilds the list (no-op in direct mode). Runs on
+    // a mode or session change; callable directly too.
     Q_INVOKABLE void refreshCoordinatorSites();
 
     // Test-only: injects one remote site as if GET /me/sites had just
@@ -152,7 +152,7 @@ class SiteManager : public QAbstractListModel {
 
     void loadLocalSites();
     void clearSitesAndClients();
-    void applyRemoteSites(const QString& coordinatorUrl, const QList<RemoteSiteDto>& sites);
+    void applyRemoteSites(const QList<RemoteSiteDto>& sites);
     void rebuildVisibleSitesFromRemote();
     void rebuildForModeChange();
     // Connects each Coordinator connection's sessionChanged (including a
@@ -165,7 +165,7 @@ class SiteManager : public QAbstractListModel {
     CoordinatorManager* m_coordinatorManager;
     QList<SiteEntry> m_sites;
     QHash<QString, BackendClient*> m_clients; // nodeId → client (owned)
-    QHash<QString, QList<RemoteSiteDto>> m_remoteSitesByConnection; // coordinatorUrl → its sites
+    QList<RemoteSiteDto> m_remoteSites; // the deployment's last GET /me/sites answer
     BackendClient* m_testClient = nullptr;
     int m_activeSiteIndex = 0;
     // Retries GET /me/sites on a timer, but only while the visible site list

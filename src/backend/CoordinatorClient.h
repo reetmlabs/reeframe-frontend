@@ -5,6 +5,7 @@
 #include <QJsonDocument>
 #include <QNetworkAccessManager>
 #include <QObject>
+#include <QStringList>
 #include <QRestAccessManager>
 #include <QTimer>
 #include <QUrl>
@@ -12,8 +13,10 @@
 
 class QRestReply;
 
-// Talks to one Coordinator instance's own REST API, distinct from
-// BackendClient, which talks to a BE. Mirrors BackendClient's shape so
+// Talks to one Coordinator deployment's own REST API, distinct from
+// BackendClient, which talks to a BE. The deployment may have several
+// endpoints: requests go to the current one and, when it can't be reached,
+// move on to the next, keeping the session (one deployment, one issuer). Mirrors BackendClient's shape so
 // LoginView.qml (built for a BackendClient) works unmodified against this
 // class too.
 class CoordinatorClient : public QObject {
@@ -24,6 +27,10 @@ class CoordinatorClient : public QObject {
     using ReplyCallback = std::function<void(QRestReply&)>;
 
     explicit CoordinatorClient(const QUrl& baseUrl, QObject* parent = nullptr);
+
+    // The deployment's endpoints. The current one stays when still listed.
+    void setEndpoints(const QStringList& urls);
+    QString currentEndpoint() const { return m_baseUrl.toString(); }
 
     bool hasSession() const { return !m_accessToken.isEmpty(); }
     QString username() const { return m_username; }
@@ -51,17 +58,21 @@ class CoordinatorClient : public QObject {
 
   signals:
     void sessionChanged();
+    // Requests moved to another endpoint.
+    void endpointChanged();
     void signInFailed(const QString& message);
     void refreshFailed(const QString& message);
 
   private:
+    // attempt counts the endpoints tried so far for this request.
     void sendRequest(const QByteArray& verb, const QString& path, const QJsonDocument& body,
-                     QObject* ctx, ReplyCallback cb);
+                     QObject* ctx, ReplyCallback cb, int attempt = 0);
     void clearSession();
     void scheduleExpiryRefresh();
     static qint64 decodeJwtExpiry(const QString& jwt);
 
     QUrl m_baseUrl;
+    QStringList m_endpoints;
     QString m_username;
     QString m_accessToken;
     QString m_refreshToken;
