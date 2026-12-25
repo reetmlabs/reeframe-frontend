@@ -72,9 +72,15 @@ class TestSitesViewModel : public QObject {
         m_vm->closeRegistration();
     }
 
-    void directModeOffersAddSiteWhileThereIsNone() {
+    void directModeAlwaysOffersAddSite() {
         QVERIFY(!m_vm->coordinatorMode());
-        QCOMPARE(m_vm->canAddSite(), m_sites->rowCount() == 0);
+        QVERIFY(m_vm->canAddSite());
+        const QString a = m_sites->addSite("Direct A");
+        const QString b = m_sites->addSite("Direct B");
+        QVERIFY(!a.isEmpty() && !b.isEmpty());
+        QVERIFY(m_vm->canAddSite());
+        m_sites->removeSite(a);
+        m_sites->removeSite(b);
         QVERIFY(m_vm->coordinatorUrl().isEmpty());
     }
 

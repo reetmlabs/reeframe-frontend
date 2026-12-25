@@ -27,9 +27,8 @@ SitesViewModel::SitesViewModel(SiteManager* sites, CoordinatorManager* coordinat
 bool SitesViewModel::coordinatorMode() const { return m_coordinators->isCoordinatorMode(); }
 
 bool SitesViewModel::canAddSite() const {
-    if (coordinatorMode())
-        return !coordinatorUrl().isEmpty();
-    return m_sites->rowCount() == 0;
+    // Direct mode holds any number of sites, each with its own sign-in.
+    return !coordinatorMode() || !coordinatorUrl().isEmpty();
 }
 
 QString SitesViewModel::coordinatorUrl() const {

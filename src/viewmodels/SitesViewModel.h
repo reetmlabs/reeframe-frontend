@@ -21,7 +21,7 @@ class SitesViewModel : public QObject {
     QML_NAMED_ELEMENT(Sites)
     QML_SINGLETON
     Q_PROPERTY(bool coordinatorMode READ coordinatorMode NOTIFY modeChanged)
-    // Direct mode: while no site exists. Coordinator mode: once signed in.
+    // Direct mode: always. Coordinator mode: once signed in.
     Q_PROPERTY(bool canAddSite READ canAddSite NOTIFY modeChanged)
     // The Coordinator a new site is registered on, as its address.
     Q_PROPERTY(QString coordinatorUrl READ coordinatorUrl NOTIFY modeChanged)

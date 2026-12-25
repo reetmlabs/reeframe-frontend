@@ -5,12 +5,12 @@ import QtQuick
 import QtTest
 import Reeframe
 
-// Coverage for the single-site limit in local mode: SiteManagerView's header
-// "+ Add Site" button hides once a site already exists in local mode, and
-// stays hidden in Coordinator mode regardless of count.
+// Direct mode holds any number of sites, each with its own sign-in, so the
+// header's "+ Add Site" stays available once sites exist. In Coordinator mode
+// it registers a site on the Coordinator, so it waits for the sign-in there.
 TestCase {
     id: testCase
-    name: "AddSiteLocalModeLimit"
+    name: "AddSiteDirectMode"
     width: 1280
     height: 800
     visible: true
@@ -18,7 +18,7 @@ TestCase {
 
     SiteManagerView { id: siteView; anchors.fill: parent }
 
-    property string _localSiteId: ""
+    property var _localSiteIds: []
 
     function clearAllConnections() {
         const urls = CoordinatorManager.urls();
@@ -31,10 +31,9 @@ TestCase {
     function cleanup() {
         SiteManager.clearRemoteSitesForTest();
         clearAllConnections();
-        if (testCase._localSiteId.length > 0) {
-            SiteManager.removeSite(testCase._localSiteId);
-            testCase._localSiteId = "";
-        }
+        for (const id of testCase._localSiteIds)
+            SiteManager.removeSite(id);
+        testCase._localSiteIds = [];
         wait(50);
     }
 
@@ -44,14 +43,17 @@ TestCase {
         tryCompare(btn, "visible", true);
     }
 
-    function test_buttonHidesInLocalModeOnceOneSiteExists() {
-        testCase._localSiteId = SiteManager.addSite("Local Limit Site " + Date.now());
-
+    function test_buttonStaysVisibleWithSeveralDirectSites() {
         const btn = findChild(siteView, "addSiteButton");
-        tryCompare(btn, "visible", false);
+        testCase._localSiteIds = [SiteManager.addSite("Direct A " + Date.now()),
+                                  SiteManager.addSite("Direct B " + Date.now())];
+        compare(testCase._localSiteIds.filter(id => id.length > 0).length, 2);
+        wait(50);
+        compare(btn.visible, true);
+        compare(Sites.canAddSite, true);
     }
 
-    function test_buttonHiddenInCoordinatorModeRegardlessOfCount() {
+    function test_buttonWaitsForTheCoordinatorSignIn() {
         const btn = findChild(siteView, "addSiteButton");
         tryCompare(btn, "visible", true);
 

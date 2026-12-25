@@ -240,8 +240,14 @@ void SiteManager::removeSite(const QString& siteId) {
     const int i = siteIndexById(siteId);
     if (i < 0)
         return;
-    for (const auto& node : m_sites.at(i).nodes)
+    for (const auto& node : m_sites.at(i).nodes) {
         delete m_clients.take(node.id);
+        // The site's sign-in goes with it.
+        if (m_sites.at(i).coordinatorUrl.isEmpty()) {
+            for (const char* key : {".username", ".access_token", ".refresh_token"})
+                m_db->setPreference("auth." + node.id + key, {});
+        }
+    }
     m_db->deleteSite(siteId);
     beginRemoveRows({}, i, i);
     m_sites.removeAt(i);
