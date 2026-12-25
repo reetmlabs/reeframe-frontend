@@ -7,10 +7,11 @@ import QtMultimedia
 Item {
     id: root
     Accessible.role: Accessible.Grouping
-    // With the badge shown the name gains the site ("Lobby, Depot East").
-    Accessible.name: root.siteCode.length === 0 ? root.cameraName
-        : qsTr("%1, %2").arg(root.cameraName).arg(root.siteName.length > 0 ? root.siteName : root.siteCode)
+    Accessible.name: root.accessibleName
 
+    // What assistive tools read: the view model adds the site whenever the
+    // badge shows ("Lobby, Depot East").
+    property string accessibleName: cameraName
     property string cameraId: ""
     property string cameraName: ""
     property string cameraLocation: ""

@@ -326,6 +326,7 @@ Item {
                 required property color tileSiteColor
                 required property bool tileShowSiteBadge
                 required property string tileTimeZone
+                required property string tileAccessibleName
 
                 /* Committed (model) position */
                 readonly property real baseX: (tileCol / 8) * gridArea.width
@@ -450,6 +451,7 @@ Item {
                     siteCode: tile.tileShowSiteBadge ? tile.tileSiteCode : ""
                     siteColor: tile.tileSiteColor
                     timeZone: tile.tileTimeZone
+                    accessibleName: tile.tileAccessibleName
                     onLiveStreamStalled: tiles.restartStream(tile.tileId)
                     onOpenFullScreen: root.requestFullScreen(tiles.fullScreenParams(tile.tileId))
                     onCloseRequested: tiles.closeTile(tile.tileId)

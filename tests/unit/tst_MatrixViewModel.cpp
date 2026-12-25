@@ -252,9 +252,15 @@ class TestMatrixViewModel : public QObject {
         m_vm->dropOnGrid("cam-front", 400, 0, 800, 100, "other-site");
         QCOMPARE(shown(0), true);
         QCOMPARE(shown(1), true);
+        const auto spoken = [this](int row) {
+            return m_vm->index(row, 0).data(MatrixViewModel::AccessibleNameRole).toString();
+        };
+        // With the badge shown a tile is read with its site's name, not its code.
+        QCOMPARE(spoken(1), QStringLiteral("Depot Front Door, Depot East"));
         m_vm->setSiteBadgeMode("never");
         QCOMPARE(shown(0), false);
         QCOMPARE(shown(1), false);
+        QCOMPARE(spoken(1), QStringLiteral("Depot Front Door"));
         m_vm->setSiteBadgeMode("auto");
         m_vm->setSiteCameras(nullptr);
     }

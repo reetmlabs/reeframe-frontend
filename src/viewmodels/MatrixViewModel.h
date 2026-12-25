@@ -68,6 +68,9 @@ class MatrixViewModel : public QIdentityProxyModel {
         ShowSiteBadgeRole,
         // The tile's site's time zone when it differs from this computer's.
         TimeZoneRole,
+        // What assistive tools read for the tile: the camera, plus its site
+        // whenever the badge shows ("Lobby, Depot East").
+        AccessibleNameRole,
     };
     Q_ENUM(Role)
 

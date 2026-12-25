@@ -29,7 +29,8 @@ const QList<int> kCameraRoles = {MatrixViewModel::HasCameraRole,
                                  MatrixViewModel::SiteCodeRole,
                                  MatrixViewModel::SiteColorRole,
                                  MatrixViewModel::ShowSiteBadgeRole,
-                                 MatrixViewModel::TimeZoneRole};
+                                 MatrixViewModel::TimeZoneRole,
+                                 MatrixViewModel::AccessibleNameRole};
 
 } // namespace
 
@@ -163,6 +164,19 @@ QVariant MatrixViewModel::data(const QModelIndex& index, int role) const {
                 (m_tileLayout && m_tileLayout->siteIds().size() > 1));
     case TimeZoneRole:
         return m_siteFacts ? m_siteFacts->otherTimeZone(tileSite(siteId)) : QString();
+    case AccessibleNameRole: {
+        const QString camera = data(index, CameraNameRole).toString();
+        if (!data(index, ShowSiteBadgeRole).toBool())
+            return camera;
+        QString site = data(index, SiteNameRole).toString();
+        if (site.isEmpty() && m_siteFacts) {
+            const QVariantMap badge = m_siteFacts->badges().value(tileSite(siteId)).toMap();
+            site = badge.value(QStringLiteral("name")).toString();
+            if (site.isEmpty())
+                site = badge.value(QStringLiteral("code")).toString();
+        }
+        return site.isEmpty() ? camera : tr("%1, %2").arg(camera, site);
+    }
     case SiteSignedOutRole:
         return !cameraId.isEmpty() && isOtherSite(siteId) && m_siteCameras &&
                m_siteCameras->siteState(siteId) == QLatin1String("signedOut");
@@ -209,6 +223,7 @@ QHash<int, QByteArray> MatrixViewModel::roleNames() const {
     names.insert(SiteCodeRole, "tileSiteCode");
     names.insert(SiteColorRole, "tileSiteColor");
     names.insert(ShowSiteBadgeRole, "tileShowSiteBadge");
+    names.insert(AccessibleNameRole, "tileAccessibleName");
     names.insert(TimeZoneRole, "tileTimeZone");
     return names;
 }
@@ -361,7 +376,7 @@ void MatrixViewModel::emitSiteStates() {
     if (rowCount() > 0)
         emit dataChanged(index(0, 0), index(rowCount() - 1, 0),
                          {SiteSignedOutRole, SiteCodeRole, SiteColorRole, ShowSiteBadgeRole,
-                          TimeZoneRole});
+                          TimeZoneRole, AccessibleNameRole});
 }
 
 QString MatrixViewModel::tileSite(const QString& siteId) const {
