@@ -7,14 +7,20 @@
 
 #include <QGuiApplication>
 #include <QKeyEvent>
-#include <QWindow>
 
 KeyRouter::KeyRouter(CommandRegistry* registry, QObject* parent)
     : QObject(parent), m_registry(registry),
       m_focusSource([] { return QGuiApplication::focusObject(); }) {}
 
 bool KeyRouter::isTextInput(const QObject* object) {
-    return object && (object->inherits("QQuickTextInput") || object->inherits("QQuickTextEdit"));
+    if (!object)
+        return false;
+    // Widget fields too, such as the file name in a save dialog.
+    for (const char* type : {"QQuickTextInput", "QQuickTextEdit", "QLineEdit", "QTextEdit",
+                             "QPlainTextEdit", "QAbstractSpinBox"})
+        if (object->inherits(type))
+            return true;
+    return false;
 }
 
 bool KeyRouter::textFieldKeepsKey(const QKeyEvent* event) {
@@ -135,8 +141,10 @@ bool KeyRouter::handleKey(QKeyEvent* event) {
 }
 
 bool KeyRouter::eventFilter(QObject* watched, QEvent* event) {
+    // Only the app's own windows: keys typed into a system dialog, such as a
+    // file dialog, never run commands.
     if ((event->type() == QEvent::KeyPress || event->type() == QEvent::KeyRelease) &&
-        qobject_cast<QWindow*>(watched))
+        watched->inherits("QQuickWindow"))
         return handleKey(static_cast<QKeyEvent*>(event));
     return QObject::eventFilter(watched, event);
 }

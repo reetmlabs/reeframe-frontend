@@ -11,8 +11,18 @@
 
 namespace {
 
-// Stands in for a focused text field.
+// Stand in for a focused text field, a widget dialog's field and the
+// windows key events arrive at.
 class QQuickTextInput : public QObject {
+    Q_OBJECT
+};
+class QLineEdit : public QObject {
+    Q_OBJECT
+};
+class QQuickWindow : public QObject {
+    Q_OBJECT
+};
+class QWidgetWindow : public QObject {
     Q_OBJECT
 };
 
@@ -97,6 +107,28 @@ class TestKeyRouter : public QObject {
         m_focus = nullptr;
         QVERIFY(press(*m_router, Qt::Key_S));
         QCOMPARE(m_spy->count(), 3);
+    }
+
+    void lettersStayInAFileDialogsField() {
+        m_registry->setActiveScopes({QStringLiteral("live")});
+        QLineEdit field;
+        m_focus = &field;
+        QVERIFY(!press(*m_router, Qt::Key_T));
+        QVERIFY(!press(*m_router, Qt::Key_A, Qt::ControlModifier));
+        QCOMPARE(m_spy->count(), 0);
+    }
+
+    void onlyTheAppsWindowsRunCommands() {
+        m_registry->setActiveScopes({QStringLiteral("live")});
+        QQuickWindow app;
+        QWidgetWindow dialog;
+        app.installEventFilter(m_router);
+        dialog.installEventFilter(m_router);
+        QKeyEvent key(QEvent::KeyPress, Qt::Key_S, Qt::NoModifier);
+        QCoreApplication::sendEvent(&dialog, &key);
+        QCOMPARE(m_spy->count(), 0);
+        QCoreApplication::sendEvent(&app, &key);
+        QCOMPARE(m_spy->count(), 1);
     }
 
     void focusedControlsKeepActivationKeys() {
