@@ -126,62 +126,12 @@ Item {
         }
     }
 
-    // ----- One-time notice for an install an older version left mixed -----
-    Rectangle {
-        id: migrationNotice
-        objectName: "connectionMigrationNotice"
-        anchors { left: parent.left; right: parent.right; top: header.bottom }
-        visible: Connection.migrationText.length > 0
-        height: visible ? Math.max(Theme.controlHeight + Theme.spaceS, migrationLabel.implicitHeight + Theme.spaceS * 2) : 0
-        color: Theme.bgSelected
-        Accessible.role: Accessible.AlertMessage
-        Accessible.name: Connection.migrationText
-
-        TblIcon {
-            id: migrationIcon
-            anchors { left: parent.left; leftMargin: Theme.spaceM; verticalCenter: parent.verticalCenter }
-            source: "qrc:/tb/info-circle.svg"
-            size: Theme.iconS
-            color: Theme.accent
-        }
-        Text {
-            id: migrationLabel
-            anchors { left: migrationIcon.right; leftMargin: Theme.spaceS; right: migrationActions.left; rightMargin: Theme.spaceM; verticalCenter: parent.verticalCenter }
-            text: Connection.migrationText
-            wrapMode: Text.Wrap
-            font.pixelSize: Theme.fontS
-            color: Theme.textPrimary
-        }
-        Row {
-            id: migrationActions
-            anchors { right: parent.right; rightMargin: Theme.spaceS; verticalCenter: parent.verticalCenter }
-            spacing: Theme.spaceXs
-            ToolbarButton {
-                visible: Connection.migrationCanSwitch
-                text: qsTr("Use direct sites instead…")
-                showText: true
-                iconSize: 0
-                onClicked: Connection.requestSwitchToDirect()
-            }
-            ToolbarButton {
-                text: qsTr("Close")
-                iconName: "x"
-                onClicked: Connection.dismissMigration()
-            }
-        }
-        Rectangle {
-            anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-            height: 1
-            color: Theme.border
-        }
-    }
-
     // ----- Opened site the Coordinator won't open -----
     // The Pro explanation shows in place of the site's cameras.
     ProNotice {
         id: proSiteNotice
         objectName: "proSiteNotice"
-        anchors { left: parent.left; right: parent.right; top: migrationNotice.bottom }
+        anchors { left: parent.left; right: parent.right; top: header.bottom }
         height: implicitHeight
         text: Sites.proSiteText
         pro: true

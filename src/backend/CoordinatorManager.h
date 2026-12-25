@@ -93,11 +93,6 @@ class CoordinatorManager : public QAbstractListModel {
     QString primaryUrl() const { return m_endpoints.value(0); }
     Q_INVOKABLE QStringList urls() const { return m_endpoints; }
 
-    // Coordinators an older version held next to the kept one, set aside
-    // (not deleted) when this version allowed only one deployment.
-    QStringList setAsideUrls() const { return m_setAside; }
-    void clearSetAside();
-
     // Test-only: records the deployment GET /status named, as if checked.
     Q_INVOKABLE void setDeploymentForTest(const QString& deploymentId, const QString& issuer);
 
@@ -129,6 +124,5 @@ class CoordinatorManager : public QAbstractListModel {
     QString m_accessToken;
     QString m_refreshToken;
     CoordinatorClient* m_client = nullptr;
-    QStringList m_setAside;
     QNetworkAccessManager m_nam;
 };

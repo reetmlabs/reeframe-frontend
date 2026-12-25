@@ -20,7 +20,7 @@ AppDatabase::AppDatabase(QObject* parent) : QObject(parent) {
     if (!m_db.open())
         qFatal("AppDatabase: cannot open app.db: %s", qPrintable(m_db.lastError().text()));
 
-    migrate();
+    createSchema();
 }
 
 AppDatabase::~AppDatabase() {
@@ -28,12 +28,12 @@ AppDatabase::~AppDatabase() {
     QSqlDatabase::removeDatabase("reeframe");
 }
 
-void AppDatabase::migrate() {
+void AppDatabase::createSchema() {
     exec("PRAGMA foreign_keys = ON");
 
-    int version = preference("schema_version", "0").toInt();
-
-    if (version < 1) {
+    // One schema, no upgrade steps: there are no earlier databases to carry
+    // forward.
+    {
         exec(R"(CREATE TABLE IF NOT EXISTS preferences (
                     key   TEXT PRIMARY KEY,
                     value TEXT NOT NULL
@@ -60,11 +60,6 @@ void AppDatabase::migrate() {
                     token      TEXT NOT NULL,
                     expires_at INTEGER NOT NULL
                 ))");
-        setPreference("schema_version", "1");
-        version = 1;
-    }
-
-    if (version < 2) {
         exec(R"(CREATE TABLE IF NOT EXISTS tile_profiles (
                     id      TEXT PRIMARY KEY,
                     name    TEXT NOT NULL,
@@ -90,8 +85,6 @@ void AppDatabase::migrate() {
                     site_id    TEXT NOT NULL,
                     PRIMARY KEY (profile_id, site_id)
                 ))");
-        setPreference("schema_version", "2");
-        version = 2;
     }
 }
 

@@ -101,7 +101,7 @@ class AppDatabase : public QObject {
     void setPreference(const QString& key, const QString& value);
 
   private:
-    void migrate();
+    void createSchema();
     void exec(const QString& sql);
 
     QSqlDatabase m_db;

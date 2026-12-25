@@ -59,8 +59,6 @@ class TestCoordinatorManager : public QObject {
         QCoreApplication::setApplicationName(QStringLiteral("Reeframe VMS Coordinator Tests"));
         m_db = new AppDatabase(this);
         m_db->setPreference("coordinator.deployment", {});
-        m_db->setPreference("coordinator.connections", {});
-        m_db->setPreference("coordinator.set_aside", {});
         m_coordinators = new CoordinatorManager(m_db, this);
         m_sites = new SiteManager(m_db, m_coordinators, this);
     }
@@ -170,32 +168,6 @@ class TestCoordinatorManager : public QObject {
         QCOMPARE(mode.count(), 1);
     }
 
-    void anOlderListOfCoordinatorsKeepsTheFirstAndSetsTheRestAside() {
-        m_coordinators->removeAll();
-        const QJsonArray legacy{
-            QJsonObject{{"coordinator_url", "https://work.example"}, {"access_token", "t"},
-                        {"refresh_token", "r"}, {"username", "ana"}},
-            QJsonObject{{"coordinator_url", "https://home.example"}},
-            QJsonObject{{"coordinator_url", "https://lab.example"}}};
-        m_db->setPreference("coordinator.deployment", {});
-        m_db->setPreference("coordinator.connections",
-                            QJsonDocument(legacy).toJson(QJsonDocument::Compact));
-        CoordinatorManager migrated(m_db);
-        QCOMPARE(migrated.urls(), QStringList{"https://work.example"});
-        QVERIFY(migrated.hasSession());
-        QCOMPARE(migrated.username(), QStringLiteral("ana"));
-        QCOMPARE(migrated.setAsideUrls(),
-                 (QStringList{"https://home.example", "https://lab.example"}));
-        QVERIFY(m_db->preference("coordinator.connections").isEmpty());
-
-        // Read again from what was saved.
-        CoordinatorManager reloaded(m_db);
-        QCOMPARE(reloaded.urls(), QStringList{"https://work.example"});
-        QCOMPARE(reloaded.setAsideUrls().size(), 2);
-        reloaded.clearSetAside();
-        reloaded.removeAll();
-        QCOMPARE(CoordinatorManager(m_db).setAsideUrls().size(), 0);
-    }
 };
 
 QTEST_MAIN(TestCoordinatorManager)

@@ -12,9 +12,6 @@
 
 namespace {
 const QString kDeploymentKey = QStringLiteral("coordinator.deployment");
-// Older versions kept a list of independent Coordinators under this key.
-const QString kLegacyKey = QStringLiteral("coordinator.connections");
-const QString kSetAsideKey = QStringLiteral("coordinator.set_aside");
 constexpr int kStatusTimeoutMs = 8000;
 
 QString normalized(QString url) {
@@ -60,39 +57,7 @@ void CoordinatorManager::load() {
         m_username = obj.value("username").toString();
         m_accessToken = obj.value("access_token").toString();
         m_refreshToken = obj.value("refresh_token").toString();
-    } else {
-        // An older version's list of independent Coordinators: the first one
-        // stays as the deployment, the others are set aside, not deleted.
-        const auto legacy = QJsonDocument::fromJson(m_db->preference(kLegacyKey, "[]").toUtf8());
-        const QJsonArray list = legacy.array();
-        for (int i = 0; i < list.size(); ++i) {
-            const QJsonObject obj = list.at(i).toObject();
-            const QString url = normalized(obj.value("coordinator_url").toString());
-            if (url.isEmpty())
-                continue;
-            if (m_endpoints.isEmpty()) {
-                m_endpoints.append(url);
-                m_username = obj.value("username").toString();
-                m_accessToken = obj.value("access_token").toString();
-                m_refreshToken = obj.value("refresh_token").toString();
-            } else if (!m_endpoints.contains(url) && !m_setAside.contains(url)) {
-                m_setAside.append(url);
-            }
-        }
-        if (!list.isEmpty()) {
-            m_db->setPreference(kSetAsideKey, m_setAside.join('\n'));
-            m_db->setPreference(kLegacyKey, {});
-            save();
-        }
     }
-    const QString setAside = m_db->preference(kSetAsideKey);
-    if (m_setAside.isEmpty() && !setAside.isEmpty())
-        m_setAside = setAside.split('\n', Qt::SkipEmptyParts);
-}
-
-void CoordinatorManager::clearSetAside() {
-    m_setAside.clear();
-    m_db->setPreference(kSetAsideKey, {});
 }
 
 int CoordinatorManager::rowCount(const QModelIndex& parent) const {

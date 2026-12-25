@@ -397,18 +397,10 @@ QStringList SiteManager::storedDirectSiteNames() const {
 }
 
 void SiteManager::forgetDirectSites() {
-    if (!m_coordinatorManager->isCoordinatorMode()) {
-        while (!m_sites.isEmpty())
-            removeSite(m_sites.first().id);
-    }
-    // Rows the list doesn't show, set aside by an older version.
-    for (const auto& site : m_db->loadSites()) {
-        for (const auto& node : m_db->loadNodes(site.id)) {
-            for (const char* key : {".username", ".access_token", ".refresh_token"})
-                m_db->setPreference("auth." + node.id + key, {});
-        }
-        m_db->deleteSite(site.id);
-    }
+    if (m_coordinatorManager->isCoordinatorMode())
+        return;
+    while (!m_sites.isEmpty())
+        removeSite(m_sites.first().id);
 }
 
 bool SiteManager::siteProRequired(const QString& siteId) const {

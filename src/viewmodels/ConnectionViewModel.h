@@ -14,9 +14,8 @@ class SiteManager;
 // How this app reaches its sites, never mixed: directly (each site added by
 // address with its own sign-in) or through one Coordinator deployment. With
 // neither yet, the mode is "none". Switching asks first and says what goes
-// from this app; nothing is deleted on any server. Also the one-time notice
-// for installs an older version left mixed, and adding an endpoint of the
-// held deployment.
+// from this app; nothing is deleted on any server. Also adding an endpoint
+// of the held deployment.
 class ConnectionViewModel : public QObject {
     Q_OBJECT
     QML_NAMED_ELEMENT(Connection)
@@ -35,10 +34,6 @@ class ConnectionViewModel : public QObject {
     Q_PROPERTY(bool confirmOpen READ confirmOpen NOTIFY confirmChanged)
     Q_PROPERTY(QString confirmTitle READ confirmTitle NOTIFY confirmChanged)
     Q_PROPERTY(QString confirmText READ confirmText NOTIFY confirmChanged)
-
-    // The notice for an install an older version left mixed.
-    Q_PROPERTY(QString migrationText READ migrationText NOTIFY migrationChanged)
-    Q_PROPERTY(bool migrationCanSwitch READ migrationCanSwitch NOTIFY migrationChanged)
 
     // Adding an endpoint of the held deployment.
     Q_PROPERTY(bool endpointDialogOpen READ endpointDialogOpen NOTIFY endpointChanged)
@@ -63,8 +58,6 @@ class ConnectionViewModel : public QObject {
     bool confirmOpen() const { return !m_confirmAction.isEmpty(); }
     QString confirmTitle() const;
     QString confirmText() const;
-    QString migrationText() const;
-    bool migrationCanSwitch() const;
     bool endpointDialogOpen() const { return m_endpointDialogOpen; }
     bool endpointChecking() const { return m_endpointChecking; }
     QString endpointNotice() const { return m_endpointNotice; }
@@ -84,8 +77,6 @@ class ConnectionViewModel : public QObject {
     // asks to remove them) or while a Coordinator is held.
     Q_INVOKABLE bool addCoordinator(const QString& url);
 
-    Q_INVOKABLE void dismissMigration();
-
     Q_INVOKABLE void openEndpointDialog();
     Q_INVOKABLE void closeEndpointDialog();
     Q_INVOKABLE void addEndpoint(const QString& url);
@@ -95,7 +86,6 @@ class ConnectionViewModel : public QObject {
     void modeChanged();
     void pendingAddChanged();
     void confirmChanged();
-    void migrationChanged();
     void endpointChanged();
 
   private:
@@ -108,7 +98,6 @@ class ConnectionViewModel : public QObject {
     QString m_pendingAdd;
     // "toDirect", "toCoordinator" or "changeCoordinator" while asking.
     QString m_confirmAction;
-    bool m_migration = false;
     bool m_endpointDialogOpen = false;
     bool m_endpointChecking = false;
     QString m_endpointUrl;

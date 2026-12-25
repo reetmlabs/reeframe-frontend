@@ -24,9 +24,7 @@ class TestConnectionViewModel : public QObject {
     ConnectionViewModel* m_vm = nullptr;
 
     void resetPreferences() {
-        for (const char* key : {"coordinator.deployment", "coordinator.connections",
-                                "coordinator.set_aside", "connection.migration_dismissed"})
-            m_db->setPreference(key, {});
+        m_db->setPreference("coordinator.deployment", {});
     }
 
   private slots:
@@ -118,57 +116,6 @@ class TestConnectionViewModel : public QObject {
         QCOMPARE(m_vm->pendingAdd(), QStringLiteral("coordinator"));
         QVERIFY(m_vm->addCoordinator("https://home.example"));
         QCOMPARE(m_coordinators->urls(), QStringList{"https://home.example"});
-    }
-
-    void anInstallLeftMixedKeepsTheCoordinatorAndSaysWhatWasSetAside() {
-        // What an older version could leave: a direct site, and two
-        // Coordinators next to each other.
-        m_sites->addSite("Old direct");
-        resetPreferences();
-        const QJsonArray legacy{QJsonObject{{"coordinator_url", "https://work.example"}},
-                                QJsonObject{{"coordinator_url", "https://home.example"}}};
-        m_db->setPreference("coordinator.connections",
-                            QJsonDocument(legacy).toJson(QJsonDocument::Compact));
-        CoordinatorManager coordinators(m_db);
-        SiteManager sites(m_db, &coordinators);
-        ConnectionViewModel vm(m_db, &sites, &coordinators);
-        QCOMPARE(vm.mode(), QStringLiteral("coordinator"));
-        QCOMPARE(sites.rowCount(), 0);
-        QVERIFY(vm.migrationText().contains("kept Coordinator work.example"));
-        QVERIFY(vm.migrationText().contains("Old direct"));
-        QVERIFY(vm.migrationText().contains("https://home.example"));
-        QVERIFY(vm.migrationCanSwitch());
-
-        // Switching brings the direct site back.
-        vm.requestSwitchToDirect();
-        QVERIFY(vm.confirmText().contains("come back: Old direct"));
-        vm.confirmSwitch();
-        QCOMPARE(vm.mode(), QStringLiteral("direct"));
-        QCOMPARE(sites.rowCount(), 1);
-        QVERIFY(vm.migrationText().isEmpty());
-        QCOMPARE(m_db->preference("connection.migration_dismissed"), QStringLiteral("1"));
-        sites.forgetDirectSites();
-        resetPreferences();
-    }
-
-    void dismissingTheNoticeKeepsWhatWasSetAside() {
-        m_sites->addSite("Old direct");
-        resetPreferences();
-        const QJsonArray legacy{QJsonObject{{"coordinator_url", "https://work.example"}}};
-        m_db->setPreference("coordinator.connections",
-                            QJsonDocument(legacy).toJson(QJsonDocument::Compact));
-        CoordinatorManager coordinators(m_db);
-        SiteManager sites(m_db, &coordinators);
-        ConnectionViewModel vm(m_db, &sites, &coordinators);
-        QVERIFY(!vm.migrationText().isEmpty());
-        vm.dismissMigration();
-        QVERIFY(vm.migrationText().isEmpty());
-        QCOMPARE(sites.storedDirectSiteNames(), QStringList{"Old direct"});
-        ConnectionViewModel again(m_db, &sites, &coordinators);
-        QVERIFY(again.migrationText().isEmpty());
-        coordinators.removeAll();
-        sites.forgetDirectSites();
-        resetPreferences();
     }
 
     void anEndpointIsCheckedInTheDialog() {

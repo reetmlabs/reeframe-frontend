@@ -11,10 +11,6 @@
 #include <utility>
 #include <QUrl>
 
-namespace {
-const QString kMigrationDismissedKey = QStringLiteral("connection.migration_dismissed");
-}
-
 ConnectionViewModel::ConnectionViewModel(AppDatabase* db, SiteManager* sites,
                                          CoordinatorManager* coordinators, QObject* parent)
     : QObject(parent), m_db(db), m_sites(sites), m_coordinators(coordinators) {
@@ -32,14 +28,6 @@ ConnectionViewModel::ConnectionViewModel(AppDatabase* db, SiteManager* sites,
                     m_endpointDialogOpen = false;
                 emit endpointChanged();
             });
-
-    // An older version may have left direct sites next to a Coordinator, or
-    // several Coordinators. Coordinator mode with the first one stays; the
-    // rest is set aside, not deleted, and named once.
-    m_migration = m_coordinators->isCoordinatorMode() &&
-                  (!m_sites->storedDirectSiteNames().isEmpty() ||
-                   !m_coordinators->setAsideUrls().isEmpty()) &&
-                  m_db->preference(kMigrationDismissedKey) != QLatin1String("1");
 }
 
 QString ConnectionViewModel::mode() const {
@@ -67,58 +55,20 @@ QString ConnectionViewModel::confirmText() const {
     const QLocale locale;
     const QStringList direct = m_sites->storedDirectSiteNames();
     const QString nothingDeleted = tr("Nothing is deleted on any server.");
-    if (m_confirmAction == QLatin1String("toDirect")) {
-        QString text =
-            tr("This signs you out of Coordinator %1 and removes its site list from this app.")
-                .arg(coordinatorName());
-        if (!direct.isEmpty())
-            text += ' ' + tr("The direct sites set aside earlier come back: %1.")
-                              .arg(locale.createSeparatedList(direct));
-        return text + ' ' + nothingDeleted;
-    }
+    if (m_confirmAction == QLatin1String("toDirect"))
+        return tr("This signs you out of Coordinator %1 and removes its site list from this app.")
+                   .arg(coordinatorName()) +
+               ' ' + nothingDeleted;
     if (m_confirmAction == QLatin1String("toCoordinator"))
         return tr("This removes these direct sites and their sign-ins from this app: %1.")
                    .arg(locale.createSeparatedList(direct)) +
                ' ' + nothingDeleted;
-    if (m_confirmAction == QLatin1String("changeCoordinator")) {
-        QString text = tr("This signs you out of Coordinator %1 and removes it and its site list "
-                          "from this app.")
-                           .arg(coordinatorName());
-        if (!direct.isEmpty())
-            text += ' ' + tr("The direct sites set aside earlier are removed too: %1.")
-                              .arg(locale.createSeparatedList(direct));
-        return text + ' ' + nothingDeleted;
-    }
+    if (m_confirmAction == QLatin1String("changeCoordinator"))
+        return tr("This signs you out of Coordinator %1 and removes it and its site list "
+                  "from this app.")
+                   .arg(coordinatorName()) +
+               ' ' + nothingDeleted;
     return {};
-}
-
-QString ConnectionViewModel::migrationText() const {
-    if (!m_migration)
-        return {};
-    const QLocale locale;
-    QStringList parts;
-    const QStringList direct = m_sites->storedDirectSiteNames();
-    if (!direct.isEmpty())
-        parts << tr("the direct sites %1").arg(locale.createSeparatedList(direct));
-    const QStringList others = m_coordinators->setAsideUrls();
-    if (!others.isEmpty())
-        parts << tr("the Coordinators %1").arg(locale.createSeparatedList(others));
-    return tr("This app now connects in one way only. It kept Coordinator %1 and set aside, "
-              "without deleting, %2.")
-        .arg(coordinatorName(), locale.createSeparatedList(parts));
-}
-
-bool ConnectionViewModel::migrationCanSwitch() const {
-    return m_migration && !m_sites->storedDirectSiteNames().isEmpty();
-}
-
-void ConnectionViewModel::dismissMigration() {
-    if (!m_migration)
-        return;
-    m_migration = false;
-    m_db->setPreference(kMigrationDismissedKey, QStringLiteral("1"));
-    m_coordinators->clearSetAside();
-    emit migrationChanged();
 }
 
 void ConnectionViewModel::requestAddSite() {
@@ -165,21 +115,13 @@ void ConnectionViewModel::confirmSwitch() {
         return;
     emit confirmChanged();
     if (action == QLatin1String("toDirect")) {
-        // The direct sites an older version set aside come back with it.
         m_coordinators->removeAll();
-        m_coordinators->clearSetAside();
-        setPendingAdd(m_sites->rowCount() == 0 ? QStringLiteral("site") : QString());
+        setPendingAdd(QStringLiteral("site"));
     } else {
         if (action == QLatin1String("changeCoordinator"))
             m_coordinators->removeAll();
-        m_coordinators->clearSetAside();
         m_sites->forgetDirectSites();
         setPendingAdd(QStringLiteral("coordinator"));
-    }
-    if (m_migration) {
-        m_migration = false;
-        m_db->setPreference(kMigrationDismissedKey, QStringLiteral("1"));
-        emit migrationChanged();
     }
     emit modeChanged();
 }
