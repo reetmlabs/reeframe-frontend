@@ -70,6 +70,7 @@ Popup {
             TextField {
                 id: usernameField
                 objectName: "coordinatorLoginUsernameField"
+                Accessible.name: qsTr("Username")
                 width: parent.width
                 height: 36
                 placeholderText: qsTr("Username")
