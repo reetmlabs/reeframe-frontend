@@ -9,6 +9,7 @@
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QPointer>
+#include <QRandomGenerator>
 
 namespace {
 const QString kDeploymentKey = QStringLiteral("coordinator.deployment");
@@ -27,6 +28,9 @@ CoordinatorManager::CoordinatorManager(AppDatabase* db, QObject* parent)
     load();
     if (!m_endpoints.isEmpty()) {
         createClient();
+        // Each start begins at a random endpoint, which spreads the apps of
+        // a deployment over its endpoints. Failover still goes round them.
+        m_client->startAt(int(QRandomGenerator::global()->bounded(qsizetype(m_endpoints.size()))));
         if (!m_accessToken.isEmpty())
             m_client->restoreSession(m_username, m_accessToken, m_refreshToken);
     }
@@ -58,6 +62,14 @@ void CoordinatorManager::load() {
         m_accessToken = obj.value("access_token").toString();
         m_refreshToken = obj.value("refresh_token").toString();
     }
+}
+
+void CoordinatorManager::signOutOnServer(const QString& endpoint, const QString& accessToken) {
+    QNetworkRequest req(QUrl(endpoint + QStringLiteral("/logout")));
+    req.setRawHeader("Authorization", "Bearer " + accessToken.toUtf8());
+    req.setTransferTimeout(kStatusTimeoutMs);
+    QNetworkReply* reply = m_nam.post(req, QByteArray());
+    connect(reply, &QNetworkReply::finished, reply, &QObject::deleteLater);
 }
 
 int CoordinatorManager::rowCount(const QModelIndex& parent) const {
@@ -229,6 +241,10 @@ void CoordinatorManager::removeConnection(const QString& rawUrl) {
 void CoordinatorManager::removeAll() {
     if (m_endpoints.isEmpty())
         return;
+    // Revoke the session on the Coordinator first. Sent on its own: the
+    // client, and anything it has in flight, is deleted below.
+    if (!m_accessToken.isEmpty())
+        signOutOnServer(activeEndpoint(), m_accessToken);
     beginResetModel();
     m_endpoints.clear();
     endResetModel();

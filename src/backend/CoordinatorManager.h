@@ -115,6 +115,9 @@ class CoordinatorManager : public QAbstractListModel {
     // GET /status at url, unauthenticated. done(reached, body).
     void fetchStatus(const QString& url, std::function<void(bool, const QJsonObject&)> done);
     void compareDeployment(const QString& url);
+    // POST /logout at endpoint: the Coordinator revokes the session's tokens.
+    // Nothing waits for the answer; the app forgets the session anyway.
+    void signOutOnServer(const QString& endpoint, const QString& accessToken);
 
     AppDatabase* m_db;
     QStringList m_endpoints;

@@ -54,7 +54,11 @@ class CoordinatorClient : public QObject {
     // flight; see BackendClient::refreshAccessToken for why.
     Q_INVOKABLE void refreshAccessToken();
 
+    // Signs out here and on the Coordinator (POST /logout).
     Q_INVOKABLE void logout();
+    // Where requests start: index into the endpoints, e.g. a random one at
+    // each app start so clients spread over the deployment's endpoints.
+    void startAt(int index);
 
   signals:
     void sessionChanged();

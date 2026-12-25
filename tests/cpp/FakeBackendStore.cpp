@@ -125,6 +125,12 @@ FakeBackendStore::Response FakeBackendStore::handle(const QByteArray& method,
         return json(401, QJsonObject{{"error", "missing or invalid token"}});
     if (signedInAuth)
         return handleSignedInAuth(path);
+    if (m_coordinator && method == "POST" && path == "/logout") {
+        // The Coordinator revokes every token of the caller.
+        m_issuedTokenSet.clear();
+        m_revokedIssuer = true;
+        return {204, {}, {}};
+    }
     if (m_coordinator && (parts.value(0) == "sites" || path.startsWith("/me/sites")))
         return handleCoordinator(method, parts, body);
     if (parts.value(0) == "audit")
@@ -777,7 +783,7 @@ bool FakeBackendStore::acceptsToken(const QString& token) const {
     if (m_issuedTokenSet.contains(token))
         return true;
     // Another endpoint of the same deployment issued it.
-    if (m_issuer.isEmpty())
+    if (m_issuer.isEmpty() || m_revokedIssuer)
         return false;
     const QByteArray payload = QByteArray::fromBase64(
         token.section('.', 1, 1).toLatin1(),

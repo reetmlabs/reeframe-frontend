@@ -57,6 +57,13 @@ void CoordinatorClient::setEndpoints(const QStringList& urls) {
     }
 }
 
+void CoordinatorClient::startAt(int index) {
+    if (index < 0 || index >= m_endpoints.size() || m_endpoints.at(index) == currentEndpoint())
+        return;
+    m_baseUrl = QUrl(m_endpoints.at(index));
+    emit endpointChanged();
+}
+
 void CoordinatorClient::sendRequest(const QByteArray& verb, const QString& path,
                                     const QJsonDocument& body, QObject* ctx, ReplyCallback cb,
                                     int attempt) {
@@ -68,7 +75,8 @@ void CoordinatorClient::sendRequest(const QByteArray& verb, const QString& path,
 
     // /login and /refresh aren't gated by RequireUser, so a 401 from one of
     // them means bad credentials, not an expired token.
-    const bool isAuthRoute = path == QLatin1String("/login") || path == QLatin1String("/refresh");
+    const bool isAuthRoute = path == QLatin1String("/login") || path == QLatin1String("/refresh") ||
+                             path == QLatin1String("/logout");
     const QString sentTo = currentEndpoint();
     ReplyCallback wrapped = [this, isAuthRoute, cb, verb, path, body, ctx, attempt,
                              sentTo](QRestReply& reply) {
@@ -161,7 +169,13 @@ void CoordinatorClient::refreshAccessToken() {
     });
 }
 
-void CoordinatorClient::logout() { clearSession(); }
+void CoordinatorClient::logout() {
+    // POST /logout revokes the session's tokens on the Coordinator. The
+    // request carries the token, so the local session can go right away.
+    if (!m_accessToken.isEmpty())
+        post("/logout", {}, this, [](QRestReply&) {});
+    clearSession();
+}
 
 void CoordinatorClient::clearSession() {
     m_username.clear();

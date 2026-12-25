@@ -12,6 +12,7 @@
 #include <QJsonObject>
 #include <QRestReply>
 #include <QSignalSpy>
+#include <QSet>
 #include <QStandardPaths>
 #include <QTest>
 
@@ -168,6 +169,34 @@ class TestCoordinatorManager : public QObject {
         QCOMPARE(mode.count(), 1);
     }
 
+
+    void eachStartBeginsAtARandomEndpoint() {
+        const QJsonObject saved{{"endpoints", QJsonArray{"https://a.example", "https://b.example"}},
+                                {"deployment_id", "dep"}, {"issuer", "iss"}};
+        m_db->setPreference("coordinator.deployment",
+                            QJsonDocument(saved).toJson(QJsonDocument::Compact));
+        QSet<QString> starts;
+        for (int i = 0; i < 40 && starts.size() < 2; ++i)
+            starts.insert(CoordinatorManager(m_db).activeEndpoint());
+        QCOMPARE(starts, (QSet<QString>{"https://a.example", "https://b.example"}));
+        m_db->setPreference("coordinator.deployment", {});
+    }
+
+    void signingOutAndRemovingTheCoordinatorRevokeTheSession() {
+        FakeBackendServer* a = server();
+        QVERIFY(m_coordinators->addConnection(a->url()));
+        m_coordinators->client()->signIn("admin", "e2e-password");
+        QTRY_VERIFY_WITH_TIMEOUT(m_coordinators->hasSession(), 5000);
+        m_coordinators->logout();
+        QVERIFY(!m_coordinators->hasSession());
+        QTRY_VERIFY_WITH_TIMEOUT(requestsTo(a).contains("POST /logout"), 5000);
+
+        // A mode switch removes the Coordinator: its session is revoked too.
+        m_coordinators->client()->signIn("admin", "e2e-password");
+        QTRY_VERIFY_WITH_TIMEOUT(m_coordinators->hasSession(), 5000);
+        m_coordinators->removeAll();
+        QTRY_COMPARE_WITH_TIMEOUT(requestsTo(a).count("POST /logout"), 2, 5000);
+    }
 };
 
 QTEST_MAIN(TestCoordinatorManager)

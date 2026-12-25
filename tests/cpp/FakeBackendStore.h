@@ -126,6 +126,8 @@ class FakeBackendStore {
     int m_communitySiteLimit = 2;
     QJsonArray m_requests;
     QSet<QString> m_issuedTokenSet;
+    // After POST /logout, tokens from other endpoints aren't taken either.
+    bool m_revokedIssuer = false;
     int m_idCounter = 0;
     int m_issuedTokens = 0;
 };
