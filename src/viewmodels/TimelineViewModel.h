@@ -147,7 +147,9 @@ class TimelineViewModel : public QObject {
     qint64 viewStart() const { return m_start; }
     qint64 viewEnd() const { return m_end; }
     qint64 playheadMs() const { return m_playhead; }
-    // The cameras whose recordings and events the bar shows.
+    // The cameras whose recordings and events the bar shows, as camera keys:
+    // another site's camera is "site/camera" and its recordings come from
+    // that site.
     QStringList drivenCameraIds() const;
 
     Q_INVOKABLE void goLive();
@@ -239,6 +241,8 @@ class TimelineViewModel : public QObject {
     QHash<QString, QList<Event>> m_pendingEvents;
     qint64 m_fetchFrom = 0;
     qint64 m_fetchTo = 0;
+    // The driven camera keys at the last fetch, and their ids on m_fetchedSite.
+    QStringList m_fetchedKeys;
     QStringList m_fetchedCameras;
     bool m_fetchedDaily = false;
     QString m_fetchedSite;

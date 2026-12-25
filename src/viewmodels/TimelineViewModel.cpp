@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include "TimelineViewModel.h"
+#include "CameraKey.h"
 
 #include "BackendClient.h"
 #include "CameraModel.h"
@@ -761,16 +762,34 @@ void TimelineViewModel::refetchIfNeeded() {
     // Refetch once the window leaves what was loaded. Past now there is
     // nothing to load, and the refresh timer brings in what is new.
     const bool outside = m_start < m_fetchFrom || (m_end > m_fetchTo && m_fetchTo < now());
-    const bool camerasChanged = drivenCameraIds() != m_fetchedCameras;
+    const bool camerasChanged = drivenCameraIds() != m_fetchedKeys;
     const bool sourceChanged = usesDailyCoverage(span) != m_fetchedDaily;
     if (outside || camerasChanged || sourceChanged)
         scheduleFetch();
 }
 
 void TimelineViewModel::fetch() {
-    BackendClient* client =
-        m_sites ? m_sites->clientForSite(m_sites->activeSiteId()) : nullptr;
-    const QStringList cameras = drivenCameraIds();
+    // The driven cameras are camera keys (see CameraKey.h). The bar shows one
+    // site's recordings: the site of the driven cameras when they are all on
+    // another site (an enlarged or scoped tile of a mixed layout), otherwise
+    // the active site's.
+    const QString active = m_sites ? m_sites->activeSiteId() : QString();
+    const QStringList keys = drivenCameraIds();
+    QString site = active;
+    if (!keys.isEmpty()) {
+        const QString first = CameraKey::split(keys.first()).siteId;
+        const bool allThere = std::all_of(keys.cbegin(), keys.cend(), [&](const QString& k) {
+            return CameraKey::split(k).siteId == first;
+        });
+        if (!first.isEmpty() && allThere)
+            site = first;
+    }
+    QStringList cameras;
+    for (const QString& key : keys)
+        if (CameraKey::siteOf(key, active) == site)
+            cameras << CameraKey::split(key).cameraId;
+    BackendClient* client = m_sites ? m_sites->clientForSite(site) : nullptr;
+    m_fetchedKeys = keys;
     const int generation = ++m_generation;
     const qint64 span = m_end - m_start;
     // One window of slack on each side, kept within one coverage call.
@@ -781,7 +800,6 @@ void TimelineViewModel::fetch() {
     m_fetchedDaily = daily;
     m_fetchedCameras = cameras;
     // Data of cameras no longer driven goes; the rest stays until replaced.
-    const QString site = m_sites ? m_sites->activeSiteId() : QString();
     if (site != m_fetchedSite) {
         m_recordings.clear();
         m_events.clear();
@@ -803,7 +821,8 @@ void TimelineViewModel::fetch() {
         QString(QUrl::toPercentEncoding(isoUtc(m_fetchTo))));
     // With every camera of the site driven, the camera filter is left out so
     // the request stays short on a big site.
-    const bool allCameras = !m_cameras || cameras.size() == m_cameras->rowCount();
+    const bool allCameras =
+        site == active && (!m_cameras || cameras.size() == m_cameras->rowCount());
     const QString cameraFilter = allCameras ? QString() : QStringLiteral("camera_id=%1&").arg(cameras.join(','));
     if (daily)
         fetchDailyCoverage(client, generation);

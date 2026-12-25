@@ -361,6 +361,43 @@ class TestTimelineViewModel : public QObject {
         paths = requests();
         QVERIFY(!paths.filter("/recordings/daily-summary?camera_ids=cam-front,cam-yard&from=").isEmpty());
     }
+
+    // An enlarged tile of another site's camera ("site/camera") scopes the
+    // bar to it: coverage and events come from that site, by its own id.
+    void anotherSitesCameraShowsItsSitesRecordings() {
+        auto* home = new FakeBackendServer(QFINDTESTDATA("../e2e/scenario.json"), 0, this);
+        auto* depot = new FakeBackendServer(QFINDTESTDATA("../e2e/scenario.json"), 0, this);
+        const QString a = m_sites->addSite("Home");
+        m_sites->addNode(a, home->url());
+        const QString b = m_sites->addSite("Depot");
+        m_sites->addNode(b, depot->url());
+        m_sites->setActiveSiteIndex(m_sites->siteIndexById(a));
+        BackendClient* depotClient = m_sites->clientForSite(b);
+        depotClient->signIn("admin", "e2e-password");
+        m_sites->clientForSite(a)->signIn("admin", "e2e-password");
+        QTRY_VERIFY_WITH_TIMEOUT(depotClient->hasSession(), 5000);
+
+        m_controller->seekTo(QDateTime::currentDateTimeUtc().addSecs(-900).toString(Qt::ISODate),
+                             b + "/cam-front");
+        QCOMPARE(m_vm->drivenCameraIds(), QStringList{b + "/cam-front"});
+        QTRY_COMPARE_WITH_TIMEOUT(m_vm->coverage().size(), 1, 5000);
+        auto coverageAsked = [&](FakeBackendServer* server) {
+            QStringList paths;
+            bool done = false;
+            BackendClient probe(QStringLiteral("probe"), QUrl(server->url()));
+            probe.get("/__fake/requests", this, [&](QRestReply& reply) {
+                for (const QJsonValue& v : reply.readJson()->array())
+                    paths << v["path"].toString();
+                done = true;
+            });
+            [&]() { QTRY_VERIFY_WITH_TIMEOUT(done, 5000); }();
+            return !paths.filter("/recordings/coverage?camera_id=cam-front&from=").isEmpty();
+        };
+        QVERIFY(coverageAsked(depot));
+        QVERIFY(!coverageAsked(home));
+        m_sites->removeSite(b);
+        m_sites->removeSite(a);
+    }
 };
 
 QTEST_MAIN(TestTimelineViewModel)
