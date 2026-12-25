@@ -85,6 +85,7 @@ int main(int argc, char* argv[]) {
     auto* cameraModel = new CameraModel(siteManager, &app);
     auto* siteCameras = new SiteCameraDirectory(siteManager, &app);
     cameraModel->setSiteCameras(siteCameras);
+    cameraModel->setSiteFacts(siteFacts);
     auto* matrixProfileModel = new MatrixProfileModel(db, &app);
     auto* tileLayoutModel = new TileLayoutModel(db, &app);
     tileLayoutModel->setSiteNameResolver(

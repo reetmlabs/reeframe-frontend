@@ -9,6 +9,7 @@
 #include <QObject>
 #include <QPointer>
 #include <QTimer>
+#include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
 
 class AppDatabase;
@@ -25,6 +26,9 @@ class SiteFacts : public QObject {
     QML_NAMED_ELEMENT(SiteFacts)
     QML_SINGLETON
 
+    // Every site's badge for bindings: {siteId: {code, color, name}}.
+    Q_PROPERTY(QVariantMap badges READ badges NOTIFY badgesChanged)
+
   public:
     static SiteFacts* create(QQmlEngine*, QJSEngine*) { return QmlInstance<SiteFacts>::get(); }
 
@@ -34,6 +38,7 @@ class SiteFacts : public QObject {
     Q_INVOKABLE QString shortCode(const QString& siteId) const;
     // One of six hues that avoid the status colours, given in site order.
     Q_INVOKABLE QColor color(const QString& siteId) const;
+    QVariantMap badges() const { return m_badges; }
     // Overrides, kept in this app's settings. An empty code or an invalid
     // colour goes back to the default.
     Q_INVOKABLE void setShortCode(const QString& siteId, const QString& code);
@@ -76,6 +81,7 @@ class SiteFacts : public QObject {
     QPointer<SiteManager> m_sites;
     QHash<QString, QString> m_codes;
     QHash<QString, QColor> m_colors;
+    QVariantMap m_badges;
     QHash<QString, QString> m_codeOverrides;
     QHash<QString, QColor> m_colorOverrides;
     QHash<QString, qint64> m_free;

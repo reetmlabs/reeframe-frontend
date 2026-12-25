@@ -9,6 +9,7 @@
 #include <QMetaObject>
 #include <QPointer>
 #include <QTimer>
+#include <QVariantList>
 #include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
 
@@ -26,6 +27,8 @@ class SiteCameraDirectory : public QAbstractListModel {
     QML_SINGLETON
     Q_PROPERTY(int count READ rowCount NOTIFY countChanged)
     Q_PROPERTY(bool hasOtherSites READ hasOtherSites NOTIFY countChanged)
+    // {siteId: name} of the listed sites, for the camera tree's site rows.
+    Q_PROPERTY(QVariantMap siteNames READ siteNames NOTIFY countChanged)
 
   public:
     static SiteCameraDirectory* create(QQmlEngine*, QJSEngine*) {
@@ -52,6 +55,23 @@ class SiteCameraDirectory : public QAbstractListModel {
     QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const override;
     QHash<int, QByteArray> roleNames() const override;
     bool hasOtherSites() const { return !m_blocks.isEmpty(); }
+    // Every listed camera for global search: [{siteId, cameraId, name, siteName}].
+    QVariantList searchableEntries() const {
+        QVariantList out;
+        for (const Block& block : m_blocks)
+            for (const CameraDto& cam : block.cameras)
+                out.append(QVariantMap{{QStringLiteral("siteId"), block.siteId},
+                                       {QStringLiteral("cameraId"), cam.id},
+                                       {QStringLiteral("name"), cam.name},
+                                       {QStringLiteral("siteName"), block.name}});
+        return out;
+    }
+    QVariantMap siteNames() const {
+        QVariantMap names;
+        for (const Block& block : m_blocks)
+            names.insert(block.siteId, block.name);
+        return names;
+    }
 
     // Same keys as CameraModel::cameraById, empty when the camera isn't known.
     Q_INVOKABLE QVariantMap camera(const QString& siteId, const QString& cameraId) const;

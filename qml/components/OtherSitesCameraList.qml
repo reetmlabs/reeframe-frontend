@@ -47,24 +47,38 @@ Item {
         clip: true
         anchors { left: parent.left; right: parent.right; top: heading.bottom; bottom: parent.bottom }
 
-        section.property: "siteName"
+        // Grouped by site id, so two sites with the same name stay apart.
+        section.property: "siteId"
         section.delegate: Item {
             id: sectionItem
             required property string section
+            readonly property var badge: SiteFacts.badges[sectionItem.section] ?? ({ code: "" })
+            readonly property string siteName: SiteCameras.siteNames[sectionItem.section] ?? ""
+            objectName: "otherSiteSection_" + sectionItem.section
             width: list.width
             height: 28
             Accessible.role: Accessible.Heading
-            Accessible.name: sectionItem.section
+            Accessible.name: sectionItem.siteName
+            SiteBadge {
+                id: siteBadge
+                objectName: "otherSiteBadge"
+                anchors { left: parent.left; leftMargin: Theme.spaceS; verticalCenter: parent.verticalCenter }
+                visible: sectionItem.badge.code.length > 0
+                code: sectionItem.badge.code
+                swatch: sectionItem.badge.color ?? Theme.textTertiary
+                size: 16
+            }
             TblIcon {
                 id: siteIcon
                 anchors { left: parent.left; leftMargin: Theme.spaceS; verticalCenter: parent.verticalCenter }
+                visible: !siteBadge.visible
                 source: "qrc:/tb/building.svg"
                 size: Theme.iconS
                 color: Theme.textSecondary
             }
             Text {
-                anchors { left: siteIcon.right; leftMargin: Theme.spaceXs; right: parent.right; rightMargin: Theme.spaceS; verticalCenter: parent.verticalCenter }
-                text: sectionItem.section
+                anchors { left: siteBadge.visible ? siteBadge.right : siteIcon.right; leftMargin: Theme.spaceXs; right: parent.right; rightMargin: Theme.spaceS; verticalCenter: parent.verticalCenter }
+                text: sectionItem.siteName
                 font.pixelSize: Theme.fontS
                 font.weight: Font.Medium
                 color: Theme.textPrimary

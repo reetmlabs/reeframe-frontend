@@ -86,6 +86,7 @@ void SiteFacts::rebuildBadges() {
         return;
     QHash<QString, QString> codes;
     QHash<QString, QColor> colors;
+    QVariantMap badges;
     QStringList taken(m_codeOverrides.cbegin(), m_codeOverrides.cend());
     const QList<QColor> hues = palette();
     for (int row = 0; row < m_sites->rowCount(); ++row) {
@@ -98,11 +99,15 @@ void SiteFacts::rebuildBadges() {
         }
         codes.insert(id, code);
         colors.insert(id, m_colorOverrides.value(id, hues.at(row % hues.size())));
+        badges.insert(id, QVariantMap{{QStringLiteral("code"), code},
+                                      {QStringLiteral("color"), colors.value(id)},
+                                      {QStringLiteral("name"), idx.data(SiteManager::SiteNameRole)}});
     }
-    if (codes == m_codes && colors == m_colors)
+    if (badges == m_badges)
         return;
     m_codes = codes;
     m_colors = colors;
+    m_badges = badges;
     emit badgesChanged();
 }
 

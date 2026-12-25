@@ -72,6 +72,7 @@ void TestSetup::qmlEngineAvailable(QQmlEngine* engine) {
         m_cameraModel = new CameraModel(m_siteManager, this);
         m_siteCameras = new SiteCameraDirectory(m_siteManager, this);
         m_cameraModel->setSiteCameras(m_siteCameras);
+        m_cameraModel->setSiteFacts(m_siteFacts);
         m_matrixProfileModel = new MatrixProfileModel(m_db, this);
         m_tileLayoutModel = new TileLayoutModel(m_db, this);
         m_tileLayoutModel->setSiteNameResolver(

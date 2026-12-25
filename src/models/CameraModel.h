@@ -15,6 +15,7 @@
 class SiteManager;
 class BackendClient;
 class SiteCameraDirectory;
+class SiteFacts;
 
 class CameraModel : public QAbstractListModel {
     Q_OBJECT
@@ -130,6 +131,8 @@ class CameraModel : public QAbstractListModel {
     // startRestream, stopRestream and cameraById take a key, and the
     // recording and restream signals name that key.
     void setSiteCameras(SiteCameraDirectory* directory);
+    // Gives global search each camera's site badge.
+    void setSiteFacts(SiteFacts* facts);
 
   private:
     void setLoading(bool v);
@@ -168,4 +171,5 @@ class CameraModel : public QAbstractListModel {
     // site is Online and signed in.
     QTimer m_refreshTimer;
     QPointer<SiteCameraDirectory> m_siteCameras;
+    QPointer<SiteFacts> m_siteFacts;
 };

@@ -62,6 +62,10 @@ TestCase {
 
         const depot = findChild(appUnderTest, "otherSiteCameraRow_qmltest-site-b_cam-front");
         verify(depot !== null, "the other site's camera is listed");
+        // Its site row, grouped by site id, still reads as the site's name.
+        const section = findChild(list, "otherSiteSection_qmltest-site-b");
+        verify(section !== null, "the other site has a site row");
+        compare(section.Accessible.name, "Depot East");
         dragOnto(depot, grid, grid.width / 2);
         tryVerify(() => TileLayoutModel.rowCount() === 2);
         compare(TileLayoutModel.siteIds.length, 2);

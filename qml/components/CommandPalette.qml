@@ -43,7 +43,8 @@ Item {
         const out = []
         for (const c of CameraModel.searchableEntries())
             if (c.name.toLowerCase().includes(q))
-                out.push({ type: "camera", id: c.id, name: c.name, subtitle: c.subtitle })
+                out.push({ type: "camera", id: c.id, name: c.name, subtitle: c.subtitle,
+                           siteCode: c.siteCode, siteColor: c.siteColor })
         for (const p of PipelineModel.searchableEntries())
             if (p.name.toLowerCase().includes(q))
                 out.push({ type: "pipeline", id: p.id, name: p.name, subtitle: p.subtitle })
@@ -176,12 +177,25 @@ Item {
                             verticalCenter: parent.verticalCenter
                         }
 
-                        Text {
-                            text: resultRow.modelData.name
-                            font.pixelSize: Theme.fontS
-                            color: Theme.textPrimary
-                            elide: Text.ElideRight
+                        Row {
                             width: parent.width
+                            spacing: Theme.spaceXs
+                            // A camera's site badge, when several sites are listed.
+                            SiteBadge {
+                                objectName: "searchSiteBadge"
+                                visible: (resultRow.modelData.siteCode ?? "").length > 0
+                                code: resultRow.modelData.siteCode ?? ""
+                                swatch: resultRow.modelData.siteColor ?? Theme.textTertiary
+                                size: 14
+                                anchors.verticalCenter: parent.verticalCenter
+                            }
+                            Text {
+                                text: resultRow.modelData.name
+                                font.pixelSize: Theme.fontS
+                                color: Theme.textPrimary
+                                elide: Text.ElideRight
+                                width: parent.width - (x > 0 ? x : 0)
+                            }
                         }
                         Text {
                             visible: resultRow.modelData.subtitle.length > 0

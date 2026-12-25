@@ -3,6 +3,7 @@
 
 #include "CameraModel.h"
 #include "CameraKey.h"
+#include "SiteFacts.h"
 #include "SiteCameraDirectory.h"
 #include "JsonTime.h"
 #include "BackendClient.h"
@@ -517,15 +518,39 @@ QString CameraModel::nextDuplicateName(const QString& baseName) const {
     return candidate;
 }
 
+void CameraModel::setSiteFacts(SiteFacts* facts) {
+    m_siteFacts = facts;
+}
+
 QVariantList CameraModel::searchableEntries() const {
     QVariantList out;
     out.reserve(m_cameras.size());
+    const QString active = m_siteManager ? m_siteManager->activeSiteId() : QString();
+    const bool otherSites = m_siteCameras && m_siteCameras->hasOtherSites();
+    // With several sites each camera carries its site's badge.
+    const auto badge = [this, otherSites](QVariantMap entry, const QString& siteId) {
+        const bool show = otherSites && m_siteFacts && !m_siteFacts->shortCode(siteId).isEmpty();
+        entry.insert(QStringLiteral("siteCode"), show ? m_siteFacts->shortCode(siteId) : QString());
+        entry.insert(QStringLiteral("siteColor"), show ? m_siteFacts->color(siteId) : QColor());
+        return entry;
+    };
     for (const auto& cam : m_cameras) {
-        out.append(QVariantMap{
+        out.append(badge(QVariantMap{
             {"id", cam.id},
             {"name", cam.name},
             {"subtitle", cam.location},
-        });
+        }, active));
+    }
+    if (otherSites) {
+        for (const QVariant& v : m_siteCameras->searchableEntries()) {
+            const QVariantMap cam = v.toMap();
+            const QString siteId = cam.value("siteId").toString();
+            out.append(badge(QVariantMap{
+                {"id", CameraKey::make(siteId, cam.value("cameraId").toString(), active)},
+                {"name", cam.value("name")},
+                {"subtitle", cam.value("siteName")},
+            }, siteId));
+        }
     }
     return out;
 }

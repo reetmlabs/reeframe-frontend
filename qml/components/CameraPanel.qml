@@ -165,11 +165,22 @@ Rectangle {
             anchors { left: parent.left; leftMargin: 1; right: parent.right; top: parent.top }
 
             Text {
+                id: camerasTitle
                 text: qsTr("Cameras")
                 font.pixelSize: Theme.fontM
                 font.weight: Font.Medium
                 color: Theme.textPrimary
                 anchors { left: parent.left; leftMargin: Theme.spaceS; verticalCenter: parent.verticalCenter }
+            }
+
+            // With other sites listed below, the active site's badge.
+            SiteBadge {
+                readonly property var badge: SiteFacts.badges[SiteManager.activeSiteId] ?? ({ code: "" })
+                objectName: "activeSiteBadge"
+                visible: SiteCameras.hasOtherSites && badge.code.length > 0
+                code: badge.code
+                swatch: badge.color ?? Theme.textTertiary
+                anchors { left: camerasTitle.right; leftMargin: Theme.spaceS; verticalCenter: parent.verticalCenter }
             }
 
             HoverButton {
