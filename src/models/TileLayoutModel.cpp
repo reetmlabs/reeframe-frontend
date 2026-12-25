@@ -26,6 +26,7 @@ QVariant TileLayoutModel::data(const QModelIndex& index, int role) const {
     case TileColSpanRole: return t.colSpan;
     case TileRowSpanRole: return t.rowSpan;
     case TileCameraIdRole: return t.cameraId;
+    case TileSiteIdRole:  return t.siteId;
     }
     return {};
 }
@@ -38,6 +39,7 @@ QHash<int, QByteArray> TileLayoutModel::roleNames() const {
         {TileColSpanRole,  "tileColSpan"},
         {TileRowSpanRole,  "tileRowSpan"},
         {TileCameraIdRole, "tileCameraId"},
+        {TileSiteIdRole,   "tileSiteId"},
     };
 }
 
@@ -51,8 +53,16 @@ int TileLayoutModel::maxOccupiedRow() const {
 QStringList TileLayoutModel::assignedCameraIds() const {
     QStringList ids;
     for (const TileItem& t : m_tiles)
-        if (!t.cameraId.isEmpty())
+        if (!t.cameraId.isEmpty() && t.siteId == m_activeSiteId)
             ids.append(t.cameraId);
+    return ids;
+}
+
+QStringList TileLayoutModel::siteIds() const {
+    QStringList ids;
+    for (const TileItem& t : m_tiles)
+        if (!t.cameraId.isEmpty() && !t.siteId.isEmpty() && !ids.contains(t.siteId))
+            ids.append(t.siteId);
     return ids;
 }
 
@@ -89,16 +99,14 @@ void TileLayoutModel::loadTiles() {
 
     if (!m_activeProfileId.isEmpty()) {
         const auto formations = m_db->loadTileFormations(m_activeProfileId);
-        const auto bindings = m_activeSiteId.isEmpty()
-            ? QList<TileCameraBindingRecord>{}
-            : m_db->loadTileCameraBindings(m_activeProfileId, m_activeSiteId);
+        QHash<QString, TileCameraBindingRecord> bindingByTile;
+        for (const TileCameraBindingRecord& b : m_db->loadTileCameraBindings(m_activeProfileId))
+            bindingByTile.insert(b.tileId, b);
 
-        QHash<QString, QString> cameraByTile;
-        for (const TileCameraBindingRecord& b : bindings)
-            cameraByTile.insert(b.tileId, b.cameraId);
-
-        for (const TileFormationRecord& f : formations)
-            m_tiles.append({f.id, f.col, f.row, f.colSpan, f.rowSpan, cameraByTile.value(f.id)});
+        for (const TileFormationRecord& f : formations) {
+            const TileCameraBindingRecord b = bindingByTile.value(f.id);
+            m_tiles.append({f.id, f.col, f.row, f.colSpan, f.rowSpan, b.cameraId, b.siteId});
+        }
     }
 
     endResetModel();
@@ -344,16 +352,19 @@ void TileLayoutModel::growColSpanWithPush(int idx, int requestedColSpan) {
     emit layoutChanged();
 }
 
-void TileLayoutModel::assignCamera(const QString& tileId, const QString& cameraId) {
+void TileLayoutModel::assignCamera(const QString& tileId, const QString& cameraId,
+                                   const QString& siteId) {
     const int idx = tileIndex(tileId);
-    if (idx < 0 || m_activeProfileId.isEmpty() || m_activeSiteId.isEmpty())
+    const QString site = siteId.isEmpty() ? m_activeSiteId : siteId;
+    if (idx < 0 || m_activeProfileId.isEmpty() || site.isEmpty())
         return;
 
-    m_db->upsertTileCameraBinding(m_activeProfileId, tileId, m_activeSiteId, cameraId);
+    m_db->upsertTileCameraBinding(m_activeProfileId, tileId, site, cameraId);
     m_tiles[idx].cameraId = cameraId;
+    m_tiles[idx].siteId = site;
 
     const QModelIndex mi = index(idx);
-    emit dataChanged(mi, mi, {TileCameraIdRole});
+    emit dataChanged(mi, mi, {TileCameraIdRole, TileSiteIdRole});
     emit layoutChanged();
 }
 
@@ -373,7 +384,7 @@ void TileLayoutModel::removeTilesForCamera(const QString& cameraId) {
     // to be checked, and so the active profile's own view of m_tiles
     // matches what the sweep above just did to the database.
     for (int i = m_tiles.size() - 1; i >= 0; --i) {
-        if (m_tiles.at(i).cameraId != cameraId)
+        if (m_tiles.at(i).cameraId != cameraId || m_tiles.at(i).siteId != m_activeSiteId)
             continue;
         const QString tileId = m_tiles.at(i).id;
         beginRemoveRows({}, i, i);
@@ -386,11 +397,12 @@ void TileLayoutModel::removeTilesForCamera(const QString& cameraId) {
 
 // - Profile management -
 
-bool TileLayoutModel::hasCameraAssigned(const QString& cameraId) const {
+bool TileLayoutModel::hasCameraAssigned(const QString& cameraId, const QString& siteId) const {
     if (cameraId.isEmpty())
         return false;
+    const QString site = siteId.isEmpty() ? m_activeSiteId : siteId;
     for (const TileItem& t : m_tiles)
-        if (t.cameraId == cameraId)
+        if (t.cameraId == cameraId && t.siteId == site)
             return true;
     return false;
 }
@@ -412,6 +424,7 @@ QVariantMap TileLayoutModel::tileById(const QString& tileId) const {
         {"colSpan", t.colSpan},
         {"rowSpan", t.rowSpan},
         {"cameraId", t.cameraId},
+        {"siteId", t.siteId},
     };
 }
 
@@ -421,11 +434,27 @@ QStringList TileLayoutModel::profileIds() const {
     QStringList ids;
     for (const TileProfileRecord& p : m_db->loadTileProfilesForSite(m_activeSiteId))
         ids.append(p.id);
+    // Layouts that mix sites are listed on every site, after its own.
+    for (const TileProfileRecord& p : m_db->loadAllTileProfiles())
+        if (!ids.contains(p.id) && isMixedProfile(p.id))
+            ids.append(p.id);
     return ids;
 }
 
 QString TileLayoutModel::profileName(const QString& profileId) const {
     return m_db->loadTileProfile(profileId).name;
+}
+
+bool TileLayoutModel::isMixedProfile(const QString& profileId) const {
+    return m_db->profileCameraSiteIds(profileId).size() > 1;
+}
+
+QString TileLayoutModel::profileLabel(const QString& profileId) const {
+    const TileProfileRecord p = m_db->loadTileProfile(profileId);
+    if (!isMixedProfile(profileId))
+        return p.name;
+    const QString site = m_siteName ? m_siteName(p.siteId) : QString();
+    return site.isEmpty() ? p.name : tr("%1 (%2)").arg(p.name, site);
 }
 
 QString TileLayoutModel::createProfile(const QString& name) {

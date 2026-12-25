@@ -608,6 +608,7 @@ reeframe_add_unit_test(tst_ConnectionViewModel
     tests/cpp/FakeBackendServer.cpp tests/cpp/FakeBackendStore.cpp)
 reeframe_add_unit_test(tst_MultiSiteViewModel
     tests/cpp/FakeBackendServer.cpp tests/cpp/FakeBackendStore.cpp)
+reeframe_add_unit_test(tst_MixedLayouts)
 
 # Screenshot comparison of key screens in dark and light, see
 # tests/screenshots/README.md. Test-only, never installed.

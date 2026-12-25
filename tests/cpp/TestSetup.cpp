@@ -67,6 +67,8 @@ void TestSetup::qmlEngineAvailable(QQmlEngine* engine) {
         m_cameraModel = new CameraModel(m_siteManager, this);
         m_matrixProfileModel = new MatrixProfileModel(m_db, this);
         m_tileLayoutModel = new TileLayoutModel(m_db, this);
+        m_tileLayoutModel->setSiteNameResolver(
+            [this](const QString& id) { return m_siteManager->siteName(id); });
         m_overlayPrefs = new OverlayPrefs(m_db, this);
         m_sourceModel = new SourceModel(m_siteManager, this);
         m_destinationModel = new DestinationModel(m_siteManager, this);

@@ -72,6 +72,9 @@ class AppDatabase : public QObject {
     // - Tile profiles -
     QList<TileProfileRecord> loadTileProfilesForSite(const QString& siteId) const;
     TileProfileRecord loadTileProfile(const QString& id) const;
+    QList<TileProfileRecord> loadAllTileProfiles() const;
+    // The sites whose cameras the profile's tiles show.
+    QStringList profileCameraSiteIds(const QString& profileId) const;
     void insertTileProfile(const QString& id, const QString& name, const QString& siteId);
     void renameTileProfile(const QString& id, const QString& name);
     void deleteTileProfile(const QString& id); // cascades to formations + assignments
@@ -84,8 +87,8 @@ class AppDatabase : public QObject {
     void deleteTileFormation(const QString& id); // cascades to camera bindings
 
     // - Camera bindings -
-    QList<TileCameraBindingRecord> loadTileCameraBindings(const QString& profileId,
-                                                           const QString& siteId) const;
+    // A tile shows one camera of one site.
+    QList<TileCameraBindingRecord> loadTileCameraBindings(const QString& profileId) const;
     void upsertTileCameraBinding(const QString& profileId, const QString& tileId,
                                   const QString& siteId, const QString& cameraId);
 

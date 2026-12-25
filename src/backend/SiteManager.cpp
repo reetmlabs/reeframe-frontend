@@ -192,6 +192,11 @@ void SiteManager::resetDefaultSitesImportForTest() {
     m_db->setPreference(kDefaultSitesImportedKey, "0");
 }
 
+QString SiteManager::siteName(const QString& siteId) const {
+    const int i = siteIndexById(siteId);
+    return i < 0 ? QString() : m_sites.at(i).name;
+}
+
 QString SiteManager::activeSiteName() const {
     if (m_activeSiteIndex < 0 || m_activeSiteIndex >= m_sites.size())
         return {};

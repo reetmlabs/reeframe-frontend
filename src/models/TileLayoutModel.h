@@ -8,6 +8,7 @@
 #include <QList>
 #include <QString>
 #include <QVariantMap>
+#include <functional>
 
 class AppDatabase;
 
@@ -18,6 +19,8 @@ struct TileItem {
     int colSpan = 1;
     int rowSpan = 1;
     QString cameraId;
+    // The site the camera belongs to. A layout may mix sites.
+    QString siteId;
 };
 
 class TileLayoutModel : public QAbstractListModel {
@@ -29,7 +32,10 @@ class TileLayoutModel : public QAbstractListModel {
     Q_PROPERTY(QString activeSiteId READ activeSiteId WRITE setActiveSiteId
                NOTIFY activeSiteChanged)
     Q_PROPERTY(int maxOccupiedRow READ maxOccupiedRow NOTIFY layoutChanged)
+    // Cameras of the active site on the loaded layout.
     Q_PROPERTY(QStringList assignedCameraIds READ assignedCameraIds NOTIFY layoutChanged)
+    // Every site whose cameras the loaded layout shows.
+    Q_PROPERTY(QStringList siteIds READ siteIds NOTIFY layoutChanged)
 
   public:
 
@@ -44,6 +50,7 @@ class TileLayoutModel : public QAbstractListModel {
         TileColSpanRole,
         TileRowSpanRole,
         TileCameraIdRole,
+        TileSiteIdRole,
     };
     Q_ENUM(Role)
 
@@ -59,6 +66,11 @@ class TileLayoutModel : public QAbstractListModel {
     void setActiveSiteId(const QString& id);
     int maxOccupiedRow() const;
     QStringList assignedCameraIds() const;
+    QStringList siteIds() const;
+    // Names a site for a mixed layout's label ("Name (Site)").
+    void setSiteNameResolver(std::function<QString(const QString&)> resolver) {
+        m_siteName = std::move(resolver);
+    }
 
     Q_INVOKABLE QString addTile();
     Q_INVOKABLE void removeTile(const QString& tileId);
@@ -68,7 +80,9 @@ class TileLayoutModel : public QAbstractListModel {
     // (cascading) instead of rejecting on overlap.
     Q_INVOKABLE void moveTileWithPush(const QString& tileId, int col, int row);
     Q_INVOKABLE void resizeTile(const QString& tileId, int colSpan, int rowSpan);
-    Q_INVOKABLE void assignCamera(const QString& tileId, const QString& cameraId);
+    // siteId empty means the active site.
+    Q_INVOKABLE void assignCamera(const QString& tileId, const QString& cameraId,
+                                  const QString& siteId = {});
     Q_INVOKABLE void clearCamera(const QString& tileId);
 
     // Called when a camera is deleted. Sweeps every profile on the active
@@ -76,11 +90,15 @@ class TileLayoutModel : public QAbstractListModel {
     // the in-memory list too so the visible profile reflects it immediately.
     Q_INVOKABLE void removeTilesForCamera(const QString& cameraId);
 
-    Q_INVOKABLE bool hasCameraAssigned(const QString& cameraId) const;
+    Q_INVOKABLE bool hasCameraAssigned(const QString& cameraId, const QString& siteId = {}) const;
     Q_INVOKABLE QString tileIdAt(int row) const;
     Q_INVOKABLE QVariantMap tileById(const QString& tileId) const;
     Q_INVOKABLE QStringList profileIds() const;
     Q_INVOKABLE QString profileName(const QString& profileId) const;
+    // What the profile list shows: the name, and for a layout that mixes
+    // sites the site it was made on, "Control room (Head office)".
+    Q_INVOKABLE QString profileLabel(const QString& profileId) const;
+    Q_INVOKABLE bool isMixedProfile(const QString& profileId) const;
     Q_INVOKABLE QString createProfile(const QString& name);
     Q_INVOKABLE void renameProfile(const QString& profileId, const QString& name);
     Q_INVOKABLE void deleteProfile(const QString& profileId);
@@ -111,4 +129,5 @@ class TileLayoutModel : public QAbstractListModel {
     QString m_activeProfileId;
     QString m_activeSiteId;
     QList<TileItem> m_tiles;
+    std::function<QString(const QString&)> m_siteName;
 };

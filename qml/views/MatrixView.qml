@@ -55,7 +55,7 @@ Item {
                     TileLayoutModel.activeProfileId
                     TileLayoutModel.activeSiteId
                     const ids = TileLayoutModel.profileIds()
-                    return ids.map(id => ({ id: id, name: TileLayoutModel.profileName(id) }))
+                    return ids.map(id => ({ id: id, name: TileLayoutModel.profileLabel(id) }))
                 }
 
                 model: profileList

@@ -80,6 +80,8 @@ int main(int argc, char* argv[]) {
     auto* cameraModel = new CameraModel(siteManager, &app);
     auto* matrixProfileModel = new MatrixProfileModel(db, &app);
     auto* tileLayoutModel = new TileLayoutModel(db, &app);
+    tileLayoutModel->setSiteNameResolver(
+        [siteManager](const QString& id) { return siteManager->siteName(id); });
     auto* overlayPrefs = new OverlayPrefs(db, &app);
     auto* sourceModel = new SourceModel(siteManager, &app);
     auto* destinationModel = new DestinationModel(siteManager, &app);

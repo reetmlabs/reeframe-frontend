@@ -78,7 +78,7 @@ void AppDatabase::createSchema() {
                     tile_id    TEXT NOT NULL REFERENCES tile_formations(id) ON DELETE CASCADE,
                     site_id    TEXT NOT NULL,
                     camera_id  TEXT NOT NULL DEFAULT '',
-                    PRIMARY KEY (profile_id, tile_id, site_id)
+                    PRIMARY KEY (profile_id, tile_id)
                 ))");
         exec(R"(CREATE TABLE IF NOT EXISTS profile_site_assignments (
                     profile_id TEXT NOT NULL REFERENCES tile_profiles(id) ON DELETE CASCADE,
@@ -223,6 +223,27 @@ QList<TileProfileRecord> AppDatabase::loadTileProfilesForSite(const QString& sit
     return rows;
 }
 
+QList<TileProfileRecord> AppDatabase::loadAllTileProfiles() const {
+    QSqlQuery q(m_db);
+    q.exec("SELECT id, name, site_id FROM tile_profiles ORDER BY rowid");
+    QList<TileProfileRecord> rows;
+    while (q.next())
+        rows.append({q.value(0).toString(), q.value(1).toString(), q.value(2).toString()});
+    return rows;
+}
+
+QStringList AppDatabase::profileCameraSiteIds(const QString& profileId) const {
+    QSqlQuery q(m_db);
+    q.prepare("SELECT DISTINCT site_id FROM tile_camera_bindings "
+              "WHERE profile_id = ? AND camera_id != '' ORDER BY site_id");
+    q.addBindValue(profileId);
+    q.exec();
+    QStringList ids;
+    while (q.next())
+        ids.append(q.value(0).toString());
+    return ids;
+}
+
 TileProfileRecord AppDatabase::loadTileProfile(const QString& id) const {
     QSqlQuery q(m_db);
     q.prepare("SELECT id, name, site_id FROM tile_profiles WHERE id = ?");
@@ -307,13 +328,11 @@ void AppDatabase::deleteTileFormation(const QString& id) {
 
 // - Camera bindings -
 
-QList<TileCameraBindingRecord> AppDatabase::loadTileCameraBindings(const QString& profileId,
-                                                                     const QString& siteId) const {
+QList<TileCameraBindingRecord> AppDatabase::loadTileCameraBindings(const QString& profileId) const {
     QSqlQuery q(m_db);
     q.prepare("SELECT profile_id, tile_id, site_id, camera_id "
-              "FROM tile_camera_bindings WHERE profile_id = ? AND site_id = ?");
+              "FROM tile_camera_bindings WHERE profile_id = ?");
     q.addBindValue(profileId);
-    q.addBindValue(siteId);
     q.exec();
     QList<TileCameraBindingRecord> rows;
     while (q.next())
