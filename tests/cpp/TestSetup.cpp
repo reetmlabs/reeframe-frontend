@@ -32,6 +32,7 @@
 #include "AuditViewModel.h"
 #include "TimelineController.h"
 #include "TimelineViewModel.h"
+#include "SitesViewModel.h"
 #include "SourceModel.h"
 #include "TestFactory.h"
 #include "TestFiles.h"
@@ -91,6 +92,7 @@ void TestSetup::qmlEngineAvailable(QQmlEngine* engine) {
         m_timeline = new TimelineController(this);
         m_timelineBar = new TimelineViewModel(m_timeline, m_siteManager, m_cameraModel, m_commands, this);
         m_audit = new AuditViewModel(m_siteManager, this);
+        m_sitesView = new SitesViewModel(m_siteManager, m_coordinatorManager, this);
         m_statusInfo = new StatusInfoViewModel(m_siteManager, m_cameraModel, m_videoSinkRegistry, m_exportModel, this);
 
         QObject::connect(m_siteManager, &SiteManager::activeSiteChanged, this, [this]() {
@@ -106,6 +108,7 @@ void TestSetup::qmlEngineAvailable(QQmlEngine* engine) {
     QmlInstance<ShellViewModel>::set(m_shell);
     QmlInstance<StatusInfoViewModel>::set(m_statusInfo);
     QmlInstance<AuditViewModel>::set(m_audit);
+    QmlInstance<SitesViewModel>::set(m_sitesView);
     QmlInstance<TimelineController>::set(m_timeline);
     QmlInstance<TimelineViewModel>::set(m_timelineBar);
     // Every test file starts in Live with all panels open.

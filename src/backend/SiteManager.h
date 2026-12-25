@@ -30,7 +30,8 @@ struct SiteEntry {
     // Coordinator connection URL this site's GET /me/sites answer came
     // from, once at least one Coordinator connection is configured.
     QString coordinatorUrl;
-    // Marked pro_required by the Coordinator: listed, but never opened.
+    // Marked pro_required by the Coordinator: listed, but never opened and
+    // without a client.
     bool proRequired = false;
 };
 

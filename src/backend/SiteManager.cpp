@@ -527,11 +527,11 @@ void SiteManager::rebuildVisibleSitesFromRemote() {
             SiteEntry site{remote.beId, remote.name, {{remote.beId, remote.beUrl}},
                            remote.coordinatorUrl, remote.proRequired};
             m_sites.append(std::move(site));
-            auto* client =
-                createClient(remote.beId, remote.beUrl, remote.beId, remote.coordinatorUrl);
-            // A site the Coordinator won't open is listed without being reached.
+            // A site the Coordinator won't open is listed without a client,
+            // so the app never asks for its token or reaches it.
             if (!remote.proRequired)
-                client->checkHealth();
+                createClient(remote.beId, remote.beUrl, remote.beId, remote.coordinatorUrl)
+                    ->checkHealth();
         }
     }
     endResetModel();
