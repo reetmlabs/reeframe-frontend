@@ -62,6 +62,8 @@ class SiteCameraDirectory : public QAbstractListModel {
     // site's client.
     void startRestream(const QString& siteId, const QString& cameraId, bool sub);
     void stopRestream(const QString& siteId, const QString& cameraId, bool sub);
+    // Starts or stops recording a camera on siteId, through that site's client.
+    void setRecording(const QString& siteId, const QString& cameraId, bool on);
 
     // Test-only: a site with cameras, as if fetched; and a restream URL.
     Q_INVOKABLE void insertTestCamera(const QString& siteId, const QString& siteName,
@@ -76,6 +78,7 @@ class SiteCameraDirectory : public QAbstractListModel {
     void restreamStateChanged(const QString& siteId, const QString& cameraId, const QString& url,
                               bool sub);
     void restreamStartFailed(const QString& siteId, const QString& cameraId, bool sub);
+    void recordingStateChanged(const QString& siteId, const QString& cameraId, bool recording);
     // The site's backend came back after an error: its streams need asking again.
     void backendRecovered(const QString& siteId);
 

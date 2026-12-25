@@ -62,11 +62,12 @@ void TestSetup::qmlEngineAvailable(QQmlEngine* engine) {
         QGuiApplication::setFont(ThemeManager::instance()->appFont());
 
         m_db = new AppDatabase(this);
-        m_thumbnailCache = new ThumbnailCache(this);
         m_coordinatorManager = new CoordinatorManager(m_db, this);
         m_siteManager = new SiteManager(m_db, m_coordinatorManager, this);
+        m_thumbnailCache = new ThumbnailCache(m_siteManager, this);
         m_cameraModel = new CameraModel(m_siteManager, this);
         m_siteCameras = new SiteCameraDirectory(m_siteManager, this);
+        m_cameraModel->setSiteCameras(m_siteCameras);
         m_matrixProfileModel = new MatrixProfileModel(m_db, this);
         m_tileLayoutModel = new TileLayoutModel(m_db, this);
         m_tileLayoutModel->setSiteNameResolver(

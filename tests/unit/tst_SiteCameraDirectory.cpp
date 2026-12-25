@@ -7,8 +7,12 @@
 #include "CoordinatorManager.h"
 #include "FakeBackendServer.h"
 #include "SiteCameraDirectory.h"
+#include "CameraModel.h"
+#include "RecordingModel.h"
 #include "SiteManager.h"
+#include "ThumbnailCache.h"
 
+#include <QDateTime>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -153,6 +157,47 @@ class TestSiteCameraDirectory : public QObject {
                 5000);
         }();
         QVERIFY(!sites.contains(m_sites->activeSiteId()));
+    }
+
+    // Another site's camera, named "site/camera", is played back, recorded
+    // and kept in the snapshot cache through its own site, never the active one.
+    void anotherSitesCameraIsPlayedBackAndRecordedThroughItsSite() {
+        const QString a = addSite("Head office");
+        const QString b = addSite("Depot East");
+        m_sites->setActiveSiteIndex(m_sites->siteIndexById(a));
+        QTRY_VERIFY_WITH_TIMEOUT(!m_dir->camera(b, "cam-front").isEmpty(), 5000);
+        QTRY_VERIFY_WITH_TIMEOUT(m_sites->clientForSite(a)->hasSession(), 5000);
+        const QString key = b + "/cam-front";
+
+        RecordingModel recordings(m_sites);
+        QSignalSpy gap(&recordings, &RecordingModel::playbackGap);
+        recordings.resolvePlayback(key, QDateTime::currentDateTimeUtc().toString(Qt::ISODate));
+        QTRY_COMPARE_WITH_TIMEOUT(gap.count(), 1, 5000);
+        QCOMPARE(gap.first().at(0).toString(), key);
+        const auto playback = [](const QStringList& seen) {
+            return std::any_of(seen.cbegin(), seen.cend(), [](const QString& r) {
+                return r.startsWith("GET /cameras/cam-front/playback");
+            });
+        };
+        QVERIFY(playback(requestsTo(m_servers.at(1))));
+        QVERIFY(!playback(requestsTo(m_servers.at(0))));
+
+        CameraModel cameras(m_sites);
+        cameras.setSiteCameras(m_dir);
+        QCOMPARE(cameras.cameraById(key).value("cameraName").toString(),
+                 QStringLiteral("Depot East Front Door"));
+        QSignalSpy recording(&cameras, &CameraModel::recordingStateChanged);
+        cameras.startRecording(key);
+        QTRY_COMPARE_WITH_TIMEOUT(recording.count(), 1, 5000);
+        QCOMPARE(recording.first().at(0).toString(), key);
+        QVERIFY(recording.first().at(1).toBool());
+        QVERIFY(requestsTo(m_servers.at(1)).contains("POST /cameras/cam-front/recording/start"));
+        QVERIFY(!requestsTo(m_servers.at(0)).contains("POST /cameras/cam-front/recording/start"));
+
+        // Same camera id, two sites: two snapshots.
+        ThumbnailCache thumbnails(m_sites);
+        QVERIFY(thumbnails.thumbnailPath(key) != thumbnails.thumbnailPath("cam-front"));
+        QCOMPARE(thumbnails.thumbnailPath("cam-front"), thumbnails.thumbnailPath(a + "/cam-front"));
     }
 };
 

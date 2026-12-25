@@ -66,15 +66,32 @@ TestCase {
         tryVerify(() => TileLayoutModel.rowCount() === 2);
         compare(TileLayoutModel.siteIds.length, 2);
         tryCompare(label, "visible", true);
-        // The other site's tile names its site and shows live video only.
+        // The other site's tile names its site and keys its camera by site.
         const names = [];
+        let remote = null;
         for (let i = 0; i < 2; i++) {
             const tile = findChild(appUnderTest, "matrixTile_" + TileLayoutModel.tileIdAt(i));
             const stream = findChild(tile, "matrixTileCameraStream");
-            if (stream.liveOnly)
+            if (stream.siteName.length > 0) {
                 names.push(stream.siteName);
+                remote = stream;
+            }
         }
         compare(names, ["Depot East"]);
+        compare(remote.cameraId, "qmltest-site-b/cam-front");
+
+        // It enlarges like any tile, on its own site's camera.
+        const expand = findChild(remote, "expandButton");
+        wait(600); // past the double-click interval of the drop's release
+        mouseClick(expand, expand.width / 2, expand.height / 2);
+        const stack = findChild(appUnderTest, "overlayStack");
+        tryCompare(stack, "depth", 1);
+        compare(stack.currentItem.cameraId, "qmltest-site-b/cam-front");
+        compare(stack.currentItem.cameraName, "Depot Front Door · Depot East");
+        verify(stack.currentItem.borrowedSink !== null, "it borrows the tile's own stream");
+        const minimize = findChild(appUnderTest, "minimizeButton");
+        mouseClick(minimize, minimize.width / 2, minimize.height / 2);
+        tryCompare(stack, "depth", 0);
 
         const warehouse = findChild(appUnderTest, "otherSiteCameraRow_qmltest-site-c_cam-front");
         dragOnto(warehouse, grid, grid.width - 60);

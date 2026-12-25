@@ -5,8 +5,13 @@
 #include "QmlInstance.h"
 #include <QtQml/qqmlregistration.h>
 #include <QObject>
+#include <QPointer>
 #include <QString>
 
+class SiteManager;
+
+// The last picture of each camera, shown while its live video connects.
+// Kept per site and camera: cameraId is a camera key (see CameraKey.h).
 class ThumbnailCache : public QObject {
     Q_OBJECT
     QML_ELEMENT
@@ -15,7 +20,7 @@ public:
   // QML's ThumbnailCache singleton is the instance main() created.
   static ThumbnailCache* create(QQmlEngine*, QJSEngine*) { return QmlInstance<ThumbnailCache>::get(); }
 
-    explicit ThumbnailCache(QObject* parent = nullptr);
+    explicit ThumbnailCache(SiteManager* sites, QObject* parent = nullptr);
 
     Q_INVOKABLE QString thumbnailPath(const QString& cameraId) const;
     Q_INVOKABLE bool hasThumbnail(const QString& cameraId) const;
@@ -26,4 +31,5 @@ signals:
 
 private:
     QString m_dir;
+    QPointer<SiteManager> m_sites;
 };

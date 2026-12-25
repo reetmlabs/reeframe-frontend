@@ -240,6 +240,27 @@ void SiteCameraDirectory::startRestream(const QString& siteId, const QString& ca
     });
 }
 
+void SiteCameraDirectory::setRecording(const QString& siteId, const QString& cameraId, bool on) {
+    const int b = blockIndex(siteId);
+    if (!find(siteId, cameraId) || b < 0 || !m_blocks.at(b).client)
+        return;
+    const QString path =
+        "/cameras/" + cameraId + (on ? QStringLiteral("/recording/start") : QStringLiteral("/recording/stop"));
+    m_blocks.at(b).client->post(path, {}, this, [this, siteId, cameraId, on](QRestReply& reply) {
+        CameraDto* cam = find(siteId, cameraId);
+        if (!reply.isSuccess() || !cam)
+            return;
+        cam->recording = on;
+        for (int r = 0; r < m_rows.size(); ++r) {
+            const Row& row = m_rows.at(r);
+            if (m_blocks.at(row.block).siteId == siteId && row.camera >= 0 &&
+                m_blocks.at(row.block).cameras.at(row.camera).id == cameraId)
+                emit dataChanged(index(r), index(r), {CameraRecordingRole});
+        }
+        emit recordingStateChanged(siteId, cameraId, on);
+    });
+}
+
 void SiteCameraDirectory::stopRestream(const QString& siteId, const QString& cameraId, bool sub) {
     const CameraDto* cam = find(siteId, cameraId);
     const int b = blockIndex(siteId);

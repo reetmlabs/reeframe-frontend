@@ -8,11 +8,13 @@
 #include <QAbstractListModel>
 #include <QList>
 #include <QMetaObject>
+#include <QPointer>
 #include <QTimer>
 #include <QVariantList>
 
 class SiteManager;
 class BackendClient;
+class SiteCameraDirectory;
 
 class CameraModel : public QAbstractListModel {
     Q_OBJECT
@@ -122,6 +124,13 @@ class CameraModel : public QAbstractListModel {
     // One camera of GET /cameras, as served by the node nodeId.
     static CameraDto fromJson(const QJsonObject& obj, const QString& nodeId);
 
+  public:
+    // Another site's camera, named by its camera key (see CameraKey.h), is
+    // reached through directory: startRecording, stopRecording,
+    // startRestream, stopRestream and cameraById take a key, and the
+    // recording and restream signals name that key.
+    void setSiteCameras(SiteCameraDirectory* directory);
+
   private:
     void setLoading(bool v);
     void setAuthRejected(bool v);
@@ -158,4 +167,5 @@ class CameraModel : public QAbstractListModel {
     // Fires every refreshIntervalMs. A tick only refreshes while the active
     // site is Online and signed in.
     QTimer m_refreshTimer;
+    QPointer<SiteCameraDirectory> m_siteCameras;
 };

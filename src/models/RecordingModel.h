@@ -14,6 +14,7 @@
 
 class SiteManager;
 class AuthenticatedRecordingDevice;
+class BackendClient;
 
 class RecordingModel : public QAbstractListModel {
     Q_OBJECT
@@ -43,6 +44,10 @@ class RecordingModel : public QAbstractListModel {
 
     bool loading() const { return m_loading; }
 
+    // Every cameraId here is a camera key (see CameraKey.h): another site's
+    // camera is reached through that site's session, and the key is echoed
+    // back on the signals.
+    //
     // from/to are RFC 3339 timestamps, e.g. "2026-07-20T00:00:00Z". Lists
     // chunks overlapping [from, to), oldest first.
     Q_INVOKABLE void fetchRecordings(const QString& cameraId, const QString& from,
@@ -55,8 +60,10 @@ class RecordingModel : public QAbstractListModel {
     // Lets QMediaPlayer play a Bearer-authenticated recording, since
     // QMediaPlayer::setSource(QUrl) can't attach that header (see
     // AuthenticatedRecordingDevice). mediaPlayer must be a QMediaPlayer (the
-    // QML MediaPlayer element is one); path is a playbackResolved streamUrl.
-    Q_INVOKABLE void attachAuthenticatedPlayback(QObject* mediaPlayer, const QString& path);
+    // QML MediaPlayer element is one); path is a playbackResolved streamUrl
+    // and cameraKey the camera it was resolved for, which names its site.
+    Q_INVOKABLE void attachAuthenticatedPlayback(QObject* mediaPlayer, const QString& path,
+                                                 const QString& cameraKey = {});
 
     // Merges consecutive chunks (gap under gapToleranceSecs) into session
     // ranges, so chunking (an internal recording-safety detail) stays
@@ -113,6 +120,8 @@ class RecordingModel : public QAbstractListModel {
     void dailySummaryFetchFailed(const QString& message);
 
   private:
+    // The client of the key's site; cameraId gets the camera's id there.
+    BackendClient* clientFor(const QString& cameraKey, QString* cameraId) const;
     static RecordingDto fromJson(const QJsonObject& obj);
     static QVariantList parseDailySummary(const QJsonDocument& doc);
     void setLoading(bool v);

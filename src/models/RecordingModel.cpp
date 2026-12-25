@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include "RecordingModel.h"
+#include "CameraKey.h"
 #include "AuthenticatedRecordingDevice.h"
 #include "BackendClient.h"
 #include "SiteManager.h"
@@ -70,14 +71,23 @@ QHash<int, QByteArray> RecordingModel::roleNames() const {
     };
 }
 
+BackendClient* RecordingModel::clientFor(const QString& cameraKey, QString* cameraId) const {
+    const CameraKey::Parts parts = CameraKey::split(cameraKey);
+    if (cameraId)
+        *cameraId = parts.cameraId;
+    return m_siteManager->clientForSite(
+        parts.siteId.isEmpty() ? m_siteManager->activeSiteId() : parts.siteId);
+}
+
 void RecordingModel::fetchRecordings(const QString& cameraId, const QString& from,
                                      const QString& to) {
-    auto* client = m_siteManager->clientForSite(m_siteManager->activeSiteId());
+    QString id;
+    auto* client = clientFor(cameraId, &id);
     if (!client)
         return;
     setLoading(true);
     const QString path = QString("/cameras/%1/recordings?from=%2&to=%3")
-                             .arg(cameraId, QString(QUrl::toPercentEncoding(from)),
+                             .arg(id, QString(QUrl::toPercentEncoding(from)),
                                   QString(QUrl::toPercentEncoding(to)));
     client->get(path, this, [this, cameraId](QRestReply& reply) {
         setLoading(false);
@@ -104,11 +114,12 @@ void RecordingModel::fetchRecordings(const QString& cameraId, const QString& fro
 }
 
 void RecordingModel::resolvePlayback(const QString& cameraId, const QString& at) {
-    auto* client = m_siteManager->clientForSite(m_siteManager->activeSiteId());
+    QString id;
+    auto* client = clientFor(cameraId, &id);
     if (!client)
         return;
     const QString path =
-        QString("/cameras/%1/playback?at=%2").arg(cameraId, QString(QUrl::toPercentEncoding(at)));
+        QString("/cameras/%1/playback?at=%2").arg(id, QString(QUrl::toPercentEncoding(at)));
     client->get(path, this, [this, cameraId, at](QRestReply& reply) {
         const auto doc = reply.readJson();
         if (reply.isSuccess()) {
@@ -142,11 +153,12 @@ void RecordingModel::resolvePlayback(const QString& cameraId, const QString& at)
     });
 }
 
-void RecordingModel::attachAuthenticatedPlayback(QObject* mediaPlayer, const QString& path) {
+void RecordingModel::attachAuthenticatedPlayback(QObject* mediaPlayer, const QString& path,
+                                                 const QString& cameraKey) {
     auto* player = qobject_cast<QMediaPlayer*>(mediaPlayer);
     if (!player)
         return;
-    auto* client = m_siteManager->clientForSite(m_siteManager->activeSiteId());
+    auto* client = clientFor(cameraKey, nullptr);
     if (!client)
         return;
 
@@ -325,11 +337,12 @@ void RecordingModel::fetchRetentionDays() {
 
 void RecordingModel::fetchDailySummary(const QString& cameraId, const QString& from,
                                        const QString& to) {
-    auto* client = m_siteManager->clientForSite(m_siteManager->activeSiteId());
+    QString id;
+    auto* client = clientFor(cameraId, &id);
     if (!client)
         return;
     const QString path = QString("/cameras/%1/recordings/daily-summary?from=%2&to=%3")
-                             .arg(cameraId, QString(QUrl::toPercentEncoding(from)),
+                             .arg(id, QString(QUrl::toPercentEncoding(from)),
                                   QString(QUrl::toPercentEncoding(to)));
     client->get(path, this, [this, cameraId](QRestReply& reply) {
         if (!reply.isSuccess()) {

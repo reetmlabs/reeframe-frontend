@@ -75,11 +75,12 @@ int main(int argc, char* argv[]) {
     app.setWindowIcon(appIcon);
 
     auto* db = new AppDatabase(&app);
-    auto* thumbnailCache = new ThumbnailCache(&app);
     auto* coordinatorManager = new CoordinatorManager(db, &app);
     auto* siteManager = new SiteManager(db, coordinatorManager, &app);
+    auto* thumbnailCache = new ThumbnailCache(siteManager, &app);
     auto* cameraModel = new CameraModel(siteManager, &app);
     auto* siteCameras = new SiteCameraDirectory(siteManager, &app);
+    cameraModel->setSiteCameras(siteCameras);
     auto* matrixProfileModel = new MatrixProfileModel(db, &app);
     auto* tileLayoutModel = new TileLayoutModel(db, &app);
     tileLayoutModel->setSiteNameResolver(

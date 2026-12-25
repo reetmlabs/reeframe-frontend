@@ -46,9 +46,12 @@ class MatrixViewModel : public QIdentityProxyModel {
         // True while a failed restream request waits to be retried.
         AwaitingRestreamRole,
         // The tile's camera belongs to a site other than the active one: it
-        // shows live video only, and its site's name.
+        // names its site.
         OtherSiteRole,
         SiteNameRole,
+        // The camera key (see CameraKey.h) that tiles, recordings, snapshots
+        // and the enlarged view use for the tile's camera.
+        CameraKeyRole,
     };
     Q_ENUM(Role)
 

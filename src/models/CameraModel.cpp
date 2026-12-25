@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include "CameraModel.h"
+#include "CameraKey.h"
+#include "SiteCameraDirectory.h"
 #include "JsonTime.h"
 #include "BackendClient.h"
 #include "LiveViewLogging.h"
@@ -293,7 +295,32 @@ void CameraModel::fetchCamera(const QString& cameraId) {
     });
 }
 
+void CameraModel::setSiteCameras(SiteCameraDirectory* directory) {
+    m_siteCameras = directory;
+    if (!directory)
+        return;
+    const auto key = [this](const QString& siteId, const QString& cameraId) {
+        return CameraKey::make(siteId, cameraId, m_siteManager->activeSiteId());
+    };
+    connect(directory, &SiteCameraDirectory::recordingStateChanged, this,
+            [this, key](const QString& siteId, const QString& cameraId, bool on) {
+                emit recordingStateChanged(key(siteId, cameraId), on);
+            });
+    connect(directory, &SiteCameraDirectory::restreamStateChanged, this,
+            [this, key](const QString& siteId, const QString& cameraId, const QString& url,
+                        bool sub) { emit restreamStateChanged(key(siteId, cameraId), url, sub); });
+    connect(directory, &SiteCameraDirectory::restreamStartFailed, this,
+            [this, key](const QString& siteId, const QString& cameraId, bool sub) {
+                emit restreamStartFailed(key(siteId, cameraId), sub);
+            });
+}
+
 void CameraModel::startRecording(const QString& cameraId) {
+    if (const auto other = CameraKey::split(cameraId); !other.siteId.isEmpty()) {
+        if (m_siteCameras)
+            m_siteCameras->setRecording(other.siteId, other.cameraId, true);
+        return;
+    }
     const CameraDto* cam = findCamera(cameraId);
     if (!cam)
         return;
@@ -308,6 +335,11 @@ void CameraModel::startRecording(const QString& cameraId) {
 }
 
 void CameraModel::stopRecording(const QString& cameraId) {
+    if (const auto other = CameraKey::split(cameraId); !other.siteId.isEmpty()) {
+        if (m_siteCameras)
+            m_siteCameras->setRecording(other.siteId, other.cameraId, false);
+        return;
+    }
     const CameraDto* cam = findCamera(cameraId);
     if (!cam)
         return;
@@ -334,6 +366,11 @@ static QString describeFailure(QRestReply& reply) {
 }
 
 void CameraModel::startRestream(const QString& cameraId, bool sub) {
+    if (const auto other = CameraKey::split(cameraId); !other.siteId.isEmpty()) {
+        if (m_siteCameras)
+            m_siteCameras->startRestream(other.siteId, other.cameraId, sub);
+        return;
+    }
     const CameraDto* cam = findCamera(cameraId);
     if (!cam) {
         qCDebug(lcLiveView) << "restream/start skipped for" << cameraId << ": camera not loaded";
@@ -375,6 +412,11 @@ void CameraModel::startRestream(const QString& cameraId, bool sub) {
 }
 
 void CameraModel::stopRestream(const QString& cameraId, bool sub) {
+    if (const auto other = CameraKey::split(cameraId); !other.siteId.isEmpty()) {
+        if (m_siteCameras)
+            m_siteCameras->stopRestream(other.siteId, other.cameraId, sub);
+        return;
+    }
     const CameraDto* cam = findCamera(cameraId);
     if (!cam)
         return;
@@ -433,6 +475,8 @@ const CameraDto* CameraModel::findCamera(const QString& id) const {
 }
 
 QVariantMap CameraModel::cameraById(const QString& id) const {
+    if (const auto other = CameraKey::split(id); !other.siteId.isEmpty())
+        return m_siteCameras ? m_siteCameras->camera(other.siteId, other.cameraId) : QVariantMap();
     for (const auto& cam : m_cameras) {
         if (cam.id != id)
             continue;

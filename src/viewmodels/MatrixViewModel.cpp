@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include "MatrixViewModel.h"
+#include "CameraKey.h"
 #include "CameraModel.h"
 #include "MultiSiteViewModel.h"
 #include "SiteCameraDirectory.h"
@@ -20,9 +21,8 @@ const QList<int> kCameraRoles = {MatrixViewModel::HasCameraRole,
                                  MatrixViewModel::RestreamUrlRole,
                                  MatrixViewModel::AwaitingRestreamRole,
                                  MatrixViewModel::OtherSiteRole,
-                                 MatrixViewModel::SiteNameRole};
-
-constexpr QChar kKeySeparator(0x1f);
+                                 MatrixViewModel::SiteNameRole,
+                                 MatrixViewModel::CameraKeyRole};
 
 } // namespace
 
@@ -58,17 +58,22 @@ void MatrixViewModel::setCameras(CameraModel* cameras) {
     m_cameras = cameras;
     if (cameras) {
         m_cameraConnections = {
+            // Another site's camera (a key with a site) is handled from
+            // SiteCameraDirectory's own signals below.
             connect(cameras, &CameraModel::restreamStateChanged, this,
                     [this](const QString& cameraId, const QString&, bool sub) {
-                        onRestreamStateChanged(cameraId, sub);
+                        if (CameraKey::split(cameraId).siteId.isEmpty())
+                            onRestreamStateChanged(cameraId, sub);
                     }),
             connect(cameras, &CameraModel::restreamStartFailed, this,
                     [this](const QString& cameraId, bool sub) {
-                        onRestreamStartFailed(cameraId, sub);
+                        if (CameraKey::split(cameraId).siteId.isEmpty())
+                            onRestreamStartFailed(cameraId, sub);
                     }),
             connect(cameras, &CameraModel::recordingStateChanged, this,
                     [this](const QString& cameraId, bool) {
-                        emitCameraRows(cameraId, {CameraRecordingRole});
+                        if (CameraKey::split(cameraId).siteId.isEmpty())
+                            emitCameraRows(cameraId, {CameraRecordingRole});
                     }),
             connect(cameras, &QAbstractItemModel::modelReset, this,
                     &MatrixViewModel::onCamerasReset),
@@ -95,6 +100,10 @@ void MatrixViewModel::setSiteCameras(SiteCameraDirectory* siteCameras) {
             connect(siteCameras, &SiteCameraDirectory::restreamStartFailed, this,
                     [this](const QString& siteId, const QString& cameraId, bool sub) {
                         onRestreamStartFailed(keyFor(siteId, cameraId), sub);
+                    }),
+            connect(siteCameras, &SiteCameraDirectory::recordingStateChanged, this,
+                    [this](const QString& siteId, const QString& cameraId, bool) {
+                        emitCameraRows(keyFor(siteId, cameraId), {CameraRecordingRole});
                     }),
             connect(siteCameras, &SiteCameraDirectory::camerasChanged, this,
                     &MatrixViewModel::onSiteCamerasChanged),
@@ -123,6 +132,8 @@ QVariant MatrixViewModel::data(const QModelIndex& index, int role) const {
         return !cameraId.isEmpty();
     case OtherSiteRole:
         return !cameraId.isEmpty() && isOtherSite(siteId);
+    case CameraKeyRole:
+        return key;
     case AwaitingRestreamRole: {
         const auto it = m_retries.constFind(key);
         return it != m_retries.cend() && it->timer && it->timer->isActive();
@@ -161,6 +172,7 @@ QHash<int, QByteArray> MatrixViewModel::roleNames() const {
     names.insert(AwaitingRestreamRole, "tileAwaitingRestream");
     names.insert(OtherSiteRole, "tileOtherSite");
     names.insert(SiteNameRole, "tileSiteName");
+    names.insert(CameraKeyRole, "tileCameraKey");
     return names;
 }
 
@@ -222,9 +234,13 @@ void MatrixViewModel::closeTile(const QString& tileId) {
 QVariantMap MatrixViewModel::fullScreenParams(const QString& tileId) const {
     const int row = rowOf(tileId);
     const QVariantMap camera = cameraDataOfRow(row);
+    const QString name = camera.value(QStringLiteral("cameraName")).toString();
+    const QString site = camera.value(QStringLiteral("siteName")).toString();
     return {
-        {QStringLiteral("cameraId"), cameraOf(tileId)},
-        {QStringLiteral("cameraName"), camera.value(QStringLiteral("cameraName"))},
+        {QStringLiteral("cameraId"), row < 0 ? QString() : keyOfRow(row)},
+        // Another site's camera names its site, as on its tile.
+        {QStringLiteral("cameraName"),
+         site.isEmpty() ? name : tr("%1 · %2").arg(name, site)},
         {QStringLiteral("subRestreamUrl"), camera.value(QStringLiteral("cameraSubRestreamUrl"))},
         {QStringLiteral("mainRestreamUrl"),
          camera.value(QStringLiteral("cameraMainRestreamUrl")).toString()},
@@ -260,7 +276,7 @@ bool MatrixViewModel::isOtherSite(const QString& siteId) const {
 QString MatrixViewModel::keyFor(const QString& siteId, const QString& cameraId) const {
     if (cameraId.isEmpty() || !isOtherSite(siteId))
         return cameraId;
-    return siteId + kKeySeparator + cameraId;
+    return CameraKey::make(siteId, cameraId, m_tileLayout->activeSiteId());
 }
 
 QString MatrixViewModel::keyOfRow(int row) const {

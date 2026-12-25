@@ -24,6 +24,8 @@ Item {
     // instead of pushing another view over this one.
     signal viewRecordingsRequested(string cameraId, string cameraName)
 
+    // A camera key: another site's camera is "site/camera" and every call
+    // below reaches it through that site's session.
     property string cameraId: ""
     property string cameraName: ""
     property string subRestreamUrl: ""
@@ -158,7 +160,7 @@ Item {
             playbackPlayer.stop()
             // streamUrl is a Bearer-authenticated backend path, not a
             // directly-playable URL. See RecordingModel::attachAuthenticatedPlayback().
-            RecordingModel.attachAuthenticatedPlayback(playbackPlayer, streamUrl)
+            RecordingModel.attachAuthenticatedPlayback(playbackPlayer, streamUrl, root.cameraId)
         }
         function onPlaybackGap(camId, nearestBefore, nearestAfter, at) {
             if (camId !== root.cameraId || at !== root._lastRequestedInstant) return

@@ -312,6 +312,7 @@ Item {
                 required property string tileSiteId
                 required property bool tileOtherSite
                 required property string tileSiteName
+                required property string tileCameraKey
 
                 /* Committed (model) position */
                 readonly property real baseX: (tileCol / 8) * gridArea.width
@@ -422,16 +423,15 @@ Item {
                     visible: tile.tileHasCamera
                     // tileCameraId is TileLayoutModel's own record, so it stays
                     // set while CameraModel is still loading the camera's data.
-                    // Camera ids repeat across sites, so another site's tile
-                    // keeps its video and snapshots under site and camera.
-                    cameraId: tile.tileOtherSite ? tile.tileSiteId + "/" + tile.tileCameraId
-                                                 : tile.tileCameraId
+                    // Camera ids repeat across sites: the key names another
+                    // site's camera with its site, for video, snapshots,
+                    // recordings and the enlarged view.
+                    cameraId: tile.tileCameraKey
                     cameraName: tile.tileCameraName
                     cameraLocation: tile.tileCameraLocation
                     restreamUrl: tile.tileRestreamUrl
                     isRecording: tile.tileCameraRecording
                     awaitingRestream: tile.tileAwaitingRestream
-                    liveOnly: tile.tileOtherSite
                     siteName: tile.tileOtherSite ? tile.tileSiteName : ""
                     onLiveStreamStalled: tiles.restartStream(tile.tileId)
                     onOpenFullScreen: root.requestFullScreen(tiles.fullScreenParams(tile.tileId))
