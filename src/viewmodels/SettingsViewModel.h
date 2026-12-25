@@ -4,6 +4,7 @@
 #pragma once
 #include <QObject>
 #include <QPointer>
+#include <QVariantList>
 #include <QtQml/qqmlregistration.h>
 
 class OverlayPrefs;
@@ -38,6 +39,9 @@ class SettingsViewModel : public QObject {
     Q_PROPERTY(double bgOpacity MEMBER m_bgOpacity NOTIFY bgOpacityChanged)
     Q_PROPERTY(bool headerShowClose MEMBER m_headerShowClose NOTIFY headerShowCloseChanged)
     Q_PROPERTY(bool headerShowExpand MEMBER m_headerShowExpand NOTIFY headerShowExpandChanged)
+    Q_PROPERTY(QString siteBadge MEMBER m_siteBadge NOTIFY siteBadgeChanged)
+    // The Site badge on tiles choices: [{value, label}].
+    Q_PROPERTY(QVariantList siteBadgeOptions READ siteBadgeOptions CONSTANT)
 
   public:
     explicit SettingsViewModel(QObject* parent = nullptr);
@@ -48,6 +52,7 @@ class SettingsViewModel : public QObject {
 
     QString textColor() const { return m_textColor; }
     void setTextColor(const QString& color);
+    QVariantList siteBadgeOptions() const;
 
     // Copies the draft into prefs, which saves it.
     Q_INVOKABLE void apply();
@@ -74,6 +79,7 @@ class SettingsViewModel : public QObject {
     void bgOpacityChanged();
     void headerShowCloseChanged();
     void headerShowExpandChanged();
+    void siteBadgeChanged();
 
   private:
     QPointer<OverlayPrefs> m_prefs;
@@ -85,4 +91,5 @@ class SettingsViewModel : public QObject {
     double m_bgOpacity = 0.55;
     bool m_headerShowClose = true;
     bool m_headerShowExpand = true;
+    QString m_siteBadge = QStringLiteral("auto");
 };

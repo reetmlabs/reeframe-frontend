@@ -24,6 +24,9 @@ OverlayPrefs::OverlayPrefs(AppDatabase* db, QObject* parent) : QObject(parent), 
     m_bgOpacity = load("overlay.bg_opacity", "0.55").toDouble();
     m_headerShowClose = load("header.show_close", "true") == "true";
     m_headerShowExpand = load("header.show_expand", "true") == "true";
+    m_siteBadge = load("live.site_badge", "auto");
+    if (m_siteBadge != "always" && m_siteBadge != "never")
+        m_siteBadge = QStringLiteral("auto");
     // Defaults below only apply on first launch; any stored value always wins after that.
     m_cameraPanelOpen = load("cameraPanel.open", "true") == "true";
     m_recordingsPanelOpen = load("recordingsPanel.open", "false") == "true";
@@ -186,6 +189,16 @@ void OverlayPrefs::setHeaderShowExpand(bool v) {
     m_headerShowExpand = v;
     save("header.show_expand", v ? "true" : "false");
     emit headerShowExpandChanged();
+}
+
+void OverlayPrefs::setSiteBadge(const QString& mode) {
+    const QString clean =
+        mode == QLatin1String("always") || mode == QLatin1String("never") ? mode : QStringLiteral("auto");
+    if (m_siteBadge == clean)
+        return;
+    m_siteBadge = clean;
+    save("live.site_badge", clean);
+    emit siteBadgeChanged();
 }
 
 void OverlayPrefs::setCameraPanelOpen(bool v) {

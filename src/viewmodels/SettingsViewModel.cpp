@@ -12,7 +12,8 @@ namespace {
 constexpr const char* kDraftFields[] = {
     "slotTl",   "slotTc",   "slotTr",   "slotBl",    "slotBc",          "slotBr",
     "customTl", "customTc", "customTr", "customBl",  "customBc",        "customBr",
-    "fontSize", "textColor", "bgOpacity", "headerShowClose", "headerShowExpand"};
+    "fontSize", "textColor", "bgOpacity", "headerShowClose", "headerShowExpand",
+    "siteBadge"};
 
 } // namespace
 
@@ -31,6 +32,12 @@ void SettingsViewModel::setTextColor(const QString& color) {
     if (hex.match(color).hasMatch())
         m_textColor = color;
     emit textColorChanged();
+}
+
+QVariantList SettingsViewModel::siteBadgeOptions() const {
+    return {QVariantMap{{"value", "auto"}, {"label", tr("Auto, when the layout mixes sites")}},
+            QVariantMap{{"value", "always"}, {"label", tr("Always")}},
+            QVariantMap{{"value", "never"}, {"label", tr("Never")}}};
 }
 
 void SettingsViewModel::apply() {

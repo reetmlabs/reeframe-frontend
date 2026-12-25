@@ -299,6 +299,7 @@ Item {
                 siteCameras: SiteCameras
                 multiSite: MultiSite
                 siteFacts: SiteFacts
+                siteBadgeMode: OverlayPrefs.siteBadge
             }
 
             delegate: Item {

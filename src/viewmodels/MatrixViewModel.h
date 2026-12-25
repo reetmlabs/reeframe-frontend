@@ -36,6 +36,10 @@ class MatrixViewModel : public QIdentityProxyModel {
                    multiSiteChanged)
     // Site badges and time zones of the tiles' sites.
     Q_PROPERTY(SiteFacts* siteFacts READ siteFacts WRITE setSiteFacts NOTIFY siteFactsChanged)
+    // When tiles show the badge: "auto" (while the layout mixes sites),
+    // "always" or "never".
+    Q_PROPERTY(QString siteBadgeMode READ siteBadgeMode WRITE setSiteBadgeMode NOTIFY
+                   siteBadgeModeChanged)
 
   public:
     // Added to TileLayoutModel's roles (tileId, tileCol, ..., tileCameraId).
@@ -77,6 +81,8 @@ class MatrixViewModel : public QIdentityProxyModel {
     void setSiteCameras(SiteCameraDirectory* siteCameras);
     SiteFacts* siteFacts() const { return m_siteFacts; }
     void setSiteFacts(SiteFacts* facts);
+    QString siteBadgeMode() const { return m_siteBadgeMode; }
+    void setSiteBadgeMode(const QString& mode);
     MultiSiteViewModel* multiSite() const { return m_multiSite; }
     void setMultiSite(MultiSiteViewModel* multiSite) {
         m_multiSite = multiSite;
@@ -111,6 +117,7 @@ class MatrixViewModel : public QIdentityProxyModel {
     void camerasChanged();
     void multiSiteChanged();
     void siteFactsChanged();
+    void siteBadgeModeChanged();
 
   protected:
     // Starts or stops a camera's sub restream through CameraModel. Unit
@@ -160,6 +167,7 @@ class MatrixViewModel : public QIdentityProxyModel {
     QPointer<MultiSiteViewModel> m_multiSite;
     QPointer<SiteFacts> m_siteFacts;
     bool m_mixed = false;
+    QString m_siteBadgeMode = QStringLiteral("auto");
     QList<QMetaObject::Connection> m_cameraConnections;
     QList<QMetaObject::Connection> m_siteCameraConnections;
     QHash<QString, Retry> m_retries;

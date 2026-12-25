@@ -34,6 +34,9 @@ class OverlayPrefs : public QObject {
                    headerShowCloseChanged)
     Q_PROPERTY(bool headerShowExpand READ headerShowExpand WRITE setHeaderShowExpand NOTIFY
                    headerShowExpandChanged)
+    // Site badge on tiles: "auto" (only while the layout mixes sites),
+    // "always" or "never".
+    Q_PROPERTY(QString siteBadge READ siteBadge WRITE setSiteBadge NOTIFY siteBadgeChanged)
     Q_PROPERTY(QStringList excludedCameras READ excludedCameras NOTIFY excludedCamerasChanged)
     Q_PROPERTY(bool cameraPanelOpen READ cameraPanelOpen WRITE setCameraPanelOpen NOTIFY
                    cameraPanelOpenChanged)
@@ -69,6 +72,8 @@ class OverlayPrefs : public QObject {
     double bgOpacity() const { return m_bgOpacity; }
     bool headerShowClose() const { return m_headerShowClose; }
     bool headerShowExpand() const { return m_headerShowExpand; }
+    QString siteBadge() const { return m_siteBadge; }
+    void setSiteBadge(const QString& mode);
     QStringList excludedCameras() const { return m_excludedCameras; }
     bool cameraPanelOpen() const { return m_cameraPanelOpen; }
     bool recordingsPanelOpen() const { return m_recordingsPanelOpen; }
@@ -117,6 +122,7 @@ class OverlayPrefs : public QObject {
     void bgOpacityChanged();
     void headerShowCloseChanged();
     void headerShowExpandChanged();
+    void siteBadgeChanged();
     void excludedCamerasChanged();
     void cameraPanelOpenChanged();
     void recordingsPanelOpenChanged();
@@ -138,6 +144,7 @@ class OverlayPrefs : public QObject {
     double m_bgOpacity = 0.55;
     bool m_headerShowClose = true;
     bool m_headerShowExpand = true;
+    QString m_siteBadge = QStringLiteral("auto");
     bool m_cameraPanelOpen = false;
     bool m_recordingsPanelOpen = false;
     bool m_timelineOpen = true;

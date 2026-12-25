@@ -158,7 +158,9 @@ QVariant MatrixViewModel::data(const QModelIndex& index, int role) const {
     case SiteColorRole:
         return m_siteFacts ? m_siteFacts->color(tileSite(siteId)) : QColor();
     case ShowSiteBadgeRole:
-        return !cameraId.isEmpty() && m_tileLayout && m_tileLayout->siteIds().size() > 1;
+        return !cameraId.isEmpty() && m_siteBadgeMode != QLatin1String("never") &&
+               (m_siteBadgeMode == QLatin1String("always") ||
+                (m_tileLayout && m_tileLayout->siteIds().size() > 1));
     case TimeZoneRole:
         return m_siteFacts ? m_siteFacts->otherTimeZone(tileSite(siteId)) : QString();
     case SiteSignedOutRole:
@@ -364,6 +366,14 @@ void MatrixViewModel::emitSiteStates() {
 
 QString MatrixViewModel::tileSite(const QString& siteId) const {
     return siteId.isEmpty() && m_tileLayout ? m_tileLayout->activeSiteId() : siteId;
+}
+
+void MatrixViewModel::setSiteBadgeMode(const QString& mode) {
+    if (m_siteBadgeMode == mode)
+        return;
+    m_siteBadgeMode = mode;
+    emitSiteStates();
+    emit siteBadgeModeChanged();
 }
 
 void MatrixViewModel::setSiteFacts(SiteFacts* facts) {

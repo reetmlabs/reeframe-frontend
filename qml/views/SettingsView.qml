@@ -206,6 +206,29 @@ Item {
                         onToggled: (v) => vm.headerShowExpand = v
                     }
                 }
+
+                Row {
+                    width: parent.width
+                    spacing: Theme.spaceM
+
+                    Text {
+                        width: 200
+                        text: qsTr("Site badge on tiles")
+                        font.pixelSize: Theme.fontS
+                        color: Theme.textPrimary
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
+
+                    SettingCombo {
+                        objectName: "siteBadgeCombo"
+                        width: Theme.scale * 240
+                        Accessible.name: qsTr("Site badge on tiles")
+                        anchors.verticalCenter: parent.verticalCenter
+                        options: vm.siteBadgeOptions
+                        boundValue: vm.siteBadge
+                        onValueSelected: (value) => vm.siteBadge = value
+                    }
+                }
             }
 
             /* ═══════════ Overlay tab ═══════════ */

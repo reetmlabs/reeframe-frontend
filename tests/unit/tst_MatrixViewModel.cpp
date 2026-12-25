@@ -234,6 +234,31 @@ class TestMatrixViewModel : public QObject {
         m_vm->setSiteCameras(nullptr);
     }
 
+    // Settings > Live > Site badge on tiles: Auto shows it only while the
+    // layout mixes sites, Always on every tile with a camera, Never on none.
+    void theSiteBadgeFollowsTheSetting() {
+        SiteCameraDirectory directory(m_sites);
+        directory.insertTestCamera("other-site", "Depot East", "cam-front", "Depot Front Door");
+        m_vm->setSiteCameras(&directory);
+        m_vm->dropOnGrid("cam-front", 0, 0, 800, 100);
+        const auto shown = [this](int row) {
+            return m_vm->index(row, 0).data(MatrixViewModel::ShowSiteBadgeRole).toBool();
+        };
+        QCOMPARE(m_vm->siteBadgeMode(), QStringLiteral("auto"));
+        QCOMPARE(shown(0), false);
+        m_vm->setSiteBadgeMode("always");
+        QCOMPARE(shown(0), true);
+        m_vm->setSiteBadgeMode("auto");
+        m_vm->dropOnGrid("cam-front", 400, 0, 800, 100, "other-site");
+        QCOMPARE(shown(0), true);
+        QCOMPARE(shown(1), true);
+        m_vm->setSiteBadgeMode("never");
+        QCOMPARE(shown(0), false);
+        QCOMPARE(shown(1), false);
+        m_vm->setSiteBadgeMode("auto");
+        m_vm->setSiteCameras(nullptr);
+    }
+
     void aThirdSiteIsRefusedInlineInDirectMode() {
         MultiSiteViewModel multiSite(m_sites, m_coordinators);
         multiSite.followLayout(m_layout);
