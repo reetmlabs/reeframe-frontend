@@ -88,6 +88,8 @@ class SiteCameraDirectory : public QAbstractListModel {
         QPointer<BackendClient> client;
         QList<QMetaObject::Connection> connections;
         bool wasDown = false;
+        // Added by insertTestCamera, kept across syncs.
+        bool forTest = false;
     };
     struct Row {
         int block = 0;

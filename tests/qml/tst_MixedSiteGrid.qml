@@ -1,0 +1,86 @@
+// SPDX-FileCopyrightText: 2026 Reeframe contributors
+// SPDX-License-Identifier: Apache-2.0
+
+import QtQuick
+import QtTest
+import Reeframe
+
+// A grid that mixes sites, in the whole app: cameras of other sites are
+// dragged from the camera panel's Other sites list like the active site's.
+// Two sites that don't report Pro run under the "for testing only" label;
+// a third site's camera is refused inline (direct mode).
+TestCase {
+    id: testCase
+    name: "MixedSiteGrid"
+    width: 1280
+    height: 800
+    visible: true
+    when: windowShown
+
+    App {
+        id: appUnderTest
+        anchors.fill: parent
+    }
+
+    function initTestCase() {
+        CoordinatorManager.removeAll();
+        OverlayPrefs.cameraPanelOpen = true;
+        CameraModel.insertTestCamera("qmltest-mix-lobby", "Lobby");
+        SiteCameras.insertTestCamera("qmltest-site-b", "Depot East", "cam-front", "Depot Front Door");
+        SiteCameras.insertTestCamera("qmltest-site-c", "Warehouse", "cam-front", "Warehouse Front Door");
+        wait(50);
+    }
+
+    function cleanupTestCase() {
+        SiteCameras.clearTestCameras();
+        MultiSite.dismissNotice();
+    }
+
+    function dragOnto(sourceItem, targetItem, dx) {
+        const start = testCase.mapFromItem(sourceItem, sourceItem.width / 2, sourceItem.height / 2);
+        const end = testCase.mapFromItem(targetItem, dx, targetItem.height / 2);
+        mousePress(testCase, start.x, start.y);
+        const steps = 8;
+        for (let i = 1; i <= steps; i++) {
+            mouseMove(testCase, start.x + (end.x - start.x) * (i / steps),
+                      start.y + (end.y - start.y) * (i / steps));
+            wait(10);
+        }
+        mouseRelease(testCase, end.x, end.y);
+    }
+
+    function test_twoSitesRunUnderTheLabelAndAThirdIsRefused() {
+        TileLayoutModel.activeSiteId = "qmltest-mix-" + Date.now();
+        const grid = findChild(appUnderTest, "matrixGridArea");
+        const list = findChild(appUnderTest, "otherSitesCameraList");
+        tryCompare(list, "visible", true);
+
+        dragOnto(findChild(appUnderTest, "cameraRow_qmltest-mix-lobby"), grid, 60);
+        tryVerify(() => TileLayoutModel.rowCount() === 1);
+        const label = findChild(appUnderTest, "mixedGridLabel");
+        compare(label.visible, false);
+
+        const depot = findChild(appUnderTest, "otherSiteCameraRow_qmltest-site-b_cam-front");
+        verify(depot !== null, "the other site's camera is listed");
+        dragOnto(depot, grid, grid.width / 2);
+        tryVerify(() => TileLayoutModel.rowCount() === 2);
+        compare(TileLayoutModel.siteIds.length, 2);
+        tryCompare(label, "visible", true);
+        // The other site's tile names its site and shows live video only.
+        const names = [];
+        for (let i = 0; i < 2; i++) {
+            const tile = findChild(appUnderTest, "matrixTile_" + TileLayoutModel.tileIdAt(i));
+            const stream = findChild(tile, "matrixTileCameraStream");
+            if (stream.liveOnly)
+                names.push(stream.siteName);
+        }
+        compare(names, ["Depot East"]);
+
+        const warehouse = findChild(appUnderTest, "otherSiteCameraRow_qmltest-site-c_cam-front");
+        dragOnto(warehouse, grid, grid.width - 60);
+        const notice = findChild(appUnderTest, "mixedGridNotice");
+        tryCompare(notice, "visible", true);
+        verify(notice.text.indexOf("Reeframe Pro") >= 0);
+        compare(TileLayoutModel.rowCount(), 2);
+    }
+}

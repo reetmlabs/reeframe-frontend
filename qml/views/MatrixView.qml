@@ -183,6 +183,13 @@ Item {
         }
     }
 
+    /* ----- Mixed grid: the testing label and the inline refusal ----- */
+    MixedGridBand {
+        id: mixedGridBand
+        objectName: "mixedGridBand"
+        anchors { left: parent.left; right: parent.right; top: header.bottom }
+    }
+
     /* ----- Grid ----- */
     Item {
         id: gridArea
@@ -190,7 +197,7 @@ Item {
         Accessible.role: Accessible.Grouping
         Accessible.name: qsTr("Camera matrix")
         clip: true
-        anchors { left: parent.left; right: parent.right; top: header.bottom; bottom: parent.bottom }
+        anchors { left: parent.left; right: parent.right; top: mixedGridBand.bottom; bottom: parent.bottom }
 
         // Target row height a lightly-occupied grid settles on. Keeps rows a
         // sane size on a short window instead of always cramming into at
@@ -273,7 +280,7 @@ Item {
                 // correctly right up to the drop). DragSession is the
                 // reliable channel; see DragSession.qml.
                 tiles.dropOnGrid(DragSession.cameraId, drop.x, drop.y,
-                                 gridArea.width, gridArea.rowHeight)
+                                 gridArea.width, gridArea.rowHeight, DragSession.siteId)
             }
         }
 
@@ -302,6 +309,9 @@ Item {
                 required property bool tileCameraRecording
                 required property string tileRestreamUrl
                 required property bool tileAwaitingRestream
+                required property string tileSiteId
+                required property bool tileOtherSite
+                required property string tileSiteName
 
                 /* Committed (model) position */
                 readonly property real baseX: (tileCol / 8) * gridArea.width
@@ -354,7 +364,7 @@ Item {
                 readonly property bool resizeActive: rightHandle.pressed || bottomHandle.pressed
                     || cornerHandle.pressed
 
-                readonly property bool isSelected: tile.tileHasCamera
+                readonly property bool isSelected: tile.tileHasCamera && !tile.tileOtherSite
                     && tile.tileCameraId === root.selectedCameraId
 
                 opacity: dragHandler.active ? 0.82 : 1.0
@@ -385,7 +395,8 @@ Item {
                    drag handler: it only commits below dragHandler's own
                    move threshold, so a real drag never also selects. */
                 TapHandler {
-                    enabled: tile.tileHasCamera
+                    // The camera list and recordings follow the active site.
+                    enabled: tile.tileHasCamera && !tile.tileOtherSite
                     onTapped: root.cameraTileSelected(tile.tileCameraId, tile.tileCameraName)
                 }
 
@@ -400,7 +411,7 @@ Item {
                     onDropped: (drop) => {
                         // See gridDropArea's onDropped above for why this
                         // reads DragSession instead of drop.getDataAsString.
-                        tiles.dropOnTile(tile.tileId, DragSession.cameraId)
+                        tiles.dropOnTile(tile.tileId, DragSession.cameraId, DragSession.siteId)
                     }
                 }
 
@@ -411,12 +422,17 @@ Item {
                     visible: tile.tileHasCamera
                     // tileCameraId is TileLayoutModel's own record, so it stays
                     // set while CameraModel is still loading the camera's data.
-                    cameraId: tile.tileCameraId
+                    // Camera ids repeat across sites, so another site's tile
+                    // keeps its video and snapshots under site and camera.
+                    cameraId: tile.tileOtherSite ? tile.tileSiteId + "/" + tile.tileCameraId
+                                                 : tile.tileCameraId
                     cameraName: tile.tileCameraName
                     cameraLocation: tile.tileCameraLocation
                     restreamUrl: tile.tileRestreamUrl
                     isRecording: tile.tileCameraRecording
                     awaitingRestream: tile.tileAwaitingRestream
+                    liveOnly: tile.tileOtherSite
+                    siteName: tile.tileOtherSite ? tile.tileSiteName : ""
                     onLiveStreamStalled: tiles.restartStream(tile.tileId)
                     onOpenFullScreen: root.requestFullScreen(tiles.fullScreenParams(tile.tileId))
                     onCloseRequested: tiles.closeTile(tile.tileId)
@@ -442,7 +458,7 @@ Item {
                     color: "transparent"
                     visible: tileDropArea.containsDrag
                     border.width: 2
-                    border.color: TileLayoutModel.hasCameraAssigned(DragSession.cameraId)
+                    border.color: TileLayoutModel.hasCameraAssigned(DragSession.cameraId, DragSession.siteId)
                         ? Theme.error : Theme.accent
                 }
 
@@ -643,7 +659,7 @@ Item {
             color: "transparent"
             visible: gridDropArea.containsDrag
             border.width: 2
-            border.color: TileLayoutModel.hasCameraAssigned(DragSession.cameraId)
+            border.color: TileLayoutModel.hasCameraAssigned(DragSession.cameraId, DragSession.siteId)
                 ? Theme.error : Theme.accent
         }
     }

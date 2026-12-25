@@ -158,7 +158,7 @@ Item {
         // MatrixView.qml's DropArea handlers enforce this on the drop side;
         // this mirrors it as drag feedback.
         readonly property bool blocked: DragSession.active
-            && TileLayoutModel.hasCameraAssigned(DragSession.cameraId)
+            && TileLayoutModel.hasCameraAssigned(DragSession.cameraId, DragSession.siteId)
 
         /* Drag.keys is still used for DropArea matching/highlighting
            (containsDrag), but the actual payload is read from DragSession

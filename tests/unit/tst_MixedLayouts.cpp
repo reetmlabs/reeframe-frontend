@@ -81,6 +81,18 @@ class TestMixedLayouts : public QObject {
         QVERIFY(!onB.contains(own));
     }
 
+    void aSiteOpensItsOwnLayoutNotOnlyAMixedOne() {
+        m_layout->assignCamera(m_layout->addTile(), "cam-front");
+        m_layout->assignCamera(m_layout->addTile(), "cam-yard", "site-b");
+        const QString mixed = m_layout->activeProfileId();
+        m_layout->setActiveProfileId({});
+        m_layout->setActiveSiteId("site-b");
+        // site-b has no layout of its own yet: it gets one.
+        QVERIFY(m_layout->activeProfileId() != mixed);
+        QCOMPARE(m_layout->profileName(m_layout->activeProfileId()), QStringLiteral("Default"));
+        QVERIFY(m_layout->profileIds().contains(mixed));
+    }
+
     void reassigningATileReplacesItsCameraAndSite() {
         const QString tile = m_layout->addTile();
         m_layout->assignCamera(tile, "cam-front");

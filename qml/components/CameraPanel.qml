@@ -275,7 +275,7 @@ Rectangle {
                 clip: true
                 anchors {
                     left: parent.left; right: parent.right
-                    top: searchBar.bottom; bottom: selectionToolbar.top
+                    top: searchBar.bottom; bottom: otherSites.top
                     topMargin: Theme.spaceXs
                 }
 
@@ -332,6 +332,7 @@ Rectangle {
                             // the App.qml ghost snapshots them synchronously off that
                             // change, so setting active first would hand it stale values.
                             if (active) {
+                                DragSession.siteId = ""
                                 DragSession.cameraId = row.cameraId
                                 DragSession.cameraName = row.cameraName
                             }
@@ -535,6 +536,16 @@ Rectangle {
 
                     Behavior on color { ColorAnimation { duration: Theme.durationFast } }
                 }
+            }
+
+            // The other sites' cameras, grouped by site, at most about half
+            // of the panel so the active site's list stays usable.
+            OtherSitesCameraList {
+                id: otherSites
+                visible: SiteCameras.hasOtherSites
+                filterText: searchBar.text
+                height: visible ? Math.min(implicitHeight, parent.height * 0.45) : 0
+                anchors { left: parent.left; right: parent.right; bottom: selectionToolbar.top }
             }
 
             Column {

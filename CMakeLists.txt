@@ -145,6 +145,7 @@ qt_add_qml_module(reeframe-fe-core
         qml/components/DateRangeCalendar.qml
         qml/components/TimelineBar.qml
         qml/components/MixedGridBand.qml
+        qml/components/OtherSitesCameraList.qml
         qml/components/CameraTileOverlay.qml
         qml/components/CameraTileHeader.qml
         qml/components/HoverButton.qml

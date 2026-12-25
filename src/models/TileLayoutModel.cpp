@@ -81,11 +81,13 @@ void TileLayoutModel::setActiveSiteId(const QString& id) {
     if (!m_activeProfileId.isEmpty() && !profileIds().contains(m_activeProfileId))
         m_activeProfileId.clear();
     if (!m_activeSiteId.isEmpty()) {
-        const QStringList ids = profileIds();
-        if (ids.isEmpty()) {
+        // A site opens one of its own layouts, never only another site's
+        // mixed one; a site without any gets its own Default.
+        const auto own = m_db->loadTileProfilesForSite(m_activeSiteId);
+        if (own.isEmpty()) {
             m_activeProfileId = createProfile("Default");
         } else if (m_activeProfileId.isEmpty()) {
-            m_activeProfileId = ids.first();
+            m_activeProfileId = own.first().id;
         }
     }
     loadTiles();

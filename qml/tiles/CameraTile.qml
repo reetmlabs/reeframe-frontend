@@ -17,6 +17,11 @@ Item {
     // A restream request for this tile is pending a retry, so an empty
     // restreamUrl still reads as "Connecting…" rather than "No live view".
     property bool awaitingRestream: false
+    // A camera of a site other than the active one: live video only, with
+    // its site named on the tile. Recordings and the enlarged view work on
+    // the active site's cameras.
+    property bool liveOnly: false
+    property string siteName: ""
 
     signal openFullScreen(string cameraId)
     // The live stream stopped delivering frames or failed, so its restream
@@ -52,10 +57,10 @@ Item {
     // stays live instead of following along.
     readonly property bool _inScope: TimelineController.scopeCameraId.length === 0
                                      || TimelineController.scopeCameraId === root.cameraId
-    readonly property bool _showingLive: TimelineController.isLive || !root._inScope
+    readonly property bool _showingLive: TimelineController.isLive || !root._inScope || root.liveOnly
 
     function startPlaybackAt(instant) {
-        if (root.cameraId.length === 0)
+        if (root.cameraId.length === 0 || root.liveOnly)
             return
         root.playbackState = "resolving"
         root._lastRequestedInstant = instant
@@ -353,12 +358,14 @@ Item {
     CameraTileHeader {
         id: header
         anchors { left: parent.left; right: parent.right; top: parent.top }
-        cameraName: root.cameraName
+        // Another site's camera names its site.
+        cameraName: root.siteName.length > 0 ? qsTr("%1 · %2").arg(root.cameraName).arg(root.siteName)
+                                             : root.cameraName
         connectionState: root.connectionState
         backendReachable: SiteManager.activeSiteStatus === 2
         isRecording: root.isRecording
         showClose: OverlayPrefs.headerShowClose
-        showExpand: OverlayPrefs.headerShowExpand
+        showExpand: OverlayPrefs.headerShowExpand && !root.liveOnly
         onExpandClicked: root.openFullScreen(root.cameraId)
         onCloseClicked: root.closeRequested(root.cameraId)
     }
@@ -392,6 +399,7 @@ Item {
 
     /* ----- Double-click → full-screen ----- */
     TapHandler {
+        enabled: !root.liveOnly
         onDoubleTapped: root.openFullScreen(root.cameraId)
     }
 }

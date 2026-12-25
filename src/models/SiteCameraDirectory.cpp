@@ -143,14 +143,21 @@ void SiteCameraDirectory::sync() {
         next.append(block);
         toFetch.append(siteId);
     }
+    for (const Block& block : std::as_const(m_blocks))
+        if (block.forTest)
+            next.append(block);
     for (const Block& gone : std::as_const(m_blocks))
         for (const auto& c : gone.connections)
             disconnect(c);
-    const bool changedCount = next.size() != m_blocks.size();
+    // A status change of any site lands here too: rebuild only when the
+    // listed sites changed.
+    bool sameSites = next.size() == m_blocks.size();
+    for (int i = 0; sameSites && i < next.size(); ++i)
+        sameSites = next.at(i).siteId == m_blocks.at(i).siteId &&
+                    next.at(i).name == m_blocks.at(i).name;
     m_blocks = std::move(next);
-    rebuildRows();
-    if (changedCount)
-        emit countChanged();
+    if (!sameSites)
+        rebuildRows();
     for (const QString& siteId : std::as_const(toFetch))
         fetch(siteId);
 }
@@ -303,6 +310,7 @@ void SiteCameraDirectory::insertTestCamera(const QString& siteId, const QString&
         Block block;
         block.siteId = siteId;
         block.name = siteName;
+        block.forTest = true;
         m_blocks.append(block);
         b = m_blocks.size() - 1;
     }
