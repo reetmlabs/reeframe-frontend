@@ -76,6 +76,12 @@ AreaLayout {
         onRequestFullScreen: (params) => root.openFullCameraView(params)
     }
 
+    MixedGridBand {
+        objectName: "mixedGridBand"
+        anchors { left: matrixView.left; right: matrixView.right; top: matrixView.top }
+        z: 1
+    }
+
     StackView {
         id: stack
         objectName: "overlayStack"

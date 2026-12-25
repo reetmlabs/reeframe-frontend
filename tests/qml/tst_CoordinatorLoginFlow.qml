@@ -34,34 +34,59 @@ TestCase {
         wait(50);
 
         const row = findChild(view, "coordinatorRow_" + url);
-        verify(row !== null, "coordinator row not found right after addConnection");
+        verify(row !== null, "endpoint row not found right after addConnection");
+        compare(row.active, true);
+        // The page's client must already be a real CoordinatorClient.
+        verify(view.client !== null, "the page's client was null right after addConnection");
 
-        // The case this guards: row.client must already be a real
-        // CoordinatorClient the instant the row exists, not null.
-        verify(row.client !== null,
-               "row.client was null right after addConnection — the delegate " +
-               "captured clientFor(url) before CoordinatorManager created the client");
-
-        const signInBtn = findChild(view, "coordinatorSignInButton_" + url);
-        verify(signInBtn !== null, "sign-in button not found");
+        const signInBtn = findChild(view, "coordinatorSignInButton");
+        verify(signInBtn !== null && signInBtn.visible, "sign-in button not found");
         mouseClick(signInBtn);
 
         const loginDialog = findChild(view, "coordinatorLoginDialog");
         verify(loginDialog !== null, "login dialog not found");
         tryCompare(loginDialog, "opened", true);
         verify(loginDialog.client !== null,
-               "loginDialog.client was null — signIn() would have been a silent no-op");
+               "loginDialog.client was null, so signIn() would have been a silent no-op");
 
         loginDialog.client.restoreSession("bob", "faketoken", "fakerefresh");
 
-        // Reactive without recreating the view/row: hasSession flips and the
-        // label updates on the same delegate instance.
-        tryCompare(row, "hasSession", true);
-        const sessionLabel = findChild(view, "coordinatorRowSessionLabel_" + url);
-        verify(sessionLabel !== null, "session label not found");
+        const sessionLabel = findChild(view, "coordinatorSessionLabel");
         tryCompare(sessionLabel, "text", qsTr("Signed in as %1").arg("bob"));
-
-        // CoordinatorLoginDialog.onSessionChanged closes the popup on success.
+        tryCompare(signInBtn, "text", qsTr("Sign out"));
         tryCompare(loginDialog, "opened", false);
+    }
+
+    function test_theDeploymentOffersEndpointsAndTheModeSwitches() {
+        const url = "https://coord-" + Date.now() + ".test";
+        CoordinatorManager.addConnection(url);
+        wait(50);
+        compare(findChild(view, "coordinatorEmptyState").visible, false);
+        compare(findChild(view, "addCoordinatorDialog").visible, false);
+
+        mouseClick(findChild(view, "addEndpointButton"));
+        const endpointDialog = findChild(view, "addEndpointDialog");
+        tryCompare(endpointDialog, "opened", true);
+        Connection.closeEndpointDialog();
+        tryCompare(endpointDialog, "visible", false);
+
+        mouseClick(findChild(view, "changeCoordinatorButton"));
+        tryCompare(Connection, "confirmOpen", true);
+        compare(Connection.confirmTitle, qsTr("Change Coordinator?"));
+        Connection.cancelSwitch();
+        mouseClick(findChild(view, "useDirectSitesButton"));
+        tryCompare(Connection, "confirmOpen", true);
+        compare(Connection.confirmTitle, qsTr("Switch to direct sites?"));
+        Connection.cancelSwitch();
+    }
+
+    function test_withNoModeAddCoordinatorOpensTheDialog() {
+        const empty = findChild(view, "coordinatorEmptyState");
+        tryCompare(empty, "visible", true);
+        mouseClick(findChild(empty, "emptyStateActionButton"));
+        const dialog = findChild(view, "addCoordinatorDialog");
+        tryCompare(dialog, "opened", true);
+        Connection.clearPendingAdd();
+        tryCompare(dialog, "visible", false);
     }
 }

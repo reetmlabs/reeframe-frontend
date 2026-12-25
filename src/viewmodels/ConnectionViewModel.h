@@ -28,6 +28,8 @@ class ConnectionViewModel : public QObject {
 
     // Which add dialog should show: "site", "coordinator" or "".
     Q_PROPERTY(QString pendingAdd READ pendingAdd NOTIFY pendingAddChanged)
+    // The Sites area section that holds that dialog.
+    Q_PROPERTY(QString pendingSection READ pendingSection NOTIFY pendingAddChanged)
 
     // The switch confirm: what it says and what goes.
     Q_PROPERTY(bool confirmOpen READ confirmOpen NOTIFY confirmChanged)
@@ -54,6 +56,10 @@ class ConnectionViewModel : public QObject {
     QString mode() const;
     QString coordinatorName() const;
     QString pendingAdd() const { return m_pendingAdd; }
+    QString pendingSection() const {
+        return m_pendingAdd == QLatin1String("coordinator") ? QStringLiteral("coordinators")
+                                                             : QStringLiteral("sites");
+    }
     bool confirmOpen() const { return !m_confirmAction.isEmpty(); }
     QString confirmTitle() const;
     QString confirmText() const;

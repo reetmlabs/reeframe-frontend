@@ -144,6 +144,7 @@ qt_add_qml_module(reeframe-fe-core
         qml/components/RecordingSessionRow.qml
         qml/components/DateRangeCalendar.qml
         qml/components/TimelineBar.qml
+        qml/components/MixedGridBand.qml
         qml/components/CameraTileOverlay.qml
         qml/components/CameraTileHeader.qml
         qml/components/HoverButton.qml
@@ -161,6 +162,8 @@ qt_add_qml_module(reeframe-fe-core
         qml/components/PipelineEnableToggle.qml
         qml/dialogs/AddSiteDialog.qml
         qml/dialogs/RegisterSiteDialog.qml
+        qml/dialogs/ConnectionSwitchDialog.qml
+        qml/dialogs/AddEndpointDialog.qml
         qml/dialogs/AddCoordinatorDialog.qml
         qml/dialogs/CoordinatorLoginDialog.qml
         qml/dialogs/AddSourceDialog.qml

@@ -53,6 +53,27 @@ TestCase {
         compare(Sites.canAddSite, true);
     }
 
+    function test_directModeOffersTheCoordinatorOnlyThroughTheConfirm() {
+        testCase._localSiteIds = [SiteManager.addSite("Direct C " + Date.now())];
+        const sw = findChild(siteView, "switchConnectionModeButton");
+        tryCompare(sw, "visible", true);
+        compare(sw.text, qsTr("Use a Coordinator instead…"));
+        mouseClick(sw);
+        tryCompare(Connection, "confirmOpen", true);
+        verify(Connection.confirmText.indexOf("Direct C") >= 0);
+        Connection.cancelSwitch();
+        compare(CoordinatorManager.isCoordinatorMode, false);
+    }
+
+    function test_addSiteOpensTheDialogThroughTheConnectionMode() {
+        mouseClick(findChild(siteView, "addSiteButton"));
+        tryCompare(Connection, "pendingAdd", "site");
+        const dialog = findChild(siteView, "addSiteDialog");
+        tryCompare(dialog, "opened", true);
+        dialog.close();
+        tryCompare(Connection, "pendingAdd", "");
+    }
+
     function test_buttonWaitsForTheCoordinatorSignIn() {
         const btn = findChild(siteView, "addSiteButton");
         tryCompare(btn, "visible", true);

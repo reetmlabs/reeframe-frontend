@@ -4,8 +4,8 @@
 import QtQuick
 import QtQuick.Controls.Basic
 
-// Sites: the servers this app connects to, directly or through a
-// Coordinator.
+// Sites: the servers this app connects to, either directly or through one
+// Coordinator, never both. Switching asks first (ConnectionSwitchDialog).
 AreaLayout {
     id: root
 
@@ -22,7 +22,7 @@ AreaLayout {
             title: qsTr("Sites")
             sections: [
                 { sectionId: "sites", title: qsTr("Sites"), icon: "world", count: SiteManager.count },
-                { sectionId: "coordinators", title: qsTr("Coordinators"), icon: "broadcast", count: -1 }
+                { sectionId: "coordinators", title: qsTr("Coordinator"), icon: "broadcast", count: -1 }
             ]
         }
     }
@@ -37,4 +37,6 @@ AreaLayout {
         initialItem: root.pageFor(root.section)
         background: Rectangle { color: Theme.bgWork }
     }
+
+    ConnectionSwitchDialog {}
 }

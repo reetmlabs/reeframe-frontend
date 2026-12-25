@@ -100,10 +100,23 @@ Item {
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onClicked: Sites.coordinatorMode ? Sites.beginRegistration() : addDialog.open()
+                onClicked: Sites.coordinatorMode ? Sites.beginRegistration() : Connection.requestAddSite()
             }
 
             Behavior on color { ColorAnimation { duration: Theme.durationFast } }
+        }
+
+        // The other way to reach sites. It asks first and says what goes.
+        ToolbarButton {
+            objectName: "switchConnectionModeButton"
+            anchors { right: addBtn.visible ? addBtn.left : parent.right; rightMargin: Theme.spaceM; verticalCenter: parent.verticalCenter }
+            visible: Connection.mode !== "none"
+            text: Connection.mode === "coordinator" ? qsTr("Use direct sites instead…")
+                                                    : qsTr("Use a Coordinator instead…")
+            showText: true
+            iconSize: 0
+            onClicked: Connection.mode === "coordinator" ? Connection.requestSwitchToDirect()
+                                                         : Connection.requestAddCoordinator()
         }
 
         Rectangle {
@@ -113,12 +126,62 @@ Item {
         }
     }
 
+    // ----- One-time notice for an install an older version left mixed -----
+    Rectangle {
+        id: migrationNotice
+        objectName: "connectionMigrationNotice"
+        anchors { left: parent.left; right: parent.right; top: header.bottom }
+        visible: Connection.migrationText.length > 0
+        height: visible ? Math.max(Theme.controlHeight + Theme.spaceS, migrationLabel.implicitHeight + Theme.spaceS * 2) : 0
+        color: Theme.bgSelected
+        Accessible.role: Accessible.AlertMessage
+        Accessible.name: Connection.migrationText
+
+        TblIcon {
+            id: migrationIcon
+            anchors { left: parent.left; leftMargin: Theme.spaceM; verticalCenter: parent.verticalCenter }
+            source: "qrc:/tb/info-circle.svg"
+            size: Theme.iconS
+            color: Theme.accent
+        }
+        Text {
+            id: migrationLabel
+            anchors { left: migrationIcon.right; leftMargin: Theme.spaceS; right: migrationActions.left; rightMargin: Theme.spaceM; verticalCenter: parent.verticalCenter }
+            text: Connection.migrationText
+            wrapMode: Text.Wrap
+            font.pixelSize: Theme.fontS
+            color: Theme.textPrimary
+        }
+        Row {
+            id: migrationActions
+            anchors { right: parent.right; rightMargin: Theme.spaceS; verticalCenter: parent.verticalCenter }
+            spacing: Theme.spaceXs
+            ToolbarButton {
+                visible: Connection.migrationCanSwitch
+                text: qsTr("Use direct sites instead…")
+                showText: true
+                iconSize: 0
+                onClicked: Connection.requestSwitchToDirect()
+            }
+            ToolbarButton {
+                text: qsTr("Close")
+                iconName: "x"
+                onClicked: Connection.dismissMigration()
+            }
+        }
+        Rectangle {
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+            height: 1
+            color: Theme.border
+        }
+    }
+
     // ----- Opened site the Coordinator won't open -----
     // The Pro explanation shows in place of the site's cameras.
     ProNotice {
         id: proSiteNotice
         objectName: "proSiteNotice"
-        anchors { left: parent.left; right: parent.right; top: header.bottom }
+        anchors { left: parent.left; right: parent.right; top: migrationNotice.bottom }
         height: implicitHeight
         text: Sites.proSiteText
         pro: true
@@ -375,12 +438,14 @@ Item {
                  ? qsTr("Add a site, or ask a Coordinator admin to give you access to one.")
                  : qsTr("Connect to a backend to get started.")
         actionText: Sites.canAddSite ? qsTr("+ Add Site") : ""
-        onActionClicked: Sites.coordinatorMode ? Sites.beginRegistration() : addDialog.open()
+        onActionClicked: Sites.coordinatorMode ? Sites.beginRegistration() : Connection.requestAddSite()
     }
 
     // ----- Dialogs -----
     AddSiteDialog {
         id: addDialog
+        visible: Connection.pendingAdd === "site"
+        onClosed: Connection.clearPendingAdd()
     }
 
     RegisterSiteDialog {}
