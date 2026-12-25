@@ -9,6 +9,7 @@ class ShellViewModel;
 class StatusInfoViewModel;
 class AuditViewModel;
 class SitesViewModel;
+class ConnectionViewModel;
 class TimelineController;
 class TimelineViewModel;
 class QQmlEngine;
@@ -72,6 +73,7 @@ class TestSetup : public QObject {
     StatusInfoViewModel* m_statusInfo = nullptr;
     AuditViewModel* m_audit = nullptr;
     SitesViewModel* m_sitesView = nullptr;
+    ConnectionViewModel* m_connection = nullptr;
     TimelineController* m_timeline = nullptr;
     TimelineViewModel* m_timelineBar = nullptr;
 };

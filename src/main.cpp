@@ -40,6 +40,7 @@ Q_IMPORT_QML_PLUGIN(ReeframePlugin)
 #include "TimelineController.h"
 #include "TimelineViewModel.h"
 #include "SitesViewModel.h"
+#include "ConnectionViewModel.h"
 #include "SourceModel.h"
 #include "ThumbnailCache.h"
 #include "TileLayoutModel.h"
@@ -152,6 +153,8 @@ int main(int argc, char* argv[]) {
     QmlInstance<StatusInfoViewModel>::set(statusInfo);
     QmlInstance<AuditViewModel>::set(new AuditViewModel(siteManager, &app));
     QmlInstance<SitesViewModel>::set(new SitesViewModel(siteManager, coordinatorManager, &app));
+    QmlInstance<ConnectionViewModel>::set(
+        new ConnectionViewModel(db, siteManager, coordinatorManager, &app));
     auto* timelineController = new TimelineController(&app);
     QmlInstance<TimelineController>::set(timelineController);
     QmlInstance<TimelineViewModel>::set(

@@ -92,6 +92,12 @@ class SiteManager : public QAbstractListModel {
     Q_INVOKABLE void checkHealth(const QString& siteId);
     Q_INVOKABLE void testConnection(const QString& url);
     Q_INVOKABLE int siteIndexById(const QString& siteId) const;
+    // Names of the direct sites stored on this computer, shown or not (in
+    // Coordinator mode an older version may have left some set aside).
+    QStringList storedDirectSiteNames() const;
+    // Removes every direct site and its sign-in from this computer. Nothing
+    // changes on the sites' servers.
+    void forgetDirectSites();
     // What the Coordinator said about the site, false for a direct site.
     Q_INVOKABLE bool siteProRequired(const QString& siteId) const;
 
