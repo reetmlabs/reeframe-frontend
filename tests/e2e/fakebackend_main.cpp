@@ -19,6 +19,8 @@ int main(int argc, char* argv[]) {
                       "id"});
     parser.addOption({"issuer", "Coordinator token issuer at /status.", "issuer"});
     parser.addOption({"edition", "Edition at /system/license.", "edition"});
+    parser.addOption({"camera-prefix", "Put before every camera name, to tell sites apart.",
+                      "prefix"});
     parser.process(app);
     if (!parser.isSet("scenario"))
         parser.showHelp(1);
@@ -28,6 +30,8 @@ int main(int argc, char* argv[]) {
         server.setDeployment(parser.value("deployment-id"), parser.value("issuer"));
     if (parser.isSet("edition"))
         server.setEdition(parser.value("edition"));
+    if (parser.isSet("camera-prefix"))
+        server.setCameraPrefix(parser.value("camera-prefix"));
     QTextStream(stdout) << server.url() << Qt::endl;
     return app.exec();
 }

@@ -55,6 +55,10 @@ class FakeBackendServer : public QObject {
         if (m_store)
             m_store->setEdition(edition);
     }
+    Q_INVOKABLE void setCameraPrefix(const QString& prefix) {
+        if (m_store)
+            m_store->setCameraPrefix(prefix);
+    }
 
   signals:
     void requestCountChanged();

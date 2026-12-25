@@ -42,6 +42,7 @@ Q_IMPORT_QML_PLUGIN(ReeframePlugin)
 #include "SitesViewModel.h"
 #include "ConnectionViewModel.h"
 #include "MultiSiteViewModel.h"
+#include "SiteCameraDirectory.h"
 #include "SourceModel.h"
 #include "ThumbnailCache.h"
 #include "TileLayoutModel.h"
@@ -78,6 +79,7 @@ int main(int argc, char* argv[]) {
     auto* coordinatorManager = new CoordinatorManager(db, &app);
     auto* siteManager = new SiteManager(db, coordinatorManager, &app);
     auto* cameraModel = new CameraModel(siteManager, &app);
+    auto* siteCameras = new SiteCameraDirectory(siteManager, &app);
     auto* matrixProfileModel = new MatrixProfileModel(db, &app);
     auto* tileLayoutModel = new TileLayoutModel(db, &app);
     tileLayoutModel->setSiteNameResolver(
@@ -138,6 +140,7 @@ int main(int argc, char* argv[]) {
     QmlInstance<SiteManager>::set(siteManager);
     QmlInstance<CoordinatorManager>::set(coordinatorManager);
     QmlInstance<CameraModel>::set(cameraModel);
+    QmlInstance<SiteCameraDirectory>::set(siteCameras);
     QmlInstance<MatrixProfileModel>::set(matrixProfileModel);
     QmlInstance<TileLayoutModel>::set(tileLayoutModel);
     QmlInstance<OverlayPrefs>::set(overlayPrefs);

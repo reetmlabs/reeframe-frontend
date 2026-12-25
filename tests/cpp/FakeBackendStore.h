@@ -46,7 +46,11 @@ class FakeBackendStore {
     // /status (an empty id leaves deployment_id and issuer out), and the
     // edition at /system/license.
     void setDeployment(const QString& deploymentId, const QString& issuer);
+    // Edition at /system/license. A Coordinator scenario on "pro" lifts its
+    // Community site limit.
     void setEdition(const QString& edition) { m_license["edition"] = edition; }
+    // Puts prefix before every camera name, to tell sites apart.
+    void setCameraPrefix(const QString& prefix);
     // The base URL download links in export jobs point at.
     void setBaseUrl(const QString& baseUrl) { m_baseUrl = baseUrl; }
 

@@ -118,8 +118,11 @@ class CameraModel : public QAbstractListModel {
     // no matter how briefly it was down.
     void backendRecovered();
 
-  private:
+  public:
+    // One camera of GET /cameras, as served by the node nodeId.
     static CameraDto fromJson(const QJsonObject& obj, const QString& nodeId);
+
+  private:
     void setLoading(bool v);
     void setAuthRejected(bool v);
     void setRecording(const QString& cameraId, bool recording);

@@ -35,6 +35,7 @@
 #include "SitesViewModel.h"
 #include "ConnectionViewModel.h"
 #include "MultiSiteViewModel.h"
+#include "SiteCameraDirectory.h"
 #include "SourceModel.h"
 #include "TestFactory.h"
 #include "TestFiles.h"
@@ -65,6 +66,7 @@ void TestSetup::qmlEngineAvailable(QQmlEngine* engine) {
         m_coordinatorManager = new CoordinatorManager(m_db, this);
         m_siteManager = new SiteManager(m_db, m_coordinatorManager, this);
         m_cameraModel = new CameraModel(m_siteManager, this);
+        m_siteCameras = new SiteCameraDirectory(m_siteManager, this);
         m_matrixProfileModel = new MatrixProfileModel(m_db, this);
         m_tileLayoutModel = new TileLayoutModel(m_db, this);
         m_tileLayoutModel->setSiteNameResolver(
@@ -128,6 +130,7 @@ void TestSetup::qmlEngineAvailable(QQmlEngine* engine) {
     m_shell->setFullScreen(false);
     QmlInstance<CoordinatorManager>::set(m_coordinatorManager);
     QmlInstance<CameraModel>::set(m_cameraModel);
+    QmlInstance<SiteCameraDirectory>::set(m_siteCameras);
     QmlInstance<MatrixProfileModel>::set(m_matrixProfileModel);
     QmlInstance<TileLayoutModel>::set(m_tileLayoutModel);
     QmlInstance<OverlayPrefs>::set(m_overlayPrefs);

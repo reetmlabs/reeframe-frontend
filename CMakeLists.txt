@@ -224,6 +224,7 @@ qt_add_qml_module(reeframe-fe-core
         src/models/ThumbnailCache.cpp
         src/models/TileLayoutModel.h
         src/models/TileLayoutModel.cpp
+        src/models/SiteCameraDirectory.cpp
         src/models/SourceModel.h
         src/models/SourceModel.cpp
         src/models/DestinationModel.h
@@ -609,6 +610,8 @@ reeframe_add_unit_test(tst_ConnectionViewModel
 reeframe_add_unit_test(tst_MultiSiteViewModel
     tests/cpp/FakeBackendServer.cpp tests/cpp/FakeBackendStore.cpp)
 reeframe_add_unit_test(tst_MixedLayouts)
+reeframe_add_unit_test(tst_SiteCameraDirectory
+    tests/cpp/FakeBackendServer.cpp tests/cpp/FakeBackendStore.cpp)
 
 # Screenshot comparison of key screens in dark and light, see
 # tests/screenshots/README.md. Test-only, never installed.

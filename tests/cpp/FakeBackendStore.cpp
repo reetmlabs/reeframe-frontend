@@ -191,7 +191,17 @@ FakeBackendStore::Response FakeBackendStore::coordinatorLogin(const QString& pat
 }
 
 bool FakeBackendStore::siteProRequired(int index) const {
-    return index >= m_communitySiteLimit;
+    return index >= m_communitySiteLimit && m_license["edition"].toString() != "pro";
+}
+
+void FakeBackendStore::setCameraPrefix(const QString& prefix) {
+    QJsonArray cameras = m_collections.value("/cameras");
+    for (int i = 0; i < cameras.size(); ++i) {
+        QJsonObject cam = cameras.at(i).toObject();
+        cam["name"] = prefix + " " + cam["name"].toString();
+        cameras[i] = cam;
+    }
+    m_collections["/cameras"] = cameras;
 }
 
 FakeBackendStore::Response FakeBackendStore::handleCoordinator(const QByteArray& method,
