@@ -6,7 +6,9 @@ import QtTest
 import Reeframe
 
 // In Coordinator mode sites come only from GET /me/sites, so SiteManager must
-// refuse local sites and SiteManagerView's empty state must not offer one.
+// refuse local sites. Add site registers one on the Coordinator instead, so
+// it shows only once signed in there. A site the Coordinator marks
+// pro_required shows its badge and opens the Pro explanation.
 TestCase {
     id: testCase
     name: "AddSiteCoordinatorMode"
@@ -69,6 +71,42 @@ TestCase {
         SiteManager.addNode("qmltest-be-addnode", "http://127.0.0.1:2");
 
         compare(siteRows.objectAt(0).siteNodeCount, 1);
+    }
+
+    function test_signedInAddSiteOpensTheRegisterDialog() {
+        const url = enterCoordinatorMode();
+        CoordinatorManager.setSession(url, "access", "refresh", "admin");
+        tryCompare(Sites, "canAddSite", true);
+        const btn = findChild(siteView, "addSiteButton");
+        verify(btn.visible);
+        mouseClick(btn);
+        tryCompare(Sites, "registerOpen", true);
+        const dialog = findChild(siteView, "registerSiteDialog");
+        tryCompare(dialog, "opened", true);
+        Sites.closeRegistration();
+        tryCompare(dialog, "visible", false);
+    }
+
+    function test_aProRequiredRowOpensTheProExplanation() {
+        const url = enterCoordinatorMode();
+        SiteManager.seedRemoteSiteForTest(url, "qmltest-be-open", "Open", "http://127.0.0.1:1");
+        SiteManager.seedRemoteSiteForTest(url, "qmltest-be-pro", "Paused", "http://127.0.0.1:2", true);
+        tryCompare(siteRows, "count", 2);
+        wait(50);
+
+        const badge = findChild(siteView, "siteProBadge_qmltest-be-pro");
+        verify(badge !== null && badge.visible);
+        compare(findChild(siteView, "siteProBadge_qmltest-be-open").visible, false);
+        const notice = findChild(siteView, "proSiteNotice");
+        compare(notice.visible, false);
+
+        mouseClick(findChild(siteView, "siteProLearnMore_qmltest-be-pro"));
+        tryCompare(notice, "visible", true);
+        verify(notice.text.indexOf("Paused") >= 0);
+        compare(SiteManager.activeSiteId, "qmltest-be-open");
+
+        Sites.closeProSite();
+        tryCompare(notice, "visible", false);
     }
 
     function test_emptyStateOffersNoAddSiteAction() {

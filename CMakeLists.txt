@@ -160,6 +160,7 @@ qt_add_qml_module(reeframe-fe-core
         qml/components/ProblemsPanel.qml
         qml/components/PipelineEnableToggle.qml
         qml/dialogs/AddSiteDialog.qml
+        qml/dialogs/RegisterSiteDialog.qml
         qml/dialogs/AddCoordinatorDialog.qml
         qml/dialogs/CoordinatorLoginDialog.qml
         qml/dialogs/AddSourceDialog.qml
@@ -329,6 +330,7 @@ qt_add_resources(reeframe-fe-core "tabler_icons"
         assets/icons/tabler/contrast.svg
         assets/icons/tabler/copy.svg
         assets/icons/tabler/cpu.svg
+        assets/icons/tabler/crown.svg
         assets/icons/tabler/database.svg
         assets/icons/tabler/device-cctv.svg
         assets/icons/tabler/device-floppy.svg

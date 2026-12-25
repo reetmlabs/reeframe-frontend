@@ -88,6 +88,18 @@ void SitesViewModel::checkProSite() {
 
 void SitesViewModel::beginRegistration() {
     dismissRegisterNotice();
+    if (!m_registerOpen) {
+        m_registerOpen = true;
+        emit registerChanged();
+    }
+}
+
+void SitesViewModel::closeRegistration() {
+    dismissRegisterNotice();
+    if (m_registerOpen) {
+        m_registerOpen = false;
+        emit registerChanged();
+    }
 }
 
 void SitesViewModel::registerSite(const QString& name, const QString& url) {
@@ -116,6 +128,7 @@ void SitesViewModel::registerSite(const QString& name, const QString& url) {
                          showNotice(error.text(), error.isProRequired(), error.learnMoreUrl);
                          return;
                      }
+                     closeRegistration();
                      emit siteRegistered(trimmedName);
                      m_sites->refreshCoordinatorSites();
                  });

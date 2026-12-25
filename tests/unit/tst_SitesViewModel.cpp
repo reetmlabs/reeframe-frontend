@@ -69,7 +69,7 @@ class TestSitesViewModel : public QObject {
             m_coordinators->removeConnection(url);
         delete m_server;
         m_vm->closeProSite();
-        m_vm->beginRegistration();
+        m_vm->closeRegistration();
     }
 
     void directModeOffersAddSiteWhileThereIsNone() {
@@ -129,6 +129,8 @@ class TestSitesViewModel : public QObject {
         QTRY_COMPARE_WITH_TIMEOUT(m_sites->rowCount(), 3, 5000);
 
         QSignalSpy registered(m_vm, &SitesViewModel::siteRegistered);
+        m_vm->beginRegistration();
+        QVERIFY(m_vm->registerOpen());
         m_vm->registerSite("Yard", "https://yard.example");
         QVERIFY(m_vm->registering());
         QTRY_VERIFY_WITH_TIMEOUT(!m_vm->registering(), 5000);
@@ -136,11 +138,13 @@ class TestSitesViewModel : public QObject {
         QVERIFY(m_vm->registerNoticePro());
         QCOMPARE(m_vm->learnMoreUrl(), QStringLiteral("https://reeframe.com/pro"));
         QCOMPARE(registered.count(), 0);
+        QVERIFY(m_vm->registerOpen()); // the refusal shows in the dialog
         QCOMPARE(m_sites->rowCount(), 3);
         const QStringList sent = requests().filter("POST /sites");
         QCOMPARE(sent.size(), 1);
 
-        m_vm->beginRegistration();
+        m_vm->closeRegistration();
+        QVERIFY(!m_vm->registerOpen());
         QVERIFY(m_vm->registerNoticeText().isEmpty());
         QVERIFY(!m_vm->registerNoticePro());
     }
@@ -167,8 +171,10 @@ class TestSitesViewModel : public QObject {
         QVERIFY(!m_sites->siteProRequired("site-warehouse"));
 
         QSignalSpy registered(m_vm, &SitesViewModel::siteRegistered);
+        m_vm->beginRegistration();
         m_vm->registerSite("  Yard ", "https://yard.example");
         QTRY_COMPARE_WITH_TIMEOUT(registered.count(), 1, 5000);
+        QVERIFY(!m_vm->registerOpen());
         QCOMPARE(registered.first().first().toString(), QStringLiteral("Yard"));
         QVERIFY(m_vm->registerNoticeText().isEmpty());
         QTRY_COMPARE_WITH_TIMEOUT(m_sites->rowCount(), 4, 5000);

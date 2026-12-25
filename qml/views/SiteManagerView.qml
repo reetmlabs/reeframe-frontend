@@ -83,10 +83,9 @@ Item {
             radius: Theme.radiusS
             color: addMouse.containsMouse ? Qt.darker(Theme.accent, 1.1) : Theme.accent
             anchors { right: parent.right; rightMargin: Theme.spaceL; verticalCenter: parent.verticalCenter }
-            // Local mode allows exactly one locally-configured site. In
-            // Coordinator mode sites come from the Coordinator, so none are
-            // added here at all.
-            visible: !CoordinatorManager.isCoordinatorMode && SiteManager.count === 0
+            // Direct mode adds a site by address; Coordinator mode registers
+            // one on the Coordinator.
+            visible: Sites.canAddSite
 
             Text {
                 anchors.centerIn: parent
@@ -101,7 +100,7 @@ Item {
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onClicked: addDialog.open()
+                onClicked: Sites.coordinatorMode ? Sites.beginRegistration() : addDialog.open()
             }
 
             Behavior on color { ColorAnimation { duration: Theme.durationFast } }
@@ -114,6 +113,19 @@ Item {
         }
     }
 
+    // ----- Opened site the Coordinator won't open -----
+    // The Pro explanation shows in place of the site's cameras.
+    ProNotice {
+        id: proSiteNotice
+        objectName: "proSiteNotice"
+        anchors { left: parent.left; right: parent.right; top: header.bottom }
+        height: implicitHeight
+        text: Sites.proSiteText
+        pro: true
+        onLearnMore: Sites.learnMore()
+        onDismissed: Sites.closeProSite()
+    }
+
     // ----- Site list -----
     ListView {
         id: list
@@ -122,7 +134,7 @@ Item {
         anchors {
             left: parent.left
             right: parent.right
-            top: header.bottom
+            top: proSiteNotice.bottom
             bottom: parent.bottom
         }
 
@@ -136,6 +148,7 @@ Item {
             required property string sitePrimaryUrl
             required property string siteVersion
             required property string siteCoordinatorUrl
+            required property bool siteProRequired
             required property int index
 
             readonly property var client: SiteManager.clientForSite(row.siteId)
@@ -145,6 +158,20 @@ Item {
             height: visible ? 52 : 0
             visible: !root.isSitePendingDelete(siteId)
             color: rowMouse.containsMouse ? Theme.surfaceHover : "transparent"
+            opacity: row.siteProRequired ? 0.85 : 1
+
+            Accessible.role: Accessible.ListItem
+            Accessible.name: row.siteProRequired ? qsTr("%1, Pro required").arg(row.siteName) : row.siteName
+
+            // Below the buttons, so they keep their own clicks. Opening a
+            // site the Coordinator won't open shows the Pro explanation.
+            MouseArea {
+                id: rowMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: Sites.openSite(row.siteId)
+            }
 
             // Left accent bar when online
             Rectangle {
@@ -166,11 +193,48 @@ Item {
                 anchors { right: parent.right; rightMargin: Theme.spaceM; verticalCenter: parent.verticalCenter }
                 spacing: Theme.spaceS
 
+                // Pro required: the Coordinator keeps the site but won't open it.
+                Rectangle {
+                    objectName: "siteProBadge_" + row.siteId
+                    visible: row.siteProRequired
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: proBadgeRow.implicitWidth + Theme.spaceS * 2
+                    height: 22
+                    radius: height / 2
+                    color: Theme.bgSelected
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: qsTr("Pro required")
+
+                    Row {
+                        id: proBadgeRow
+                        anchors.centerIn: parent
+                        spacing: Theme.spaceXs
+                        TblIcon { source: "qrc:/tb/crown.svg"; size: Theme.iconS; color: Theme.accent; anchors.verticalCenter: parent.verticalCenter }
+                        Text {
+                            text: qsTr("Pro required")
+                            font.pixelSize: Theme.fontXs
+                            color: Theme.accent
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
+                    }
+                }
+
+                ToolbarButton {
+                    objectName: "siteProLearnMore_" + row.siteId
+                    visible: row.siteProRequired
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: qsTr("Learn more")
+                    Accessible.name: qsTr("Learn more about %1").arg(row.siteName)
+                    showText: true
+                    iconSize: 0
+                    onClicked: Sites.openSite(row.siteId)
+                }
+
                 // Retry, only shown on error
                 Rectangle {
                     Accessible.role: Accessible.Button
                     Accessible.name: qsTr("Retry")
-                    visible: row.siteWorstStatus === 3
+                    visible: row.siteWorstStatus === 3 && !row.siteProRequired
                     width: visible ? 56 : 0
                     height: 28
                     radius: Theme.radiusS
@@ -227,6 +291,7 @@ Item {
             // Status / version label
             Text {
                 id: statusLabel
+                visible: !row.siteProRequired
                 anchors {
                     right: rightButtons.left
                     rightMargin: Theme.spaceM
@@ -281,19 +346,14 @@ Item {
 
                 Text {
                     objectName: "siteRowSessionLabel_" + row.siteId
-                    text: row.hasSession ? qsTr("Signed in as %1").arg(row.client.username)
+                    text: row.siteProRequired ? qsTr("Not opened on Community")
+                        : row.hasSession ? qsTr("Signed in as %1").arg(row.client.username)
                                          : qsTr("Not signed in")
                     font.pixelSize: Theme.fontXs
                     color: row.hasSession ? Theme.success : Theme.textDisabled
                     elide: Text.ElideRight
                     width: parent.width
                 }
-            }
-
-            MouseArea {
-                id: rowMouse
-                anchors.fill: parent
-                hoverEnabled: true
             }
 
             Behavior on color { ColorAnimation { duration: Theme.durationFast } }
@@ -312,16 +372,18 @@ Item {
         title: CoordinatorManager.isCoordinatorMode ? qsTr("No sites available")
                                                     : qsTr("No sites connected")
         message: CoordinatorManager.isCoordinatorMode
-                 ? qsTr("Ask a Coordinator admin to register a backend and give you access.")
+                 ? qsTr("Add a site, or ask a Coordinator admin to give you access to one.")
                  : qsTr("Connect to a backend to get started.")
-        actionText: CoordinatorManager.isCoordinatorMode ? "" : qsTr("+ Add Site")
-        onActionClicked: addDialog.open()
+        actionText: Sites.canAddSite ? qsTr("+ Add Site") : ""
+        onActionClicked: Sites.coordinatorMode ? Sites.beginRegistration() : addDialog.open()
     }
 
     // ----- Dialogs -----
     AddSiteDialog {
         id: addDialog
     }
+
+    RegisterSiteDialog {}
 
     ConfirmDialog {
         id: confirmDialog

@@ -26,6 +26,8 @@ class SitesViewModel : public QObject {
     // The Coordinator a new site is registered on, as its address.
     Q_PROPERTY(QString coordinatorUrl READ coordinatorUrl NOTIFY modeChanged)
 
+    // Whether the register dialog is showing.
+    Q_PROPERTY(bool registerOpen READ registerOpen NOTIFY registerChanged)
     Q_PROPERTY(bool registering READ registering NOTIFY registerChanged)
     // The Coordinator's refusal of the last register. registerNoticePro: it
     // was pro_required.
@@ -49,6 +51,7 @@ class SitesViewModel : public QObject {
     bool canAddSite() const;
     QString coordinatorUrl() const;
 
+    bool registerOpen() const { return m_registerOpen; }
     bool registering() const { return m_registering; }
     QString registerNoticeText() const { return m_noticeText; }
     bool registerNoticePro() const { return m_noticePro; }
@@ -62,10 +65,11 @@ class SitesViewModel : public QObject {
     Q_INVOKABLE void openSite(const QString& siteId);
     Q_INVOKABLE void closeProSite();
 
-    // Clears what the last register left, for a dialog that opens again.
+    // Opens the register dialog, clear of what the last register left.
     Q_INVOKABLE void beginRegistration();
-    // POST /sites on the Coordinator. Success emits siteRegistered and
-    // reloads the site list; a refusal sets the notice.
+    Q_INVOKABLE void closeRegistration();
+    // POST /sites on the Coordinator. Success closes the dialog, emits
+    // siteRegistered and reloads the site list; a refusal sets the notice.
     Q_INVOKABLE void registerSite(const QString& name, const QString& url);
     Q_INVOKABLE void dismissRegisterNotice();
 
@@ -86,6 +90,7 @@ class SitesViewModel : public QObject {
 
     SiteManager* m_sites;
     CoordinatorManager* m_coordinators;
+    bool m_registerOpen = false;
     bool m_registering = false;
     QString m_noticeText;
     bool m_noticePro = false;
