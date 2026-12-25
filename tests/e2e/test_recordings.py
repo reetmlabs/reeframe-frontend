@@ -8,8 +8,11 @@ from test_cameras import camera_row
 
 
 def open_recordings_of(app, camera):
+    """Selects the camera; its recordings show in the inspector, which is
+    open unless someone closed it."""
     camera_row(app, camera).click()
-    app.button("Recordings panel").click()
+    if not app.exists("list", "Recording days"):
+        app.button("Inspector").click()
     return app.find("list", "Recording days")
 
 

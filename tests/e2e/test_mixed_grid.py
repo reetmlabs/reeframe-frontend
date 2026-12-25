@@ -16,18 +16,32 @@ def other_site_camera(app, camera, site):
     return app.find("list item", f"{camera}, {site}", within=app.find("list", OTHER_SITES))
 
 
+def matrix(app):
+    return app.find("panel", "Camera matrix")
+
+
+def free_spot(app):
+    """A point of the grid no tile covers, so a drop adds a tile instead of
+    replacing one."""
+    grid = matrix(app)
+    tiles = [t.extents() for t in grid.children()]
+    area = grid.extents()
+    for fx in (0.15, 0.5, 0.85):
+        for fy in (0.15, 0.5, 0.85):
+            x, y = area.x + int(area.width * fx), area.y + int(area.height * fy)
+            if not any(t.x <= x < t.x + t.width and t.y <= y < t.y + t.height for t in tiles):
+                return x, y
+    raise AssertionError("the grid has no free spot")
+
+
 def place(app, camera, site):
-    """Drags a camera onto the grid from the active site's list or, for
-    another site, from the Other sites list."""
+    """Drags a camera onto free grid space from the active site's list or,
+    for another site, from the Other sites list."""
     if app.exists("list item", camera, within=app.find("list", "Cameras")):
         row = camera_row(app, camera)
     else:
         row = other_site_camera(app, camera, site)
-    row.drag_to(app.find("panel", "Camera matrix"))
-
-
-def matrix(app):
-    return app.find("panel", "Camera matrix")
+    row.drag_to(free_spot(app))
 
 
 def add_signed_in_site(app, name, server):
@@ -90,26 +104,27 @@ def test_in_coordinator_mode_the_coordinator_decides(app, backend):
     # East; Warehouse site is Pro only and never offered to the grid.
     flows.sign_in_to_coordinator(app, backend.url)
     flows.go_to(app, "Live")
-    camera_row(app, "Front Door").drag_to(matrix(app))
-    other_site_camera(app, "Front Door", "Depot East").drag_to(matrix(app))
-    app.find(name="Front Door · Depot East", contains=True, within=matrix(app))
+    camera_row(app, "Front Door").drag_to(free_spot(app))
+    other_site_camera(app, "Front Door", "Depot East").drag_to(free_spot(app))
+    app.find("panel", "Front Door, Depot East", within=matrix(app))
     assert not app.exists("label", LABEL)
     assert not app.exists("list item", "Front Door, Warehouse site")
 
 
 def test_another_sites_tile_enlarges_and_shows_that_sites_recordings(app, backend, make_backend):
+    # The site added last is the active one, so Head office is the other site.
     head, depot = direct_sites(app, backend, make_backend)
     place(app, "Front Door", "Head office")
     place(app, "Depot Front Door", "Depot East")
-    tile = app.find("grouping", "Depot Front Door", within=matrix(app))
+    tile = app.find("panel", "Front Door, Head office", within=matrix(app))
     app.button("Expand", within=tile).click()
-    app.find("heading", "Depot Front Door · Depot East")
+    app.find("heading", "Front Door · Head office")
     # Its recordings come from its own site, by that site's camera id.
     app.button("Recordings").click()
-    app.wait_until(lambda: depot.requests("GET", "/cameras/cam-front/recordings"),
+    app.wait_until(lambda: head.requests("GET", "/cameras/cam-front/recordings"),
                    message="the camera's own site was asked for its recordings")
     app.button("Minimize").click()
-    app.wait_gone("heading", "Depot Front Door · Depot East")
+    app.wait_gone("heading", "Front Door · Head office")
 
 
 def test_the_status_bar_sums_up_the_sites_of_the_layout(app, backend, make_backend):

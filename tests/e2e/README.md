@@ -32,6 +32,19 @@ needs:
 sudo apt-get install xvfb dbus at-spi2-core python3-gi gir1.2-atspi-2.0 python3-pytest
 ```
 
+To run them without installing anything on the machine, use a clean
+container instead (docker or podman). It mounts the source tree, the build
+and the Qt the build used, read only, at the same paths:
+
+```sh
+tests/e2e/run-in-container.sh build            # all tests
+QT_DIR=/path/to/Qt/6.10.1/gcc_64 tests/e2e/run-in-container.sh build -k login
+```
+
+The image (`tests/e2e/container/Dockerfile`) is Ubuntu 24.04 with the
+packages above and the libraries the Qt xcb platform needs. The script finds
+Qt from the build's `CMakeCache.txt` when `QT_DIR` is not set.
+
 ImageMagick is optional. With it installed and `REEFRAME_E2E_ARTIFACTS` set to
 a directory, a failing test leaves a screenshot and the app's log there. CI
 uploads them as the `e2e-failures` artifact.

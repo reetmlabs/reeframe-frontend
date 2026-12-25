@@ -12,7 +12,8 @@ def test_a_new_site_asks_for_a_login_and_signs_in(app, backend):
     logins = backend.requests("POST", "/auth/login")
     assert logins and logins[-1]["body"]["username"] == "admin"
     # The camera list loads once the session exists.
-    app.find(name="Front Door", contains=True)
+    flows.go_to(app, "Live")
+    app.find("list item", "Front Door", within=app.find("list", "Cameras"))
 
 
 def test_a_wrong_password_shows_the_backends_error(app, backend):
