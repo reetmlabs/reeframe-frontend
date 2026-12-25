@@ -59,6 +59,14 @@ class FakeBackendServer : public QObject {
         if (m_store)
             m_store->setCameraPrefix(prefix);
     }
+    Q_INVOKABLE void setTimezone(const QString& timezone) {
+        if (m_store)
+            m_store->setTimezone(timezone);
+    }
+    Q_INVOKABLE void setAvailableBytes(qint64 bytes) {
+        if (m_store)
+            m_store->setAvailableBytes(bytes);
+    }
 
   signals:
     void requestCountChanged();

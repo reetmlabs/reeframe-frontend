@@ -51,6 +51,10 @@ class FakeBackendStore {
     void setEdition(const QString& edition) { m_license["edition"] = edition; }
     // Puts prefix before every camera name, to tell sites apart.
     void setCameraPrefix(const QString& prefix);
+    // The site's recordings.timezone setting at /system/settings.
+    void setTimezone(const QString& timezone);
+    // Free bytes of the recording storage at /system/health.
+    void setAvailableBytes(qint64 bytes);
     // The base URL download links in export jobs point at.
     void setBaseUrl(const QString& baseUrl) { m_baseUrl = baseUrl; }
 

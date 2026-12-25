@@ -204,6 +204,17 @@ void FakeBackendStore::setCameraPrefix(const QString& prefix) {
     m_collections["/cameras"] = cameras;
 }
 
+void FakeBackendStore::setTimezone(const QString& timezone) {
+    for (int i = 0; i < m_settings.size(); ++i)
+        if (m_settings.at(i)["key"].toString() == "recordings.timezone")
+            m_settings.removeAt(i--);
+    m_settings.append(QJsonObject{{"key", "recordings.timezone"}, {"value", timezone}});
+}
+
+void FakeBackendStore::setAvailableBytes(qint64 bytes) {
+    m_storage["available_bytes"] = bytes;
+}
+
 FakeBackendStore::Response FakeBackendStore::handleCoordinator(const QByteArray& method,
                                                                const QStringList& parts,
                                                                const QJsonObject& body) {

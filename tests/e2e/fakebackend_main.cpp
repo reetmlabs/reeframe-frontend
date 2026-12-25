@@ -21,6 +21,8 @@ int main(int argc, char* argv[]) {
     parser.addOption({"edition", "Edition at /system/license.", "edition"});
     parser.addOption({"camera-prefix", "Put before every camera name, to tell sites apart.",
                       "prefix"});
+    parser.addOption({"timezone", "The site's recordings.timezone setting.", "zone"});
+    parser.addOption({"available-bytes", "Free bytes of the recording storage.", "bytes"});
     parser.process(app);
     if (!parser.isSet("scenario"))
         parser.showHelp(1);
@@ -32,6 +34,10 @@ int main(int argc, char* argv[]) {
         server.setEdition(parser.value("edition"));
     if (parser.isSet("camera-prefix"))
         server.setCameraPrefix(parser.value("camera-prefix"));
+    if (parser.isSet("timezone"))
+        server.setTimezone(parser.value("timezone"));
+    if (parser.isSet("available-bytes"))
+        server.setAvailableBytes(parser.value("available-bytes").toLongLong());
     QTextStream(stdout) << server.url() << Qt::endl;
     return app.exec();
 }
