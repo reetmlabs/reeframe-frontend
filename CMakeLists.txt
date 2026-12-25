@@ -274,6 +274,8 @@ qt_add_qml_module(reeframe-fe-core
         src/viewmodels/SitesViewModel.cpp
         src/viewmodels/ConnectionViewModel.h
         src/viewmodels/ConnectionViewModel.cpp
+        src/viewmodels/MultiSiteViewModel.h
+        src/viewmodels/MultiSiteViewModel.cpp
 )
 
 # -- Include paths --
@@ -600,6 +602,8 @@ reeframe_add_unit_test(tst_SitesViewModel
 reeframe_add_unit_test(tst_CoordinatorManager
     tests/cpp/FakeBackendServer.cpp tests/cpp/FakeBackendStore.cpp)
 reeframe_add_unit_test(tst_ConnectionViewModel
+    tests/cpp/FakeBackendServer.cpp tests/cpp/FakeBackendStore.cpp)
+reeframe_add_unit_test(tst_MultiSiteViewModel
     tests/cpp/FakeBackendServer.cpp tests/cpp/FakeBackendStore.cpp)
 
 # Screenshot comparison of key screens in dark and light, see
