@@ -45,6 +45,8 @@ Item {
         Accessible.name: qsTr("Cameras of other sites")
         model: SiteCameras
         clip: true
+        // Global search reveals another site's camera: the list scrolls to it.
+        currentIndex: SiteCameras.revealedRow
         anchors { left: parent.left; right: parent.right; top: heading.bottom; bottom: parent.bottom }
 
         // Grouped by site id, so two sites with the same name stay apart.
@@ -97,6 +99,7 @@ Item {
             required property string cameraId
             required property string cameraName
             required property bool cameraRecording
+            required property bool revealed
 
             readonly property bool isCamera: row.cameraId.length > 0
 
@@ -104,7 +107,8 @@ Item {
             visible: !row.isCamera || root.filterText.length === 0
                      || row.cameraName.toLowerCase().includes(root.filterText.toLowerCase())
             height: visible ? (row.isCamera ? 36 : 44) : 0
-            color: rowHover.hovered && row.isCamera ? Theme.surfaceHover : "transparent"
+            color: row.revealed ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.25)
+                 : rowHover.hovered && row.isCamera ? Theme.surfaceHover : "transparent"
             opacity: cardDrag.active ? 0.6 : 1.0
             Accessible.role: Accessible.ListItem
             Accessible.name: row.isCamera ? qsTr("%1, %2").arg(row.cameraName).arg(row.siteName)

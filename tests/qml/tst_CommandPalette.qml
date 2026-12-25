@@ -97,6 +97,38 @@ TestCase {
         compare(panelRoot.flashCameraId, camId);
     }
 
+    function test_anotherSitesCameraIsRevealedInOtherSites() {
+        // Enough cameras that the chosen one starts out of view.
+        for (let i = 0; i < 14; i++)
+            SiteCameras.insertTestCamera("qmltest-reveal-site", "Depot East", "cam-" + i,
+                                         "Depot Camera " + i);
+        SiteCameras.insertTestCamera("qmltest-reveal-site", "Depot East", "cam-far",
+                                     "Far Corner Unique");
+        const list = findChild(appUnderTest, "otherSitesList");
+        tryVerify(() => list !== null && list.count >= 15);
+        compare(list.contentY, list.originY);
+
+        const p = palette();
+        p.open();
+        p.query = "Far Corner Unique";
+        tryVerify(() => p.results.length === 1, 2000);
+        compare(p.results[0].id, "qmltest-reveal-site/cam-far");
+        p.activateResult(0);
+        tryCompare(p, "opened", false);
+
+        tryVerify(() => SiteCameras.revealedRow >= 0);
+        const row = findChild(appUnderTest, "otherSiteCameraRow_qmltest-reveal-site_cam-far");
+        verify(row !== null, "the revealed row is created");
+        compare(row.revealed, true);
+        // The list scrolled so the row shows.
+        tryVerify(() => {
+            const top = row.y - list.contentY;
+            return list.contentY > list.originY && top >= 0 && top + row.height <= list.height + 1;
+        });
+        tryCompare(row, "revealed", false, SiteCameras.kRevealMs + 1000);
+        SiteCameras.clearTestCameras();
+    }
+
     function test_noQueryShowsNoResults() {
         const p = palette();
         p.open();

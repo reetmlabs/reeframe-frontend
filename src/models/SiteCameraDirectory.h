@@ -29,6 +29,8 @@ class SiteCameraDirectory : public QAbstractListModel {
     Q_PROPERTY(bool hasOtherSites READ hasOtherSites NOTIFY countChanged)
     // {siteId: name} of the listed sites, for the camera tree's site rows.
     Q_PROPERTY(QVariantMap siteNames READ siteNames NOTIFY countChanged)
+    // The row global search chose, briefly highlighted, or -1.
+    Q_PROPERTY(int revealedRow READ revealedRow NOTIFY revealedRowChanged)
 
   public:
     static SiteCameraDirectory* create(QQmlEngine*, QJSEngine*) {
@@ -46,6 +48,8 @@ class SiteCameraDirectory : public QAbstractListModel {
         CameraNameRole,
         CameraLocationRole,
         CameraRecordingRole,
+        // True on the row global search just chose.
+        RevealedRole,
     };
     Q_ENUM(Role)
 
@@ -80,6 +84,13 @@ class SiteCameraDirectory : public QAbstractListModel {
     // How many of siteId's cameras are enabled and recording; false while the
     // site has no camera list (signed out, offline, loading).
     bool recordingCounts(const QString& siteId, int* enabled, int* recording) const;
+    // Global search chose a camera: if the key (see CameraKey.h) names one of
+    // these cameras, its row becomes revealedRow for a moment. False for an
+    // active-site camera or one not listed.
+    Q_INVOKABLE bool reveal(const QString& key);
+    int revealedRow() const { return m_revealedRow; }
+    static constexpr int kRevealMs = 1500;
+
     // Fetches every listed site's cameras again.
     Q_INVOKABLE void refresh();
 
@@ -106,6 +117,7 @@ class SiteCameraDirectory : public QAbstractListModel {
     void recordingStateChanged(const QString& siteId, const QString& cameraId, bool recording);
     // The site's backend came back after an error: its streams need asking again.
     void backendRecovered(const QString& siteId);
+    void revealedRowChanged();
 
   private:
     struct Block {
@@ -132,9 +144,12 @@ class SiteCameraDirectory : public QAbstractListModel {
     const CameraDto* find(const QString& siteId, const QString& cameraId) const;
     void setState(const QString& siteId, const QString& state);
     static QString stateText(const Block& block);
+    void setRevealedRow(int row);
 
     SiteManager* m_sites;
     QList<Block> m_blocks;
     QList<Row> m_rows;
     QTimer m_refreshTimer;
+    QTimer m_revealTimer;
+    int m_revealedRow = -1;
 };

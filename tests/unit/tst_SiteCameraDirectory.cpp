@@ -111,6 +111,25 @@ class TestSiteCameraDirectory : public QObject {
         QVERIFY(!rows(SiteCameraDirectory::SiteIdRole).contains(b));
     }
 
+    void searchRevealsAnotherSitesCameraForAMoment() {
+        m_dir->insertTestCamera("reveal-site", "Depot East", "cam-a", "Gate");
+        m_dir->insertTestCamera("reveal-site", "Depot East", "cam-b", "Dock");
+        QSignalSpy changed(m_dir, &SiteCameraDirectory::revealedRowChanged);
+        // An active-site camera (a bare id) is not one of these.
+        QVERIFY(!m_dir->reveal("cam-b"));
+        QCOMPARE(m_dir->revealedRow(), -1);
+        QVERIFY(m_dir->reveal("reveal-site/cam-b"));
+        const int row = m_dir->revealedRow();
+        QVERIFY(row >= 0);
+        QCOMPARE(m_dir->index(row).data(SiteCameraDirectory::CameraIdRole).toString(),
+                 QStringLiteral("cam-b"));
+        QVERIFY(m_dir->index(row).data(SiteCameraDirectory::RevealedRole).toBool());
+        QTRY_COMPARE_WITH_TIMEOUT(m_dir->revealedRow(), -1, SiteCameraDirectory::kRevealMs + 1000);
+        QVERIFY(!m_dir->index(row).data(SiteCameraDirectory::RevealedRole).toBool());
+        QCOMPARE(changed.count(), 2);
+        m_dir->clearTestCameras();
+    }
+
     void aStreamIsAskedOfTheCamerasOwnSite() {
         const QString a = addSite("Head office");
         const QString b = addSite("Depot East");

@@ -217,6 +217,8 @@ Item {
             Shell.sidePanelVisible = true
             if (liveArea.cameraPanel)
                 liveArea.cameraPanel.flashCamera(cameraId)
+            // Another site's camera is shown in Other sites instead.
+            SiteCameras.reveal(cameraId)
         }
 
         onPipelineActivated: (pipelineId) => {

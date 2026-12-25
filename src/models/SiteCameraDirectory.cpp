@@ -4,6 +4,7 @@
 #include "SiteCameraDirectory.h"
 
 #include "BackendClient.h"
+#include "CameraKey.h"
 #include "CameraModel.h"
 #include "LiveViewLogging.h"
 #include "RestreamAuth.h"
@@ -25,6 +26,9 @@ SiteCameraDirectory::SiteCameraDirectory(SiteManager* sites, QObject* parent)
     m_refreshTimer.setInterval(kRefreshIntervalMs);
     connect(&m_refreshTimer, &QTimer::timeout, this, &SiteCameraDirectory::refresh);
     m_refreshTimer.start();
+    m_revealTimer.setSingleShot(true);
+    m_revealTimer.setInterval(kRevealMs);
+    connect(&m_revealTimer, &QTimer::timeout, this, [this] { setRevealedRow(-1); });
     sync();
 }
 
@@ -55,6 +59,8 @@ QVariant SiteCameraDirectory::data(const QModelIndex& index, int role) const {
         return cam ? cam->location : QString();
     case CameraRecordingRole:
         return cam && cam->recording;
+    case RevealedRole:
+        return index.row() == m_revealedRow;
     default:
         return {};
     }
@@ -68,7 +74,38 @@ QHash<int, QByteArray> SiteCameraDirectory::roleNames() const {
             {CameraIdRole, "cameraId"},
             {CameraNameRole, "cameraName"},
             {CameraLocationRole, "cameraLocation"},
-            {CameraRecordingRole, "cameraRecording"}};
+            {CameraRecordingRole, "cameraRecording"},
+            {RevealedRole, "revealed"}};
+}
+
+bool SiteCameraDirectory::reveal(const QString& key) {
+    const CameraKey::Parts parts = CameraKey::split(key);
+    int found = -1;
+    for (int i = 0; i < m_rows.size() && !parts.siteId.isEmpty(); ++i) {
+        const Block& block = m_blocks.at(m_rows.at(i).block);
+        const int camera = m_rows.at(i).camera;
+        if (camera >= 0 && block.siteId == parts.siteId &&
+            block.cameras.at(camera).id == parts.cameraId) {
+            found = i;
+            break;
+        }
+    }
+    setRevealedRow(found);
+    if (found < 0)
+        return false;
+    m_revealTimer.start();
+    return true;
+}
+
+void SiteCameraDirectory::setRevealedRow(int row) {
+    if (row == m_revealedRow)
+        return;
+    const int old = m_revealedRow;
+    m_revealedRow = row;
+    for (int r : {old, row})
+        if (r >= 0 && r < m_rows.size())
+            emit dataChanged(index(r), index(r), {RevealedRole});
+    emit revealedRowChanged();
 }
 
 QString SiteCameraDirectory::stateText(const Block& block) {
@@ -300,6 +337,8 @@ void SiteCameraDirectory::stopRestream(const QString& siteId, const QString& cam
 
 void SiteCameraDirectory::rebuildRows() {
     beginResetModel();
+    m_revealedRow = -1;
+    m_revealTimer.stop();
     m_rows.clear();
     for (int b = 0; b < m_blocks.size(); ++b) {
         if (m_blocks.at(b).cameras.isEmpty()) {
@@ -311,6 +350,7 @@ void SiteCameraDirectory::rebuildRows() {
     }
     endResetModel();
     emit countChanged();
+    emit revealedRowChanged();
 }
 
 void SiteCameraDirectory::setState(const QString& siteId, const QString& state) {
