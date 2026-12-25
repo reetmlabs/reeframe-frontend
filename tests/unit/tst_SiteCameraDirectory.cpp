@@ -3,6 +3,7 @@
 
 #include "AppDatabase.h"
 #include "BackendClient.h"
+#include "CoordinatorClient.h"
 #include "CoordinatorManager.h"
 #include "FakeBackendServer.h"
 #include "SiteCameraDirectory.h"
@@ -13,6 +14,7 @@
 #include <QJsonObject>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
+#include <QSet>
 #include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTest>
@@ -118,6 +120,39 @@ class TestSiteCameraDirectory : public QObject {
         const QString path = QStringLiteral("POST /cameras/cam-front/restream/start?quality=sub");
         QVERIFY(requestsTo(m_servers.at(1)).contains(path));
         QVERIFY(!requestsTo(m_servers.at(0)).contains(path));
+    }
+
+    void coordinatorSitesComeThroughTheCoordinatorWhichDecidesTheLimit_data() {
+        QTest::addColumn<QString>("edition");
+        QTest::addColumn<int>("otherSites");
+        // Community: 2 sites, the third is pro_required and never listed.
+        QTest::newRow("community") << QStringLiteral("community") << 1;
+        QTest::newRow("pro") << QStringLiteral("pro") << 2;
+    }
+
+    void coordinatorSitesComeThroughTheCoordinatorWhichDecidesTheLimit() {
+        QFETCH(QString, edition);
+        QFETCH(int, otherSites);
+        auto* coordinator = new FakeBackendServer(QFINDTESTDATA("../e2e/scenario.json"), 0, this);
+        coordinator->setEdition(edition);
+        m_servers.append(coordinator);
+        QVERIFY(m_coordinators->addConnection(coordinator->url()));
+        m_coordinators->client()->signIn("admin", "e2e-password");
+        QTRY_COMPARE_WITH_TIMEOUT(m_sites->rowCount(), 3, 5000);
+        m_sites->setActiveSiteIndex(0);
+        QSet<QString> sites;
+        [&]() {
+            QTRY_VERIFY_WITH_TIMEOUT(
+                [&] {
+                    sites.clear();
+                    for (int r = 0; r < m_dir->rowCount(); ++r)
+                        if (!m_dir->index(r).data(SiteCameraDirectory::CameraIdRole).toString().isEmpty())
+                            sites.insert(m_dir->index(r).data(SiteCameraDirectory::SiteIdRole).toString());
+                    return sites.size() == otherSites;
+                }(),
+                5000);
+        }();
+        QVERIFY(!sites.contains(m_sites->activeSiteId()));
     }
 };
 
