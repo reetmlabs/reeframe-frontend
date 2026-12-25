@@ -63,6 +63,20 @@ TestCase {
         verify(client !== null, "a BackendClient must exist for a Coordinator-sourced site");
     }
 
+    function test_aProRequiredSiteIsListedButNeverActive() {
+        const url = addConnection();
+        const stamp = Date.now();
+        SiteManager.seedRemoteSiteForTest(url, "qmltest-pro-" + stamp, "Paused", "http://127.0.0.1:1", true);
+        SiteManager.seedRemoteSiteForTest(url, "qmltest-ok-" + stamp, "Open", "http://127.0.0.1:2");
+        wait(50);
+
+        verify(SiteManager.siteProRequired("qmltest-pro-" + stamp));
+        verify(!SiteManager.siteProRequired("qmltest-ok-" + stamp));
+        compare(SiteManager.activeSiteId, "qmltest-ok-" + stamp);
+        SiteManager.activeSiteIndex = SiteManager.siteIndexById("qmltest-pro-" + stamp);
+        compare(SiteManager.activeSiteId, "qmltest-ok-" + stamp);
+    }
+
     function test_removingTheOnlyConnectionFallsBackToLocalMode() {
         const url = addConnection();
         const beId = "qmltest-be-" + Date.now();

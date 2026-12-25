@@ -16,6 +16,7 @@
 #include <QStringList>
 #include <QUrl>
 #include <QUuid>
+#include <algorithm>
 #include <iterator>
 
 // Matches BackendClient's own health-poll interval, for the same reason: light
@@ -97,6 +98,8 @@ QVariant SiteManager::data(const QModelIndex& index, int role) const {
     }
     case SiteCoordinatorUrlRole:
         return site.coordinatorUrl;
+    case SiteProRequiredRole:
+        return site.proRequired;
     default:
         return {};
     }
@@ -111,11 +114,12 @@ QHash<int, QByteArray> SiteManager::roleNames() const {
         {SitePrimaryUrlRole, "sitePrimaryUrl"},
         {SiteVersionRole, "siteVersion"},
         {SiteCoordinatorUrlRole, "siteCoordinatorUrl"},
+        {SiteProRequiredRole, "siteProRequired"},
     };
 }
 
 void SiteManager::setActiveSiteIndex(int i) {
-    if (i == m_activeSiteIndex || i < 0 || i >= m_sites.size())
+    if (i == m_activeSiteIndex || i < 0 || i >= m_sites.size() || m_sites.at(i).proRequired)
         return;
     m_activeSiteIndex = i;
     emit activeSiteChanged();
@@ -382,6 +386,11 @@ int SiteManager::siteIndexById(const QString& siteId) const {
     return -1;
 }
 
+bool SiteManager::siteProRequired(const QString& siteId) const {
+    const int i = siteIndexById(siteId);
+    return i >= 0 && m_sites.at(i).proRequired;
+}
+
 BackendClient::Status SiteManager::worstStatus(const SiteEntry& site) const {
     auto result = BackendClient::Status::Disconnected;
     for (const auto& node : site.nodes) {
@@ -482,9 +491,10 @@ void SiteManager::requestCoordinatorSiteToken(const QString& coordinatorUrl, con
 }
 
 void SiteManager::seedRemoteSiteForTest(const QString& coordinatorUrl, const QString& beId,
-                                        const QString& name, const QString& beUrl) {
+                                        const QString& name, const QString& beUrl,
+                                        bool proRequired) {
     auto sites = m_remoteSitesByConnection.value(coordinatorUrl);
-    sites.append({beId, name, beUrl, coordinatorUrl});
+    sites.append({beId, name, beUrl, coordinatorUrl, proRequired});
     applyRemoteSites(coordinatorUrl, sites);
 }
 
@@ -514,15 +524,21 @@ void SiteManager::rebuildVisibleSitesFromRemote() {
     for (auto it = m_remoteSitesByConnection.constBegin();
          it != m_remoteSitesByConnection.constEnd(); ++it) {
         for (const auto& remote : it.value()) {
-            SiteEntry site{
-                remote.beId, remote.name, {{remote.beId, remote.beUrl}}, remote.coordinatorUrl};
+            SiteEntry site{remote.beId, remote.name, {{remote.beId, remote.beUrl}},
+                           remote.coordinatorUrl, remote.proRequired};
             m_sites.append(std::move(site));
-            createClient(remote.beId, remote.beUrl, remote.beId, remote.coordinatorUrl)
-                ->checkHealth();
+            auto* client =
+                createClient(remote.beId, remote.beUrl, remote.beId, remote.coordinatorUrl);
+            // A site the Coordinator won't open is listed without being reached.
+            if (!remote.proRequired)
+                client->checkHealth();
         }
     }
     endResetModel();
-    m_activeSiteIndex = 0;
+    // The active site is the first one the Coordinator opens.
+    const auto usable = std::find_if(m_sites.cbegin(), m_sites.cend(),
+                                     [](const SiteEntry& s) { return !s.proRequired; });
+    m_activeSiteIndex = usable == m_sites.cend() ? 0 : int(usable - m_sites.cbegin());
     emit countChanged();
     emit activeSiteChanged();
 }
@@ -564,5 +580,6 @@ void SiteManager::rebuildForModeChange() {
 
 RemoteSiteDto SiteManager::fromJson(const QJsonObject& obj, const QString& coordinatorUrl) {
     return {obj.value("be_id").toString(), obj.value("name").toString(),
-            obj.value("be_url").toString(), coordinatorUrl};
+            obj.value("be_url").toString(), coordinatorUrl,
+            obj.value("pro_required").toBool()};
 }

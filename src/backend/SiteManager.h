@@ -30,6 +30,8 @@ struct SiteEntry {
     // Coordinator connection URL this site's GET /me/sites answer came
     // from, once at least one Coordinator connection is configured.
     QString coordinatorUrl;
+    // Marked pro_required by the Coordinator: listed, but never opened.
+    bool proRequired = false;
 };
 
 class SiteManager : public QAbstractListModel {
@@ -61,6 +63,7 @@ class SiteManager : public QAbstractListModel {
         SitePrimaryUrlRole,
         SiteVersionRole,
         SiteCoordinatorUrlRole,
+        SiteProRequiredRole,
     };
     Q_ENUM(Role)
 
@@ -88,6 +91,8 @@ class SiteManager : public QAbstractListModel {
     Q_INVOKABLE void checkHealth(const QString& siteId);
     Q_INVOKABLE void testConnection(const QString& url);
     Q_INVOKABLE int siteIndexById(const QString& siteId) const;
+    // What the Coordinator said about the site, false for a direct site.
+    Q_INVOKABLE bool siteProRequired(const QString& siteId) const;
 
     // Adds the first site listed in a defaults file such as
     // /etc/reeframe/frontend-defaults.json, without credentials, and logs the
@@ -113,7 +118,8 @@ class SiteManager : public QAbstractListModel {
     // returned it, bypassing the network round trip. coordinatorUrl must
     // already be a connection CoordinatorManager knows about.
     Q_INVOKABLE void seedRemoteSiteForTest(const QString& coordinatorUrl, const QString& beId,
-                                           const QString& name, const QString& beUrl);
+                                           const QString& name, const QString& beUrl,
+                                           bool proRequired = false);
 
     // Test-only: clears every seeded/fetched remote site and rebuilds the
     // (now empty) Coordinator site list. No effect in local mode.

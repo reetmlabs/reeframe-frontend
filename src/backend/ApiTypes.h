@@ -117,6 +117,8 @@ struct RemoteSiteDto {
     QString name;
     QString beUrl;
     QString coordinatorUrl;
+    // The Coordinator keeps this site but won't open it on its edition.
+    bool proRequired = false;
 };
 
 struct RecordingDto {
