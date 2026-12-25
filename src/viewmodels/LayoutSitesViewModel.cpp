@@ -213,6 +213,63 @@ LayoutSitesViewModel::Recording LayoutSitesViewModel::otherSitesRecording() cons
     return r;
 }
 
+QStringList LayoutSitesViewModel::troubledSites() const {
+    QStringList out;
+    if (!mixed())
+        return out;
+    for (const QString& siteId : m_rows)
+        if (siteId != m_extraSite && siteState(siteId) != QLatin1String("ready"))
+            out << siteId;
+    return out;
+}
+
+QVariantList LayoutSitesViewModel::banners() const {
+    QVariantList out;
+    const QStringList troubled = troubledSites();
+    for (const QString& siteId : troubled.mid(0, kMaxBanners)) {
+        const QString state = siteState(siteId);
+        const QString name = m_sites ? m_sites->siteName(siteId) : QString();
+        const int n = tileCount(siteId);
+        const QString tiles = n == 1 ? tr("1 tile in this layout") : tr("%1 tiles in this layout").arg(n);
+        QVariantMap banner{{QStringLiteral("siteId"), siteId}};
+        QString text;
+        QString action;
+        QString actionText;
+        if (state == QLatin1String("signedOut")) {
+            text = coordinatorMode() ? tr("Sign in to the Coordinator to see %1").arg(name)
+                                     : tr("%1 needs sign-in").arg(name);
+            action = QStringLiteral("signIn");
+            actionText = tr("Sign in");
+        } else if (state == QLatin1String("offline")) {
+            const QDateTime since = m_offlineSince.value(siteId);
+            text = since.isValid()
+                       ? tr("%1 is offline since %2").arg(name, since.toString(QStringLiteral("HH:mm")))
+                       : tr("%1 is offline").arg(name);
+            action = QStringLiteral("retry");
+            actionText = tr("Retry now");
+        } else {
+            text = stateText(siteId, state);
+        }
+        QString full = text + QStringLiteral(" · ") + tiles;
+        if (state == QLatin1String("offline"))
+            full += QStringLiteral(" · ") + tr("retrying");
+        // Same icon and tone as the site's row.
+        const int row = m_rows.indexOf(siteId);
+        banner.insert(QStringLiteral("icon"), data(index(row), SiteIconRole));
+        banner.insert(QStringLiteral("tone"), data(index(row), SiteToneRole));
+        banner.insert(QStringLiteral("text"), full);
+        banner.insert(QStringLiteral("action"), action);
+        banner.insert(QStringLiteral("actionText"), actionText);
+        out << banner;
+    }
+    return out;
+}
+
+QString LayoutSitesViewModel::moreText() const {
+    const int more = int(troubledSites().size()) - kMaxBanners;
+    return more > 0 ? tr("+%1 more").arg(more) : QString();
+}
+
 QStringList LayoutSitesViewModel::listedSites() const {
     QStringList ids = m_layout ? m_layout->siteIds() : QStringList();
     // The active site first, as in the camera tree.
@@ -276,6 +333,14 @@ void LayoutSitesViewModel::watchClients() {
 }
 
 void LayoutSitesViewModel::refreshStates() {
+    for (const QString& siteId : std::as_const(m_rows)) {
+        if (siteState(siteId) == QLatin1String("offline")) {
+            if (!m_offlineSince.contains(siteId))
+                m_offlineSince.insert(siteId, QDateTime::currentDateTime());
+        } else {
+            m_offlineSince.remove(siteId);
+        }
+    }
     if (!m_rows.isEmpty())
         emit dataChanged(index(0), index(m_rows.size() - 1));
     emit summaryChanged();
@@ -361,6 +426,14 @@ void LayoutSitesViewModel::signIn(const QString& siteId, const QString& username
     }
     setBusy(siteId, true);
     client->signIn(username, password);
+}
+
+void LayoutSitesViewModel::runBannerAction(const QString& siteId) {
+    const QString state = siteState(siteId);
+    if (state == QLatin1String("signedOut"))
+        openSignIn();
+    else if (state == QLatin1String("offline"))
+        retry(siteId);
 }
 
 void LayoutSitesViewModel::retry(const QString& siteId) {

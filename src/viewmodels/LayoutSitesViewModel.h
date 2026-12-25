@@ -5,7 +5,9 @@
 #include "QmlInstance.h"
 
 #include <QAbstractListModel>
+#include <QDateTime>
 #include <QHash>
+#include <QVariantList>
 #include <QMetaObject>
 #include <QPointer>
 #include <QStringList>
@@ -35,6 +37,11 @@ class LayoutSitesViewModel : public QAbstractListModel {
     Q_PROPERTY(int signInCount READ signInCount NOTIFY summaryChanged)
     Q_PROPERTY(bool popupOpen READ popupOpen NOTIFY popupChanged)
     Q_PROPERTY(bool signInOpen READ signInOpen NOTIFY signInChanged)
+    // Site banners above the grid, one per site of the layout with a
+    // problem, at most two: [{siteId, icon, tone, text, action, actionText}],
+    // action "signIn", "retry" or "". moreText is "+1 more" past two.
+    Q_PROPERTY(QVariantList banners READ banners NOTIFY summaryChanged)
+    Q_PROPERTY(QString moreText READ moreText NOTIFY summaryChanged)
     // In Coordinator mode one sign-in covers every site.
     Q_PROPERTY(bool coordinatorMode READ coordinatorMode NOTIFY summaryChanged)
 
@@ -84,6 +91,9 @@ class LayoutSitesViewModel : public QAbstractListModel {
     bool popupOpen() const { return m_popupOpen; }
     bool signInOpen() const { return m_signInOpen; }
     bool coordinatorMode() const;
+    QVariantList banners() const;
+    QString moreText() const;
+    static constexpr int kMaxBanners = 2;
 
     // The state of one site, as in SiteStateRole.
     Q_INVOKABLE QString siteState(const QString& siteId) const;
@@ -106,6 +116,9 @@ class LayoutSitesViewModel : public QAbstractListModel {
     Q_INVOKABLE void closeSignIn();
     Q_INVOKABLE void signIn(const QString& siteId, const QString& username,
                             const QString& password);
+    // A banner's button: Sign in for a signed-out site, Retry now for an
+    // offline one.
+    Q_INVOKABLE void runBannerAction(const QString& siteId);
     // Checks an offline site again and fetches its cameras.
     Q_INVOKABLE void retry(const QString& siteId);
 
@@ -121,6 +134,8 @@ class LayoutSitesViewModel : public QAbstractListModel {
     QStringList listedSites() const;
     int tileCount(const QString& siteId) const;
     QString stateText(const QString& siteId, const QString& state) const;
+    // The layout's sites with a problem, in listing order.
+    QStringList troubledSites() const;
     void setBusy(const QString& siteId, bool busy, const QString& error = {});
 
     QPointer<TileLayoutModel> m_layout;
@@ -132,6 +147,8 @@ class LayoutSitesViewModel : public QAbstractListModel {
     QString m_extraSite;
     bool m_popupOpen = false;
     bool m_signInOpen = false;
+    // When each site was first seen offline, for "offline since 09:12".
+    QHash<QString, QDateTime> m_offlineSince;
     QHash<QString, bool> m_busy;
     QHash<QString, QString> m_errors;
     QList<QMetaObject::Connection> m_clientConnections;

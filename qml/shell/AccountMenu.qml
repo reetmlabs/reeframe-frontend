@@ -95,6 +95,76 @@ AbstractButton {
                 elide: Text.ElideRight
             }
 
+            // With several sites: every site, signed in or still missing.
+            Rectangle { visible: AccountSites.count > 1; width: parent.width; height: 1; color: Theme.border }
+
+            Text {
+                objectName: "accountSitesSummary"
+                visible: AccountSites.count > 1
+                text: AccountSites.summaryText
+                Accessible.role: Accessible.StaticText
+                Accessible.name: text
+                font.pixelSize: Theme.fontS
+                font.weight: Font.Medium
+                color: AccountSites.missingCount > 0 ? Theme.warning : Theme.textSecondary
+                width: parent.width
+                elide: Text.ElideRight
+            }
+
+            Repeater {
+                model: AccountSites.count > 1 ? AccountSites : null
+
+                delegate: Item {
+                    id: siteRow
+                    required property string siteId
+                    required property string siteName
+                    required property bool siteSignedIn
+                    required property string siteStateText
+                    required property bool siteActive
+
+                    objectName: "accountSite_" + siteRow.siteId
+                    width: parent ? parent.width : 0
+                    height: Math.max(siteText.implicitHeight, siteSignIn.height)
+                    Accessible.role: Accessible.ListItem
+                    Accessible.name: qsTr("%1: %2").arg(siteRow.siteName).arg(siteRow.siteStateText)
+
+                    Column {
+                        id: siteText
+                        anchors { left: parent.left; right: siteSignIn.left; rightMargin: Theme.spaceXs; verticalCenter: parent.verticalCenter }
+                        Text {
+                            width: parent.width
+                            text: siteRow.siteName
+                            font.pixelSize: Theme.fontS
+                            font.weight: siteRow.siteActive ? Font.DemiBold : Font.Normal
+                            color: Theme.textPrimary
+                            elide: Text.ElideRight
+                        }
+                        Text {
+                            width: parent.width
+                            text: siteRow.siteStateText
+                            font.pixelSize: Theme.fontXs
+                            color: siteRow.siteSignedIn ? Theme.textTertiary : Theme.warning
+                            elide: Text.ElideRight
+                        }
+                    }
+                    ToolbarButton {
+                        id: siteSignIn
+                        objectName: "accountSiteSignIn_" + siteRow.siteId
+                        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                        visible: !siteRow.siteSignedIn
+                        width: visible ? implicitWidth : 0
+                        text: qsTr("Sign in")
+                        Accessible.name: qsTr("Sign in to %1").arg(siteRow.siteName)
+                        showText: true
+                        iconSize: 0
+                        onClicked: {
+                            LayoutSites.openSignIn(siteRow.siteId)
+                            profilePopup.close()
+                        }
+                    }
+                }
+            }
+
             HoverButton {
                 objectName: "profileSignInButton"
                 width: parent.width

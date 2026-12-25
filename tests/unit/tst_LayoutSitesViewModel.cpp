@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include "AppDatabase.h"
+#include "AccountSitesViewModel.h"
 #include "BackendClient.h"
 #include "CameraModel.h"
 #include "CommandRegistry.h"
@@ -162,6 +163,51 @@ class TestLayoutSitesViewModel : public QObject {
                  QStringLiteral("Not in this layout"));
         m_vm->closeSignIn();
         QVERIFY(!row(c, LayoutSitesViewModel::SiteIdRole).isValid());
+    }
+
+    // Banners above the grid: one per site with a problem, at most two, then
+    // "+N more". The account list says who is signed in where.
+    void bannersNameEachSiteWithAProblem() {
+        AccountSitesViewModel account(m_sites);
+        const QString a = addSite("Head office", true);
+        const QString b = addSite("Depot East", false);
+        const QString c = addSite("Warehouse", false);
+        const QString d = addSite("Shop", true);
+        m_sites->setActiveSiteIndex(m_sites->siteIndexById(a));
+        m_layout->setActiveSiteId(a);
+        m_layout->setActiveProfileId(m_layout->createProfile("Banners " + a));
+        m_layout->assignCamera(m_layout->addTile(), "cam-front");
+        m_layout->assignCamera(m_layout->addTile(), "cam-front", b);
+        m_layout->assignCamera(m_layout->addTile(), "cam-yard", b);
+        QVERIFY(m_vm->banners().size() == 1);
+        QVariantMap banner = m_vm->banners().first().toMap();
+        QCOMPARE(banner["text"].toString(),
+                 QStringLiteral("Depot East needs sign-in · 2 tiles in this layout"));
+        QCOMPARE(banner["action"].toString(), QStringLiteral("signIn"));
+        QVERIFY(m_vm->moreText().isEmpty());
+        m_vm->runBannerAction(b);
+        QVERIFY(m_vm->signInOpen());
+        m_vm->closeSignIn();
+
+        // An offline site: since when, and Retry now.
+        m_layout->assignCamera(m_layout->addTile(), "cam-front", d);
+        delete m_servers.takeLast();
+        m_sites->checkHealth(d);
+        QTRY_COMPARE_WITH_TIMEOUT(m_vm->siteState(d), QStringLiteral("offline"), 10000);
+        QCOMPARE(m_vm->banners().size(), 2);
+        banner = m_vm->banners().at(1).toMap();
+        QVERIFY(banner["text"].toString().startsWith(QStringLiteral("Shop is offline since ")));
+        QVERIFY(banner["text"].toString().endsWith(QStringLiteral(" · 1 tile in this layout · retrying")));
+        QCOMPARE(banner["actionText"].toString(), QStringLiteral("Retry now"));
+
+        // A third site with a problem goes under "+1 more".
+        m_layout->assignCamera(m_layout->addTile(), "cam-front", c);
+        QCOMPARE(m_vm->banners().size(), 2);
+        QCOMPARE(m_vm->moreText(), QStringLiteral("+1 more"));
+
+        QCOMPARE(account.rowCount(), 4);
+        QCOMPARE(account.summaryText(), QStringLiteral("Signed in to 2 of 4 sites"));
+        QCOMPARE(account.missingCount(), 2);
     }
 };
 

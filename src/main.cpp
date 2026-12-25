@@ -41,6 +41,7 @@ Q_IMPORT_QML_PLUGIN(ReeframePlugin)
 #include "TimelineViewModel.h"
 #include "SitesViewModel.h"
 #include "ConnectionViewModel.h"
+#include "AccountSitesViewModel.h"
 #include "LayoutSitesViewModel.h"
 #include "MultiSiteViewModel.h"
 #include "SiteCameraDirectory.h"
@@ -170,6 +171,7 @@ int main(int argc, char* argv[]) {
                                                  coordinatorManager, commands, &app);
     statusInfo->setLayoutSites(layoutSites, shell);
     QmlInstance<LayoutSitesViewModel>::set(layoutSites);
+    QmlInstance<AccountSitesViewModel>::set(new AccountSitesViewModel(siteManager, &app));
     auto* timelineController = new TimelineController(&app);
     QmlInstance<TimelineController>::set(timelineController);
     auto* timelineBar =

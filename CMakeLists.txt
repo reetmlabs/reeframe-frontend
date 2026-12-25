@@ -146,6 +146,7 @@ qt_add_qml_module(reeframe-fe-core
         qml/components/TimelineBar.qml
         qml/components/MixedGridBand.qml
         qml/components/OtherSitesCameraList.qml
+        qml/components/SiteBanners.qml
         qml/components/CameraTileOverlay.qml
         qml/components/CameraTileHeader.qml
         qml/components/HoverButton.qml
@@ -286,6 +287,8 @@ qt_add_qml_module(reeframe-fe-core
         src/viewmodels/MultiSiteViewModel.cpp
         src/viewmodels/LayoutSitesViewModel.h
         src/viewmodels/LayoutSitesViewModel.cpp
+        src/viewmodels/AccountSitesViewModel.h
+        src/viewmodels/AccountSitesViewModel.cpp
         src/models/CameraKey.h
 )
 

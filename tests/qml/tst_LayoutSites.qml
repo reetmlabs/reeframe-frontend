@@ -65,4 +65,14 @@ TestCase {
         tryCompare(dialog, "visible", false);
         compare(LayoutSites.signInOpen, false);
     }
+
+    function test_aBannerNamesTheSiteThatCantShowVideo() {
+        // The test site isn't one of this app's sites: it reads as removed.
+        const banner = findChild(appUnderTest, "siteBanner_qmltest-ls-site-b");
+        verify(banner !== null, "a banner for the other site");
+        tryCompare(banner, "visible", true);
+        verify(banner.Accessible.name.indexOf("Site removed from this app · 1 tile in this layout") === 0);
+        compare(findChild(appUnderTest, "siteBannerAction_qmltest-ls-site-b").visible, false);
+        compare(findChild(appUnderTest, "siteBannersMore").visible, false);
+    }
 }

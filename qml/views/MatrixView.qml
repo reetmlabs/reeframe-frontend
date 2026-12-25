@@ -190,6 +190,12 @@ Item {
         anchors { left: parent.left; right: parent.right; top: header.bottom }
     }
 
+    SiteBanners {
+        id: siteBanners
+        objectName: "siteBanners"
+        anchors { left: parent.left; right: parent.right; top: mixedGridBand.bottom }
+    }
+
     /* ----- Grid ----- */
     Item {
         id: gridArea
@@ -197,7 +203,7 @@ Item {
         Accessible.role: Accessible.Grouping
         Accessible.name: qsTr("Camera matrix")
         clip: true
-        anchors { left: parent.left; right: parent.right; top: mixedGridBand.bottom; bottom: parent.bottom }
+        anchors { left: parent.left; right: parent.right; top: siteBanners.bottom; bottom: parent.bottom }
 
         // Target row height a lightly-occupied grid settles on. Keeps rows a
         // sane size on a short window instead of always cramming into at
