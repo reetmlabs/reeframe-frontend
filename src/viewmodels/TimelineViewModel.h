@@ -19,6 +19,7 @@ class BackendClient;
 class CameraModel;
 class CommandRegistry;
 class SiteManager;
+class TileLayoutModel;
 class TimelineController;
 
 // The timeline bar under the Live matrix: the visible time window with its
@@ -149,7 +150,8 @@ class TimelineViewModel : public QObject {
     qint64 playheadMs() const { return m_playhead; }
     // The cameras whose recordings and events the bar shows, as camera keys:
     // another site's camera is "site/camera" and its recordings come from
-    // that site.
+    // that site. With nothing selected or scoped: every camera of the active
+    // site and the cameras of the layout's other sites.
     QStringList drivenCameraIds() const;
 
     Q_INVOKABLE void goLive();
@@ -172,6 +174,9 @@ class TimelineViewModel : public QObject {
     // Opens the jump-to-time field (T); jumpTo() closes it when it worked.
     Q_INVOKABLE void requestJump();
     Q_INVOKABLE bool jumpTo(const QString& text);
+
+    // The layout on the grid: "All cameras" also covers its other sites.
+    void setLayout(TileLayoutModel* layout);
 
     // Test seams. The clock stops at the given time; screenshots need it.
     Q_INVOKABLE void setClockForTest(const QString& isoTime) {
@@ -205,17 +210,23 @@ class TimelineViewModel : public QObject {
     void rebuildMarkers();
     void scheduleFetch();
     void fetch();
-    void applyCoverage(const QJsonObject& root);
-    void fetchDailyCoverage(BackendClient* client, int generation);
+    // site's cameras are its own ids; the data is kept under camera keys.
+    void applyCoverage(const QString& site, const QStringList& cameras, const QJsonObject& root);
+    void fetchDailyCoverage(BackendClient* client, const QString& site, const QStringList& cameras,
+                            int generation);
     static bool usesDailyCoverage(qint64 span);
-    void fetchEvents(BackendClient* client, const QString& query, int generation,
-                     const QString& cursor, int pagesLeft);
+    void fetchEvents(BackendClient* client, const QString& site, const QStringList& cameras,
+                     const QString& query, int generation, const QString& cursor, int pagesLeft);
+    QString keyFor(const QString& site, const QString& cameraId) const;
+    // Swaps in one site's recordings, keeping the other sites'.
+    void replaceRecordings(const QString& site, QHash<QString, QList<Span>> recordings);
     void refetchIfNeeded();
     const Event* neighbourEvent(int direction) const;
 
     QPointer<TimelineController> m_controller;
     QPointer<SiteManager> m_sites;
     QPointer<CameraModel> m_cameras;
+    QPointer<TileLayoutModel> m_layout;
 
     qint64 m_start = 0;
     qint64 m_end = 0;
@@ -238,13 +249,14 @@ class TimelineViewModel : public QObject {
     // Loaded data per camera, for the range m_fetchFrom..m_fetchTo.
     QHash<QString, QList<Span>> m_recordings;
     QHash<QString, QList<Event>> m_events;
-    QHash<QString, QList<Event>> m_pendingEvents;
+    // Events still paging in, per site.
+    QHash<QString, QHash<QString, QList<Event>>> m_pendingEvents;
     qint64 m_fetchFrom = 0;
     qint64 m_fetchTo = 0;
-    // The driven camera keys at the last fetch, and their ids on m_fetchedSite.
+    // The driven camera keys at the last fetch.
     QStringList m_fetchedKeys;
-    QStringList m_fetchedCameras;
     bool m_fetchedDaily = false;
+    // The active site at the last fetch: bare ids are its cameras.
     QString m_fetchedSite;
     int m_generation = 0;
     QTimer m_fetchDelay;

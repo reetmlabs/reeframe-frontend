@@ -11,6 +11,7 @@
 #include "SiteManager.h"
 #include "TimelineController.h"
 #include "TimelineViewModel.h"
+#include "TileLayoutModel.h"
 
 #include <QJsonArray>
 #include <QRegularExpression>
@@ -395,6 +396,63 @@ class TestTimelineViewModel : public QObject {
         };
         QVERIFY(coverageAsked(depot));
         QVERIFY(!coverageAsked(home));
+        m_sites->removeSite(b);
+        m_sites->removeSite(a);
+    }
+
+    // "All cameras" with a layout that mixes sites: one bulk coverage call
+    // and one events call per site, merged into one band.
+    void allCamerasMergesEverySiteOfTheLayout() {
+        auto* home = new FakeBackendServer(QFINDTESTDATA("../e2e/scenario.json"), 0, this);
+        auto* depot = new FakeBackendServer(QFINDTESTDATA("../e2e/scenario.json"), 0, this);
+        const QString a = m_sites->addSite("Home");
+        m_sites->addNode(a, home->url());
+        const QString b = m_sites->addSite("Depot");
+        m_sites->addNode(b, depot->url());
+        m_sites->setActiveSiteIndex(m_sites->siteIndexById(a));
+        for (const QString& site : {a, b}) {
+            BackendClient* client = m_sites->clientForSite(site);
+            client->signIn("admin", "e2e-password");
+            QTRY_VERIFY_WITH_TIMEOUT(client->hasSession(), 5000);
+        }
+        QTRY_COMPARE_WITH_TIMEOUT(m_cameras->rowCount(), 2, 5000);
+        const auto eventCount = [this]() {
+            int n = 0;
+            for (const QVariant& m : m_vm->markers())
+                n += m.toMap().value("count").toInt();
+            return n;
+        };
+        // The active site alone first.
+        QTRY_VERIFY_WITH_TIMEOUT(eventCount() > 0, 5000);
+        QTest::qWait(300);
+        const int homeOnly = eventCount();
+
+        TileLayoutModel layout(m_db);
+        layout.setActiveSiteId(a);
+        layout.setActiveProfileId(layout.createProfile("Merged " + a));
+        layout.assignCamera(layout.addTile(), "cam-front");
+        layout.assignCamera(layout.addTile(), "cam-front", b);
+        m_vm->setLayout(&layout);
+        QVERIFY(m_vm->drivenCameraIds().contains(b + "/cam-front"));
+        QTRY_VERIFY_WITH_TIMEOUT(eventCount() > homeOnly, 5000);
+
+        auto asked = [&](FakeBackendServer* server, const QString& prefix) {
+            QStringList paths;
+            bool done = false;
+            BackendClient probe(QStringLiteral("probe"), QUrl(server->url()));
+            probe.get("/__fake/requests", this, [&](QRestReply& reply) {
+                for (const QJsonValue& v : reply.readJson()->array())
+                    paths << v["path"].toString();
+                done = true;
+            });
+            [&]() { QTRY_VERIFY_WITH_TIMEOUT(done, 5000); }();
+            return paths.filter(prefix).size();
+        };
+        // The other site is asked only for its cameras in the layout.
+        QVERIFY(asked(depot, "/recordings/coverage?camera_id=cam-front&from=") >= 1);
+        QVERIFY(asked(depot, "/events?camera_id=cam-front&from=") >= 1);
+        QVERIFY(asked(home, "/recordings/coverage?from=") >= 1);
+        m_vm->setLayout(nullptr);
         m_sites->removeSite(b);
         m_sites->removeSite(a);
     }

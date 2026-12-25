@@ -99,6 +99,7 @@ void TestSetup::qmlEngineAvailable(QQmlEngine* engine) {
         m_shell = new ShellViewModel(m_db, m_commands, this);
         m_timeline = new TimelineController(this);
         m_timelineBar = new TimelineViewModel(m_timeline, m_siteManager, m_cameraModel, m_commands, this);
+        m_timelineBar->setLayout(m_tileLayoutModel);
         m_audit = new AuditViewModel(m_siteManager, this);
         m_sitesView = new SitesViewModel(m_siteManager, m_coordinatorManager, this);
         m_connection = new ConnectionViewModel(m_db, m_siteManager, m_coordinatorManager, this);

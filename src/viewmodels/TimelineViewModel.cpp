@@ -3,6 +3,7 @@
 
 #include "TimelineViewModel.h"
 #include "CameraKey.h"
+#include "TileLayoutModel.h"
 
 #include "BackendClient.h"
 #include "CameraModel.h"
@@ -403,7 +404,26 @@ QStringList TimelineViewModel::drivenCameraIds() const {
     if (m_cameras)
         for (int row = 0; row < m_cameras->rowCount(); ++row)
             ids << m_cameras->data(m_cameras->index(row), CameraModel::CameraIdRole).toString();
+    // A layout that mixes sites adds its tiles of the other sites.
+    if (m_layout) {
+        const QString active = m_layout->activeSiteId();
+        for (int row = 0; row < m_layout->rowCount(); ++row) {
+            const QModelIndex idx = m_layout->index(row, 0);
+            const QString site = idx.data(TileLayoutModel::TileSiteIdRole).toString();
+            const QString key = CameraKey::make(
+                site, idx.data(TileLayoutModel::TileCameraIdRole).toString(), active);
+            if (!site.isEmpty() && site != active && !key.isEmpty() && !ids.contains(key))
+                ids << key;
+        }
+    }
     return ids;
+}
+
+void TimelineViewModel::setLayout(TileLayoutModel* layout) {
+    m_layout = layout;
+    if (layout)
+        connect(layout, &TileLayoutModel::layoutChanged, this, &TimelineViewModel::refetchIfNeeded);
+    refetchIfNeeded();
 }
 
 // ---------------------------------------------------------------- window
@@ -769,26 +789,20 @@ void TimelineViewModel::refetchIfNeeded() {
 }
 
 void TimelineViewModel::fetch() {
-    // The driven cameras are camera keys (see CameraKey.h). The bar shows one
-    // site's recordings: the site of the driven cameras when they are all on
-    // another site (an enlarged or scoped tile of a mixed layout), otherwise
-    // the active site's.
+    // The driven cameras are camera keys (see CameraKey.h), possibly of
+    // several sites: each site gets one bulk coverage call and one paged
+    // events call for its own cameras, through its own client, and the band
+    // merges them all.
     const QString active = m_sites ? m_sites->activeSiteId() : QString();
     const QStringList keys = drivenCameraIds();
-    QString site = active;
-    if (!keys.isEmpty()) {
-        const QString first = CameraKey::split(keys.first()).siteId;
-        const bool allThere = std::all_of(keys.cbegin(), keys.cend(), [&](const QString& k) {
-            return CameraKey::split(k).siteId == first;
-        });
-        if (!first.isEmpty() && allThere)
-            site = first;
+    QStringList siteOrder;
+    QHash<QString, QStringList> bySite;
+    for (const QString& key : keys) {
+        const QString site = CameraKey::siteOf(key, active);
+        if (!bySite.contains(site))
+            siteOrder << site;
+        bySite[site] << CameraKey::split(key).cameraId;
     }
-    QStringList cameras;
-    for (const QString& key : keys)
-        if (CameraKey::siteOf(key, active) == site)
-            cameras << CameraKey::split(key).cameraId;
-    BackendClient* client = m_sites ? m_sites->clientForSite(site) : nullptr;
     m_fetchedKeys = keys;
     const int generation = ++m_generation;
     const qint64 span = m_end - m_start;
@@ -798,59 +812,81 @@ void TimelineViewModel::fetch() {
     m_fetchFrom = m_start - slack;
     m_fetchTo = m_end + slack;
     m_fetchedDaily = daily;
-    m_fetchedCameras = cameras;
-    // Data of cameras no longer driven goes; the rest stays until replaced.
-    if (site != m_fetchedSite) {
+    // Bare ids name the active site's cameras: another active site means
+    // none of the loaded data still fits. Otherwise data of cameras no
+    // longer driven goes and the rest stays until replaced.
+    if (active != m_fetchedSite) {
         m_recordings.clear();
         m_events.clear();
-        m_fetchedSite = site;
+        m_fetchedSite = active;
     }
-    for (const QString& id : m_recordings.keys())
-        if (!cameras.contains(id))
-            m_recordings.remove(id);
-    for (const QString& id : m_events.keys())
-        if (!cameras.contains(id))
-            m_events.remove(id);
+    for (const QString& key : m_recordings.keys())
+        if (!keys.contains(key))
+            m_recordings.remove(key);
+    for (const QString& key : m_events.keys())
+        if (!keys.contains(key))
+            m_events.remove(key);
     rebuildScale();
     emit eventNavChanged();
-    if (!client)
-        return;
+    m_pendingEvents.clear();
 
     const QString range = QStringLiteral("from=%1&to=%2").arg(
         QString(QUrl::toPercentEncoding(isoUtc(m_fetchFrom))),
         QString(QUrl::toPercentEncoding(isoUtc(m_fetchTo))));
-    // With every camera of the site driven, the camera filter is left out so
-    // the request stays short on a big site.
-    const bool allCameras =
-        site == active && (!m_cameras || cameras.size() == m_cameras->rowCount());
-    const QString cameraFilter = allCameras ? QString() : QStringLiteral("camera_id=%1&").arg(cameras.join(','));
-    if (daily)
-        fetchDailyCoverage(client, generation);
-    else
-        client->get(QStringLiteral("/recordings/coverage?%1%2").arg(cameraFilter, range), this,
-                    [this, generation](QRestReply& reply) {
-                        if (generation != m_generation || !reply.isSuccess())
-                            return;
-                        const auto doc = reply.readJson();
-                        if (doc && doc->isObject())
-                            applyCoverage(doc->object());
-                    });
-    m_pendingEvents.clear();
-    fetchEvents(client, cameraFilter + range, generation, QString(), kMaxEventPages);
+    for (const QString& site : std::as_const(siteOrder)) {
+        BackendClient* client = m_sites ? m_sites->clientForSite(site) : nullptr;
+        if (!client)
+            continue;
+        const QStringList cameras = bySite.value(site);
+        // With every camera of the active site driven, the camera filter is
+        // left out so the request stays short on a big site.
+        const bool allCameras =
+            site == active && (!m_cameras || cameras.size() == m_cameras->rowCount());
+        const QString cameraFilter =
+            allCameras ? QString() : QStringLiteral("camera_id=%1&").arg(cameras.join(','));
+        if (daily)
+            fetchDailyCoverage(client, site, cameras, generation);
+        else
+            client->get(QStringLiteral("/recordings/coverage?%1%2").arg(cameraFilter, range), this,
+                        [this, site, cameras, generation](QRestReply& reply) {
+                            if (generation != m_generation || !reply.isSuccess())
+                                return;
+                            const auto doc = reply.readJson();
+                            if (doc && doc->isObject())
+                                applyCoverage(site, cameras, doc->object());
+                        });
+        fetchEvents(client, site, cameras, cameraFilter + range, generation, QString(),
+                    kMaxEventPages);
+    }
 }
 
 bool TimelineViewModel::usesDailyCoverage(qint64 span) { return span > kMaxCoverageMs; }
 
-// The merged intervals of every driven camera. An unknown or deleted camera
-// comes back with no intervals.
-void TimelineViewModel::applyCoverage(const QJsonObject& root) {
-    const QSet<QString> driven(m_fetchedCameras.cbegin(), m_fetchedCameras.cend());
+QString TimelineViewModel::keyFor(const QString& site, const QString& cameraId) const {
+    return CameraKey::make(site, cameraId, m_sites ? m_sites->activeSiteId() : QString());
+}
+
+void TimelineViewModel::replaceRecordings(const QString& site, QHash<QString, QList<Span>> recordings) {
+    const QString active = m_sites ? m_sites->activeSiteId() : QString();
+    for (const QString& key : m_recordings.keys())
+        if (CameraKey::siteOf(key, active) == site)
+            m_recordings.remove(key);
+    for (auto it = recordings.begin(); it != recordings.end(); ++it)
+        m_recordings.insert(it.key(), it.value());
+    rebuildScale();
+}
+
+// The merged intervals of the site's driven cameras. An unknown or deleted
+// camera comes back with no intervals.
+void TimelineViewModel::applyCoverage(const QString& site, const QStringList& cameras,
+                                      const QJsonObject& root) {
+    const QSet<QString> driven(cameras.cbegin(), cameras.cend());
     QHash<QString, QList<Span>> recordings;
     for (const QJsonValue& c : root["cameras"].toArray()) {
         const QString id = c["camera_id"].toString();
         if (!driven.contains(id))
             continue;
-        QList<Span>& spans = recordings[id];
+        QList<Span>& spans = recordings[keyFor(site, id)];
         for (const QJsonValue& v : c["intervals"].toArray()) {
             Span s{parseTime(v["start"]), parseTime(v["end"])};
             // An interval still being recorded grows until the next refresh.
@@ -860,20 +896,20 @@ void TimelineViewModel::applyCoverage(const QJsonObject& root) {
                 spans.append(s);
         }
     }
-    m_recordings = recordings;
-    rebuildScale();
+    replaceRecordings(site, std::move(recordings));
 }
 
 // Past one coverage call the scale shows the recorded sessions of each day.
 // Days follow each camera's own timezone, so the range asks one extra day on
 // each side.
-void TimelineViewModel::fetchDailyCoverage(BackendClient* client, int generation) {
+void TimelineViewModel::fetchDailyCoverage(BackendClient* client, const QString& site,
+                                           const QStringList& cameras, int generation) {
     const QDate first = QDateTime::fromMSecsSinceEpoch(m_fetchFrom, QTimeZone::UTC).date().addDays(-1);
     const QDate last = QDateTime::fromMSecsSinceEpoch(m_fetchTo, QTimeZone::UTC).date().addDays(2);
     const QString path = QStringLiteral("/recordings/daily-summary?camera_ids=%1&from=%2&to=%3")
-                             .arg(m_fetchedCameras.join(','), first.toString(Qt::ISODate),
+                             .arg(cameras.join(','), first.toString(Qt::ISODate),
                                   last.toString(Qt::ISODate));
-    client->get(path, this, [this, generation](QRestReply& reply) {
+    client->get(path, this, [this, site, generation](QRestReply& reply) {
         if (generation != m_generation || !reply.isSuccess())
             return;
         const auto doc = reply.readJson();
@@ -883,7 +919,7 @@ void TimelineViewModel::fetchDailyCoverage(BackendClient* client, int generation
         for (const QJsonValue& row : doc->array()) {
             if (row["purged_by_retention"].toBool())
                 continue;
-            QList<Span>& spans = recordings[row["camera_id"].toString()];
+            QList<Span>& spans = recordings[keyFor(site, row["camera_id"].toString())];
             for (const QJsonValue& v : row["session_ranges"].toArray()) {
                 Span s{parseTime(v["start"]), parseTime(v["end"])};
                 // The session still being recorded has no end yet.
@@ -895,42 +931,53 @@ void TimelineViewModel::fetchDailyCoverage(BackendClient* client, int generation
         }
         for (QList<Span>& spans : recordings)
             spans = mergeSpans(spans);
-        m_recordings = recordings;
-        rebuildScale();
+        replaceRecordings(site, std::move(recordings));
     });
 }
 
-// The events of the driven cameras from one paged call, newest first. Events
-// of other cameras and system events about no camera are dropped.
-void TimelineViewModel::fetchEvents(BackendClient* client, const QString& query, int generation,
-                                    const QString& cursor, int pagesLeft) {
+// The events of the site's driven cameras from one paged call, newest first.
+// Events of other cameras and system events about no camera are dropped.
+void TimelineViewModel::fetchEvents(BackendClient* client, const QString& site,
+                                    const QStringList& cameras, const QString& query,
+                                    int generation, const QString& cursor, int pagesLeft) {
     QString path = QStringLiteral("/events?%1&limit=%2").arg(query).arg(kEventPageSize);
     if (!cursor.isEmpty())
         path += QStringLiteral("&cursor=") + QString(QUrl::toPercentEncoding(cursor));
     QPointer<BackendClient> guard(client);
-    client->get(path, this, [this, guard, query, generation, pagesLeft](QRestReply& reply) {
+    client->get(path, this, [this, guard, site, cameras, query, generation,
+                             pagesLeft](QRestReply& reply) {
         if (generation != m_generation || !reply.isSuccess())
             return;
         const auto doc = reply.readJson();
         if (!doc || !doc->isObject())
             return;
         const QJsonObject root = doc->object();
-        const QSet<QString> driven(m_fetchedCameras.cbegin(), m_fetchedCameras.cend());
+        const QSet<QString> driven(cameras.cbegin(), cameras.cend());
+        QHash<QString, QList<Event>>& pending = m_pendingEvents[site];
         for (const QJsonValue& v : root["events"].toArray()) {
             const QJsonObject o = v.toObject();
             const QString id = o["camera_id"].toString();
             const qint64 at = parseTime(o["occurred_at"]);
-            if (at > 0 && driven.contains(id))
-                m_pendingEvents[id].append({at, o["event_type"].toString(), id});
+            if (at > 0 && driven.contains(id)) {
+                const QString key = keyFor(site, id);
+                pending[key].append({at, o["event_type"].toString(), key});
+            }
         }
         const QString next = root["next_cursor"].toString();
         // Past the last page allowed the oldest events of the range stay out.
         if (!next.isEmpty() && pagesLeft > 1 && guard) {
-            fetchEvents(guard, query, generation, next, pagesLeft - 1);
+            fetchEvents(guard, site, cameras, query, generation, next, pagesLeft - 1);
             return;
         }
-        m_events = std::exchange(m_pendingEvents, {});
+        const QString active = m_sites ? m_sites->activeSiteId() : QString();
+        for (const QString& key : m_events.keys())
+            if (CameraKey::siteOf(key, active) == site)
+                m_events.remove(key);
+        const QHash<QString, QList<Event>> done = m_pendingEvents.take(site);
+        for (auto it = done.cbegin(); it != done.cend(); ++it)
+            m_events.insert(it.key(), it.value());
         rebuildScale();
         emit eventNavChanged();
     });
 }
+

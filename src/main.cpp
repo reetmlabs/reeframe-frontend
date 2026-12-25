@@ -172,8 +172,10 @@ int main(int argc, char* argv[]) {
     QmlInstance<LayoutSitesViewModel>::set(layoutSites);
     auto* timelineController = new TimelineController(&app);
     QmlInstance<TimelineController>::set(timelineController);
-    QmlInstance<TimelineViewModel>::set(
-        new TimelineViewModel(timelineController, siteManager, cameraModel, commands, &app));
+    auto* timelineBar =
+        new TimelineViewModel(timelineController, siteManager, cameraModel, commands, &app);
+    timelineBar->setLayout(tileLayoutModel);
+    QmlInstance<TimelineViewModel>::set(timelineBar);
 
     engine.loadFromModule("Reeframe", "Main");
     if (engine.rootObjects().isEmpty())
