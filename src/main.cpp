@@ -42,6 +42,7 @@ Q_IMPORT_QML_PLUGIN(ReeframePlugin)
 #include "SitesViewModel.h"
 #include "ConnectionViewModel.h"
 #include "AccountSitesViewModel.h"
+#include "SiteBadgeEditViewModel.h"
 #include "SiteFacts.h"
 #include "LayoutSitesViewModel.h"
 #include "MultiSiteViewModel.h"
@@ -178,6 +179,7 @@ int main(int argc, char* argv[]) {
     QmlInstance<LayoutSitesViewModel>::set(layoutSites);
     QmlInstance<AccountSitesViewModel>::set(new AccountSitesViewModel(siteManager, &app));
     QmlInstance<SiteFacts>::set(siteFacts);
+    QmlInstance<SiteBadgeEditViewModel>::set(new SiteBadgeEditViewModel(siteFacts, siteManager, &app));
     auto* timelineController = new TimelineController(&app);
     QmlInstance<TimelineController>::set(timelineController);
     auto* timelineBar =

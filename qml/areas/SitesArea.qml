@@ -40,4 +40,5 @@ AreaLayout {
 
     ConnectionSwitchDialog {}
     SignOutAllDevicesDialog {}
+    SiteBadgeDialog {}
 }

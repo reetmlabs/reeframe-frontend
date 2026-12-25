@@ -917,6 +917,7 @@ Item {
 
             Rectangle {
                 Accessible.role: Accessible.Button
+                objectName: "settingsApplyButton"
                 Accessible.name: qsTr("Apply")
                 width: 80
                 height: 32

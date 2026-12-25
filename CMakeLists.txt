@@ -167,6 +167,7 @@ qt_add_qml_module(reeframe-fe-core
         qml/dialogs/RegisterSiteDialog.qml
         qml/dialogs/ConnectionSwitchDialog.qml
         qml/dialogs/SignOutAllDevicesDialog.qml
+        qml/dialogs/SiteBadgeDialog.qml
         qml/dialogs/LayoutSitesPopup.qml
         qml/dialogs/LayoutSignInDialog.qml
         qml/dialogs/AddEndpointDialog.qml
@@ -290,6 +291,8 @@ qt_add_qml_module(reeframe-fe-core
         src/viewmodels/LayoutSitesViewModel.cpp
         src/models/SiteFacts.h
         src/models/SiteFacts.cpp
+        src/viewmodels/SiteBadgeEditViewModel.h
+        src/viewmodels/SiteBadgeEditViewModel.cpp
         src/viewmodels/AccountSitesViewModel.h
         src/viewmodels/AccountSitesViewModel.cpp
         src/models/CameraKey.h

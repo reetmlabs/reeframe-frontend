@@ -35,6 +35,7 @@
 #include "SitesViewModel.h"
 #include "ConnectionViewModel.h"
 #include "AccountSitesViewModel.h"
+#include "SiteBadgeEditViewModel.h"
 #include "SiteFacts.h"
 #include "LayoutSitesViewModel.h"
 #include "MultiSiteViewModel.h"
@@ -68,6 +69,7 @@ void TestSetup::qmlEngineAvailable(QQmlEngine* engine) {
         m_coordinatorManager = new CoordinatorManager(m_db, this);
         m_siteManager = new SiteManager(m_db, m_coordinatorManager, this);
         m_siteFacts = new SiteFacts(m_db, m_siteManager, this);
+        m_siteBadgeEdit = new SiteBadgeEditViewModel(m_siteFacts, m_siteManager, this);
         m_thumbnailCache = new ThumbnailCache(m_siteManager, this);
         m_cameraModel = new CameraModel(m_siteManager, this);
         m_siteCameras = new SiteCameraDirectory(m_siteManager, this);
@@ -136,6 +138,7 @@ void TestSetup::qmlEngineAvailable(QQmlEngine* engine) {
     QmlInstance<LayoutSitesViewModel>::set(m_layoutSites);
     QmlInstance<AccountSitesViewModel>::set(m_accountSites);
     QmlInstance<SiteFacts>::set(m_siteFacts);
+    QmlInstance<SiteBadgeEditViewModel>::set(m_siteBadgeEdit);
     QmlInstance<TimelineController>::set(m_timeline);
     QmlInstance<TimelineViewModel>::set(m_timelineBar);
     // Every test file starts in Live with all panels open.

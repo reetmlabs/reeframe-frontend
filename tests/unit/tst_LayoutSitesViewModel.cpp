@@ -11,6 +11,7 @@
 #include "LayoutSitesViewModel.h"
 #include "ShellViewModel.h"
 #include "SiteCameraDirectory.h"
+#include "SiteBadgeEditViewModel.h"
 #include "SiteFacts.h"
 #include "SiteManager.h"
 #include "StatusInfoViewModel.h"
@@ -285,6 +286,76 @@ class TestLayoutSitesViewModel : public QObject {
         m_vm->setSiteFacts(nullptr);
     }
 
+    // Editing a badge in Sites: the code is checked as typed, saved through
+    // SiteFacts, and "Use default" goes back to the app's choice.
+    void aBadgeIsEditedCheckedAndSaved() {
+        SiteFacts facts(m_db, m_sites);
+        SiteBadgeEditViewModel edit(&facts, m_sites);
+        const QString a = addSite("Head office", false);
+        const QString b = addSite("Depot East", false);
+        QCOMPARE(facts.shortCode(b), QStringLiteral("DE"));
+
+        edit.open(b);
+        QVERIFY(edit.isOpen());
+        QCOMPARE(edit.siteName(), QStringLiteral("Depot East"));
+        QCOMPARE(edit.code(), QStringLiteral("DE"));
+        QVERIFY(edit.canSave());
+        edit.setCode("d");
+        QCOMPARE(edit.errorText(), QStringLiteral("Use 2 or 3 letters or digits"));
+        edit.setCode("ho");
+        QCOMPARE(edit.errorText(), QStringLiteral("Another site uses HO"));
+        QVERIFY(!edit.canSave());
+        edit.setCode("dep");
+        const QColor pink = SiteFacts::palette().at(3);
+        edit.setColor(pink);
+        QVERIFY(edit.swatches().at(3).toMap().value("selected").toBool());
+        edit.save();
+        QVERIFY(!edit.isOpen());
+        QCOMPARE(facts.shortCode(b), QStringLiteral("DEP"));
+        QCOMPARE(facts.color(b), pink);
+        QCOMPARE(facts.badges().value(b).toMap().value("code").toString(), QStringLiteral("DEP"));
+
+        // Kept across restarts of the app.
+        SiteFacts again(m_db, m_sites);
+        QCOMPARE(again.shortCode(b), QStringLiteral("DEP"));
+
+        edit.open(b);
+        edit.useDefault();
+        QCOMPARE(edit.code(), QStringLiteral("DE"));
+        edit.save();
+        QCOMPARE(facts.shortCode(b), QStringLiteral("DE"));
+        QCOMPARE(facts.color(b), facts.defaultColor(b));
+        QVERIFY(!facts.codeTaken("DE", b));
+        QVERIFY(facts.codeTaken("HO", b));
+        Q_UNUSED(a);
+    }
+
+    // Global search lists every site's cameras with their badge.
+    void searchListsEverySitesCamerasWithTheirBadge() {
+        SiteFacts facts(m_db, m_sites);
+        const QString a = addSite("Head office", true);
+        const QString b = addSite("Depot East", true);
+        m_sites->setActiveSiteIndex(m_sites->siteIndexById(a));
+        CameraModel cameras(m_sites);
+        cameras.insertTestCamera("cam-front", "Front Door");
+        cameras.setSiteCameras(m_dir);
+        cameras.setSiteFacts(&facts);
+        QTRY_VERIFY_WITH_TIMEOUT(m_dir->searchableEntries().size() >= 2, 5000);
+        const QVariantList entries = cameras.searchableEntries();
+        QVariantMap local;
+        QVariantMap remote;
+        for (const QVariant& v : entries) {
+            const QVariantMap e = v.toMap();
+            if (e.value("id") == QStringLiteral("cam-front"))
+                local = e;
+            if (e.value("id") == b + QStringLiteral("/cam-front"))
+                remote = e;
+        }
+        QCOMPARE(local.value("siteCode").toString(), QStringLiteral("HO"));
+        QCOMPARE(remote.value("siteCode").toString(), QStringLiteral("DE"));
+        QCOMPARE(remote.value("subtitle").toString(), QStringLiteral("Depot East"));
+        QCOMPARE(m_dir->siteNames().value(b).toString(), QStringLiteral("Depot East"));
+    }
 };
 
 QTEST_MAIN(TestLayoutSitesViewModel)

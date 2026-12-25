@@ -117,6 +117,29 @@ QColor SiteFacts::color(const QString& siteId) const {
     return m_colors.value(siteId, palette().constLast());
 }
 
+bool SiteFacts::codeTaken(const QString& code, const QString& exceptSite) const {
+    for (auto it = m_codes.cbegin(); it != m_codes.cend(); ++it)
+        if (it.key() != exceptSite && it.value().compare(code, Qt::CaseInsensitive) == 0)
+            return true;
+    return false;
+}
+
+QString SiteFacts::defaultShortCode(const QString& siteId) const {
+    if (!m_sites)
+        return {};
+    QStringList taken;
+    for (auto it = m_codes.cbegin(); it != m_codes.cend(); ++it)
+        if (it.key() != siteId)
+            taken << it.value();
+    return codeFor(m_sites->siteName(siteId), taken);
+}
+
+QColor SiteFacts::defaultColor(const QString& siteId) const {
+    const QList<QColor> hues = palette();
+    const int row = m_sites ? m_sites->siteIndexById(siteId) : -1;
+    return row < 0 ? hues.constLast() : hues.at(row % hues.size());
+}
+
 void SiteFacts::setShortCode(const QString& siteId, const QString& code) {
     const QString clean = code.trimmed().toUpper().left(3);
     if (clean.size() < 2)

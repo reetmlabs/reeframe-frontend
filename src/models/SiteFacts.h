@@ -43,6 +43,11 @@ class SiteFacts : public QObject {
     // colour goes back to the default.
     Q_INVOKABLE void setShortCode(const QString& siteId, const QString& code);
     Q_INVOKABLE void setColor(const QString& siteId, const QColor& color);
+    // Whether a site other than exceptSite has this code.
+    bool codeTaken(const QString& code, const QString& exceptSite) const;
+    // What the site gets without an override.
+    QString defaultShortCode(const QString& siteId) const;
+    QColor defaultColor(const QString& siteId) const;
 
     // -1 while unknown (not signed in, no health.read, no storage reported).
     qint64 freeBytes(const QString& siteId) const { return m_free.value(siteId, -1); }

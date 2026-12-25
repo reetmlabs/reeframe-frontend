@@ -4,6 +4,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Controls.Basic
 
 Item {
     id: root
@@ -200,6 +201,38 @@ Item {
                 anchors { left: parent.left; leftMargin: Theme.spaceL; verticalCenter: parent.verticalCenter }
             }
 
+            // The site's badge; clicking it edits the code and colour.
+            AbstractButton {
+                id: badgeButton
+                readonly property var badge: SiteFacts.badges[row.siteId] ?? ({ code: "" })
+                objectName: "siteBadgeButton_" + row.siteId
+                visible: badge.code.length > 0
+                width: visible ? implicitWidth : 0
+                implicitWidth: rowBadge.implicitWidth + 4
+                implicitHeight: rowBadge.implicitHeight + 4
+                anchors { left: dot.right; leftMargin: Theme.spaceS; verticalCenter: parent.verticalCenter }
+                hoverEnabled: true
+                focusPolicy: Qt.TabFocus
+                Accessible.role: Accessible.Button
+                Accessible.name: qsTr("Edit badge of %1, now %2").arg(row.siteName).arg(badge.code)
+                onClicked: SiteBadgeEdit.open(row.siteId)
+                background: Rectangle {
+                    radius: 3
+                    color: badgeButton.hovered ? Theme.surfaceHover : "transparent"
+                    border.width: badgeButton.visualFocus ? 2 : 0
+                    border.color: Theme.focus
+                }
+                contentItem: Item {
+                    SiteBadge {
+                        id: rowBadge
+                        anchors.centerIn: parent
+                        code: badgeButton.badge.code
+                        swatch: badgeButton.badge.color ?? Theme.textTertiary
+                        size: 18
+                    }
+                }
+            }
+
             // Right-side buttons
             Row {
                 id: rightButtons
@@ -332,7 +365,7 @@ Item {
             // Name + URL
             Column {
                 anchors {
-                    left: dot.right
+                    left: badgeButton.right
                     leftMargin: Theme.spaceM
                     right: statusLabel.left
                     rightMargin: Theme.spaceM
