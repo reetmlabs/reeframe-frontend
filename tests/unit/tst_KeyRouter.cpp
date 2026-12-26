@@ -145,6 +145,16 @@ class TestKeyRouter : public QObject {
         QCOMPARE(m_spy->at(1).at(0).toString(), QStringLiteral("playback.toggle"));
     }
 
+    void aControlKeepsTheKeysItLists() {
+        m_registry->setActiveScopes({QStringLiteral("live")});
+        QObject chip;
+        chip.setProperty("ownKeys", QVariantList{int(Qt::Key_Delete)});
+        m_focus = &chip;
+        QVERIFY(!press(*m_router, Qt::Key_Delete));
+        // Other keys still run their commands.
+        QVERIFY(press(*m_router, Qt::Key_S));
+    }
+
     void shiftedSymbolsMatch() {
         m_registry->setActiveScopes({QStringLiteral("editor")});
         QVERIFY(press(*m_router, Qt::Key_Plus, Qt::ShiftModifier));

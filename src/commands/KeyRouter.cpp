@@ -61,6 +61,12 @@ bool KeyRouter::controlKeepsKey(const QObject* focus, const QKeyEvent* event) {
         return false;
     if (focus->property("commandKeys").toBool())
         return false;
+    // A control that acts on keys of its own lists them, e.g. Delete on a
+    // filter chip or F2 in the profile list.
+    const QVariantList own = focus->property("ownKeys").toList();
+    for (const QVariant& key : own)
+        if (key.toInt() == event->key())
+            return true;
     if (event->modifiers() & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier))
         return false;
     switch (event->key()) {

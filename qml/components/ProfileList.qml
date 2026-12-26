@@ -56,6 +56,8 @@ Item {
         activeFocusOnTab: true
         Accessible.role: Accessible.List
         Accessible.name: qsTr("Profiles")
+        // F2 renames, Delete deletes and the menu key opens the menu here.
+        readonly property var ownKeys: [Qt.Key_F2, Qt.Key_Delete, Qt.Key_Menu]
 
         section.property: "section"
         section.delegate: Text {
