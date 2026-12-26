@@ -86,7 +86,7 @@ class FakeBackendStore {
     static QStringList permissionsFor(const QString& role);
     void logAudit(const QString& action, const QString& label, const QString& result);
     Response handleCamera(const QByteArray& method, const QStringList& parts,
-                          const QHash<QString, QString>& query);
+                          const QHash<QString, QString>& query, const QJsonObject& body);
     Response handlePipeline(const QByteArray& method, const QStringList& parts,
                             const QJsonObject& body);
     Response handleRecordingQueries(const QString& path, const QHash<QString, QString>& query);
@@ -127,6 +127,8 @@ class FakeBackendStore {
     QHash<QString, QJsonArray> m_recordings;
     QHash<QString, QJsonArray> m_dailySummaries;
     QHash<QString, QJsonArray> m_events;
+    // Per-camera retention overrides, by camera id.
+    QHash<QString, QJsonObject> m_retention;
     QHash<QString, QJsonObject> m_runDetails;
     QHash<QString, QJsonObject> m_exportJobs;
     bool acceptsToken(const QString& token) const;

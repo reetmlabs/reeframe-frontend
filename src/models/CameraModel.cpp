@@ -6,6 +6,7 @@
 #include "SiteFacts.h"
 #include "SiteCameraDirectory.h"
 #include "JsonTime.h"
+#include "ApiError.h"
 #include "BackendClient.h"
 #include "LiveTiming.h"
 #include "LiveViewLogging.h"
@@ -116,6 +117,20 @@ QVariant CameraModel::data(const QModelIndex& index, int role) const {
         return cam.mainRestreamUrl;
     case CameraCreatedAtRole:
         return cam.createdAt;
+    case CameraLiveRole:
+        return cam.live;
+    case CameraDesiredRecordingRole:
+        return cam.desiredRecording;
+    case CameraManufacturerRole:
+        return cam.manufacturer;
+    case CameraModelRole:
+        return cam.model;
+    case CameraMotionEnabledRole:
+        return cam.motionEnabled;
+    case CameraMotionModeRole:
+        return cam.motionMode;
+    case CameraLiveViewStreamRole:
+        return cam.liveViewStream;
     default:
         return {};
     }
@@ -134,6 +149,13 @@ QHash<int, QByteArray> CameraModel::roleNames() const {
         {CameraSubRestreamUrlRole, "cameraSubRestreamUrl"},
         {CameraMainRestreamUrlRole, "cameraMainRestreamUrl"},
         {CameraCreatedAtRole, "cameraCreatedAt"},
+        {CameraLiveRole, "cameraLive"},
+        {CameraDesiredRecordingRole, "cameraDesiredRecording"},
+        {CameraManufacturerRole, "cameraManufacturer"},
+        {CameraModelRole, "cameraModel"},
+        {CameraMotionEnabledRole, "cameraMotionEnabled"},
+        {CameraMotionModeRole, "cameraMotionMode"},
+        {CameraLiveViewStreamRole, "cameraLiveViewStream"},
     };
 }
 
@@ -204,6 +226,7 @@ void CameraModel::updateCamera(const QString& id, const QString& name, const QSt
     QJsonObject obj;
     obj["name"] = name;
     obj["location"] = location;
+    obj["description"] = location;
     obj["rtsp_url"] = rtspUrl;
     obj["sub_rtsp_url"] = subRtspUrl;
     obj["username"] = username;
@@ -217,13 +240,73 @@ void CameraModel::updateCamera(const QString& id, const QString& name, const QSt
     });
 }
 
+void CameraModel::patchCamera(const QString& id, const QVariantMap& fields) {
+    auto* client = m_siteManager->clientForSite(m_siteManager->activeSiteId());
+    if (!client) {
+        emit patchFailed(id, tr("Not connected to a site."));
+        return;
+    }
+    client->patch("/cameras/" + id, QJsonDocument(QJsonObject::fromVariantMap(fields)), this,
+                  [this, id](QRestReply& reply) {
+                      if (!reply.isSuccess()) {
+                          emit patchFailed(id, ApiError::fromReply(reply).text());
+                          return;
+                      }
+                      const QJsonObject obj = QJsonDocument::fromJson(reply.readBody()).object();
+                      const int i = cameraIndexById(id);
+                      if (i >= 0 && obj.contains("id")) {
+                          CameraDto cam = fromJson(obj, m_cameras.at(i).nodeId);
+                          // The patch reply doesn't carry restream state.
+                          cam.subRestreamUrl = m_cameras.at(i).subRestreamUrl;
+                          cam.mainRestreamUrl = m_cameras.at(i).mainRestreamUrl;
+                          m_cameras[i] = cam;
+                          emit dataChanged(index(i), index(i));
+                      }
+                      emit patchSucceeded(id);
+                  });
+}
+
+void CameraModel::fetchRetention(const QString& id) {
+    auto* client = m_siteManager->clientForSite(m_siteManager->activeSiteId());
+    if (!client)
+        return;
+    client->get("/cameras/" + id + "/retention-policy", this, [this, id](QRestReply& reply) {
+        if (!reply.isSuccess()) {
+            emit retentionFailed(id, ApiError::fromReply(reply).text());
+            return;
+        }
+        const QJsonValue days = QJsonDocument::fromJson(reply.readBody())["retention_days"];
+        emit retentionLoaded(id, days.isDouble() ? days.toInt() : -1);
+    });
+}
+
+void CameraModel::setRetention(const QString& id, int days) {
+    auto* client = m_siteManager->clientForSite(m_siteManager->activeSiteId());
+    if (!client) {
+        emit retentionFailed(id, tr("Not connected to a site."));
+        return;
+    }
+    const QJsonObject body{{"retention_days", days < 0 ? QJsonValue() : QJsonValue(days)}};
+    client->patch("/cameras/" + id + "/retention-policy", QJsonDocument(body), this,
+                  [this, id](QRestReply& reply) {
+                      if (!reply.isSuccess()) {
+                          emit retentionFailed(id, ApiError::fromReply(reply).text());
+                          return;
+                      }
+                      const QJsonValue d = QJsonDocument::fromJson(reply.readBody())["retention_days"];
+                      emit retentionLoaded(id, d.isDouble() ? d.toInt() : -1);
+                  });
+}
+
 void CameraModel::deleteCamera(const QString& id) {
     auto* client = m_siteManager->clientForSite(m_siteManager->activeSiteId());
     if (!client)
         return;
     client->del("/cameras/" + id, this, [this, id](QRestReply& reply) {
-        if (!reply.isSuccess())
+        if (!reply.isSuccess()) {
+            emit deleteFailed(id, ApiError::fromReply(reply).text());
             return;
+        }
         for (int i = 0; i < m_cameras.size(); ++i) {
             if (m_cameras.at(i).id == id) {
                 beginRemoveRows({}, i, i);
@@ -447,8 +530,9 @@ void CameraModel::setRecording(const QString& cameraId, bool recording) {
     for (int i = 0; i < m_cameras.size(); ++i) {
         if (m_cameras.at(i).id == cameraId) {
             m_cameras[i].recording = recording;
+            m_cameras[i].desiredRecording = recording;
             const auto idx = index(i);
-            emit dataChanged(idx, idx, {CameraRecordingRole});
+            emit dataChanged(idx, idx, {CameraRecordingRole, CameraDesiredRecordingRole});
             emit recordingStateChanged(cameraId, recording);
             return;
         }
@@ -496,6 +580,13 @@ QVariantMap CameraModel::cameraById(const QString& id) const {
         map["cameraRecording"] = cam.recording;
         map["cameraSubRestreamUrl"] = cam.subRestreamUrl;
         map["cameraMainRestreamUrl"] = cam.mainRestreamUrl;
+        map["cameraLive"] = cam.live;
+        map["cameraDesiredRecording"] = cam.desiredRecording;
+        map["cameraManufacturer"] = cam.manufacturer;
+        map["cameraModel"] = cam.model;
+        map["cameraMotionEnabled"] = cam.motionEnabled;
+        map["cameraMotionMode"] = cam.motionMode;
+        map["cameraLiveViewStream"] = cam.liveViewStream;
         return map;
     }
     return {};
@@ -570,6 +661,12 @@ void CameraModel::insertTestCamera(const QString& id, const QString& name, bool 
     endInsertRows();
 }
 
+void CameraModel::insertTestCameraFrom(const QVariantMap& json) {
+    beginInsertRows({}, m_cameras.size(), m_cameras.size());
+    m_cameras.append(fromJson(QJsonObject::fromVariantMap(json), QString()));
+    endInsertRows();
+}
+
 void CameraModel::setRestreamUrlForTest(const QString& cameraId, const QString& url, bool sub) {
     setRestreamUrl(cameraId, url, sub);
 }
@@ -584,7 +681,9 @@ CameraDto CameraModel::fromJson(const QJsonObject& obj, const QString& nodeId) {
     CameraDto cam;
     cam.id = obj["id"].toString();
     cam.name = obj["name"].toString();
-    cam.location = obj["location"].toString();
+    // Older servers call it location, newer ones description.
+    cam.location = obj["description"].isString() ? obj["description"].toString()
+                                                 : obj["location"].toString();
     cam.rtspUrl = obj["rtsp_url"].toString();
     cam.subRtspUrl = obj["sub_rtsp_url"].toString();
     cam.username = obj["username"].toString();
@@ -594,6 +693,13 @@ CameraDto CameraModel::fromJson(const QJsonObject& obj, const QString& nodeId) {
     cam.mainRestreamUrl = obj["main_restream_url"].toString();
     cam.createdAt = epochSecondsFromJson(obj["created_at"]);
     cam.nodeId = nodeId;
+    cam.live = obj["live"].toBool(cam.recording);
+    cam.desiredRecording = obj["desired_recording"].toBool(cam.recording);
+    cam.manufacturer = obj["manufacturer"].toString();
+    cam.model = obj["model"].toString();
+    cam.motionEnabled = obj["motion_detection_enabled"].toBool();
+    cam.motionMode = obj["motion_detection_mode"].toString(QStringLiteral("keyframes"));
+    cam.liveViewStream = obj["live_view_stream"].toString(QStringLiteral("sub"));
     return cam;
 }
 

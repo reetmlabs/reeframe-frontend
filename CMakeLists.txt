@@ -681,6 +681,8 @@ reeframe_add_unit_test(tst_PipelineListViewModel
 reeframe_add_unit_test(tst_AuditViewModel
     tests/cpp/FakeBackendServer.cpp tests/cpp/FakeBackendStore.cpp)
 reeframe_add_unit_test(tst_FakeBackendStore tests/cpp/FakeBackendStore.cpp)
+reeframe_add_unit_test(tst_CameraModel
+    tests/cpp/FakeBackendServer.cpp tests/cpp/FakeBackendStore.cpp)
 reeframe_add_unit_test(tst_TimelineViewModel
     tests/cpp/FakeBackendServer.cpp tests/cpp/FakeBackendStore.cpp)
 reeframe_add_unit_test(tst_SitesViewModel

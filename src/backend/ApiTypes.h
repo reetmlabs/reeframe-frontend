@@ -21,13 +21,26 @@ struct CameraDto {
     QString mainRestreamUrl; // main-quality restream URL, used by full-screen view
     qint64 createdAt = 0;
     QString nodeId;
+    // The main stream is open (someone watches or it records).
+    bool live = false;
+    // Recording was started and not stopped; true while recording is false
+    // means the server is trying and failing to record.
+    bool desiredRecording = false;
+    QString manufacturer;
+    QString model;
+    bool motionEnabled = false;
+    QString motionMode; // keyframes or full
+    QString liveViewStream; // sub or main
 
     bool operator==(const CameraDto& o) const {
         return id == o.id && name == o.name && location == o.location && rtspUrl == o.rtspUrl
                && subRtspUrl == o.subRtspUrl && username == o.username && enabled == o.enabled
                && recording == o.recording && subRestreamUrl == o.subRestreamUrl
                && mainRestreamUrl == o.mainRestreamUrl && createdAt == o.createdAt
-               && nodeId == o.nodeId;
+               && nodeId == o.nodeId && live == o.live && desiredRecording == o.desiredRecording
+               && manufacturer == o.manufacturer && model == o.model
+               && motionEnabled == o.motionEnabled && motionMode == o.motionMode
+               && liveViewStream == o.liveViewStream;
     }
     bool operator!=(const CameraDto& o) const { return !(*this == o); }
 };

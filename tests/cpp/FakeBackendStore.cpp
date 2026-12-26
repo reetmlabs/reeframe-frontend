@@ -154,7 +154,7 @@ FakeBackendStore::Response FakeBackendStore::handle(const QByteArray& method,
         return json(501, QJsonObject{{"error", "PTZ control isn't implemented yet"}});
     }
     if (parts.value(0) == "cameras" && parts.size() >= 3)
-        return handleCamera(method, parts, query);
+        return handleCamera(method, parts, query, body);
     if (method == "GET" && (path == "/recordings/coverage" || path == "/recordings/daily-summary"))
         return handleRecordingQueries(path, query);
     if (parts.value(0) == "recordings" || parts.value(0) == "export-jobs")
@@ -563,7 +563,8 @@ FakeBackendStore::Response FakeBackendStore::handleAudit(const QByteArray& metho
 
 FakeBackendStore::Response FakeBackendStore::handleCamera(const QByteArray& method,
                                                           const QStringList& parts,
-                                                          const QHash<QString, QString>& query) {
+                                                          const QHash<QString, QString>& query,
+                                                          const QJsonObject& body) {
     const QString id = parts.value(1);
     const QString action = parts.mid(2).join('/');
     const int index = indexOf("/cameras", id);
@@ -581,8 +582,22 @@ FakeBackendStore::Response FakeBackendStore::handleCamera(const QByteArray& meth
         QJsonArray& cameras = m_collections["/cameras"];
         QJsonObject camera = cameras.at(index).toObject();
         camera["recording"] = action == "recording/start";
+        camera["desired_recording"] = action == "recording/start";
         cameras.replace(index, camera);
         return json(200, camera);
+    }
+    if (action == "retention-policy") {
+        QJsonObject policy = m_retention.value(
+            id, QJsonObject{{"retention_days", QJsonValue()},
+                            {"retention_disk_threshold_percent", QJsonValue()}});
+        if (method == "PATCH") {
+            if (!permissions().contains("cameras.write"))
+                return forbidden("cameras.write");
+            for (auto it = body.begin(); it != body.end(); ++it)
+                policy[it.key()] = it.value();
+            m_retention.insert(id, policy);
+        }
+        return json(200, policy);
     }
     if (action == "recordings")
         return json(200, inRange(m_recordings.value(id), query, "start_time", "end_time"));

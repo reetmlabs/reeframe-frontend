@@ -45,6 +45,13 @@ class CameraModel : public QAbstractListModel {
         CameraSubRestreamUrlRole,
         CameraMainRestreamUrlRole,
         CameraCreatedAtRole,
+        CameraLiveRole,
+        CameraDesiredRecordingRole,
+        CameraManufacturerRole,
+        CameraModelRole,
+        CameraMotionEnabledRole,
+        CameraMotionModeRole,
+        CameraLiveViewStreamRole,
     };
     Q_ENUM(Role)
 
@@ -67,6 +74,14 @@ class CameraModel : public QAbstractListModel {
                                   const QString& rtspUrl, const QString& subRtspUrl,
                                   const QString& username, const QString& password, bool enabled);
     Q_INVOKABLE void deleteCamera(const QString& id);
+    // Changes only the given fields, named as the API names them
+    // (name, description, rtsp_url, motion_detection_enabled...).
+    Q_INVOKABLE void patchCamera(const QString& id, const QVariantMap& fields);
+    // The camera's own retention in days; signals retentionLoaded with -1
+    // when it follows the server's default.
+    Q_INVOKABLE void fetchRetention(const QString& id);
+    // days < 0 goes back to the server's default.
+    Q_INVOKABLE void setRetention(const QString& id, int days);
     Q_INVOKABLE void setEnabled(const QString& id, bool enabled);
     Q_INVOKABLE void startRecording(const QString& cameraId);
     Q_INVOKABLE void stopRecording(const QString& cameraId);
@@ -94,6 +109,9 @@ class CameraModel : public QAbstractListModel {
     Q_INVOKABLE void insertTestCamera(const QString& id, const QString& name,
                                       bool recording = false);
 
+    // Test-only: inserts a camera as GET /cameras would describe it.
+    Q_INVOKABLE void insertTestCameraFrom(const QVariantMap& json);
+
     // Test-only: emits restreamStateChanged as if startRestream() had just
     // succeeded, bypassing the network round trip.
     Q_INVOKABLE void setRestreamUrlForTest(const QString& cameraId, const QString& url,
@@ -115,6 +133,11 @@ class CameraModel : public QAbstractListModel {
     void restreamStartFailed(const QString& cameraId, bool sub);
     void createCameraSucceeded();
     void createCameraFailed(const QString& error);
+    void patchSucceeded(const QString& cameraId);
+    void patchFailed(const QString& cameraId, const QString& message);
+    void retentionLoaded(const QString& cameraId, int days);
+    void retentionFailed(const QString& cameraId, const QString& message);
+    void deleteFailed(const QString& cameraId, const QString& message);
     // Fired when the active site's backend transitions from Error back to
     // Online. Tiles should request a fresh restream regardless of what URL
     // they still hold, since a backend restart kills an on-demand restream
