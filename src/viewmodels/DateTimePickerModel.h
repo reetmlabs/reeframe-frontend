@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #pragma once
+#include <QAbstractListModel>
 #include <QDate>
 #include <QDateTime>
 #include <QObject>
@@ -11,6 +12,27 @@
 #include <QTimeZone>
 #include <QVariantList>
 #include <QtQml/qqmlregistration.h>
+
+class DateTimePickerModel;
+
+// The 42 cells of the calendar's month grid. The rows never change, so a
+// new month or selection updates the delegates in place.
+class CalendarDays : public QAbstractListModel {
+    Q_OBJECT
+    QML_ANONYMOUS
+
+  public:
+    enum Role { KeyRole = Qt::UserRole + 1, DayRole, InMonthRole, TodayRole, SelectedRole,
+                RecordedRole, EnabledRole, NameRole };
+    explicit CalendarDays(DateTimePickerModel* picker);
+    int rowCount(const QModelIndex& parent = {}) const override;
+    QVariant data(const QModelIndex& index, int role) const override;
+    QHash<int, QByteArray> roleNames() const override;
+    void refresh();
+
+  private:
+    DateTimePickerModel* m_picker;
+};
 
 // One moment picked in a time zone: a month calendar that marks the days
 // with recordings, hour, minute and second fields, and quick picks. The
@@ -41,10 +63,11 @@ class DateTimePickerModel : public QObject {
     Q_PROPERTY(QString secondText READ secondText NOTIFY changed)
 
     // The calendar: "December 2026", weekday headers in the locale's order,
-    // and 42 cells [{key, day, inMonth, today, selected, recorded, enabled, name}].
+    // and 42 cells with roles key, day, inMonth, today, selected, recorded,
+    // enabled and name.
     Q_PROPERTY(QString monthTitle READ monthTitle NOTIFY viewChanged)
     Q_PROPERTY(QStringList weekdays READ weekdays CONSTANT)
-    Q_PROPERTY(QVariantList days READ days NOTIFY viewChanged)
+    Q_PROPERTY(CalendarDays* days READ days CONSTANT)
     Q_PROPERTY(bool canNextMonth READ canNextMonth NOTIFY viewChanged)
     // The first and last day the calendar shows, for asking which have recordings.
     Q_PROPERTY(QString firstKey READ firstKey NOTIFY viewChanged)
@@ -54,9 +77,11 @@ class DateTimePickerModel : public QObject {
     Q_PROPERTY(QString selectedDayName READ selectedDayName NOTIFY viewChanged)
 
     // [{id, label, enabled}]: 1 h ago, this morning 08:00, yesterday, now.
-    Q_PROPERTY(QVariantList quickPicks READ quickPicks NOTIFY changed)
-    // "Sat 26 Dec 2026, 14:05:00 CET".
+    // Checked against the clock when the picker opens (reset).
+    Q_PROPERTY(QVariantList quickPicks READ quickPicks NOTIFY quickPicksChanged)
+    // "Sat 26 Dec 2026, 14:05:00 CET", and "26 Dec 14:05" where room is short.
     Q_PROPERTY(QString valueText READ valueText NOTIFY changed)
+    Q_PROPERTY(QString shortText READ shortText NOTIFY changed)
     // Why the picked moment can't be used, "" when it can.
     Q_PROPERTY(QString error READ error NOTIFY changed)
     Q_PROPERTY(bool canApply READ canApply NOTIFY changed)
@@ -90,7 +115,11 @@ class DateTimePickerModel : public QObject {
 
     QString monthTitle() const;
     QStringList weekdays() const;
-    QVariantList days() const;
+    CalendarDays* days() const { return m_days; }
+    // The cells as maps, for the tests.
+    QVariantList dayList() const;
+    QVariantMap dayAt(int index) const;
+    QVariant dayData(int index, int role) const;
     bool canNextMonth() const;
     QString firstKey() const { return gridStart().toString(Qt::ISODate); }
     QString lastKey() const { return gridStart().addDays(41).toString(Qt::ISODate); }
@@ -98,6 +127,7 @@ class DateTimePickerModel : public QObject {
     QString selectedDayName() const { return dayName(m_date); }
     QVariantList quickPicks() const;
     QString valueText() const;
+    QString shortText() const;
     QString error() const;
     bool canApply() const { return error().isEmpty(); }
 
@@ -121,13 +151,19 @@ class DateTimePickerModel : public QObject {
     Q_INVOKABLE bool apply();
 
     // Test seam: the clock stops at this time.
-    void setNowForTest(const QDateTime& now) { m_nowOverride = now; emit changed(); emit viewChanged(); }
+    void setNowForTest(const QDateTime& now) {
+        m_nowOverride = now;
+        emit changed();
+        emit viewChanged();
+        emit quickPicksChanged();
+    }
 
     static QString twoDigits(int n) { return QStringLiteral("%1").arg(n, 2, 10, QLatin1Char('0')); }
 
   signals:
     void changed();
     void viewChanged();
+    void quickPicksChanged();
     void accepted(qint64 ms);
 
   private:
@@ -139,6 +175,7 @@ class DateTimePickerModel : public QObject {
     void setTime(int h, int m, int s);
     void setDate(const QDate& day);
 
+    CalendarDays* m_days;
     QString m_zoneId;
     qint64 m_latest = 0;
     QDate m_date;

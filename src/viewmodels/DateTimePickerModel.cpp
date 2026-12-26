@@ -4,6 +4,7 @@
 #include "DateTimePickerModel.h"
 
 #include <QLocale>
+#include <algorithm>
 #include <QVariantMap>
 
 namespace {
@@ -11,7 +12,30 @@ constexpr qint64 kHourMs = 3600 * 1000;
 constexpr int kMorningHour = 8;
 }  // namespace
 
-DateTimePickerModel::DateTimePickerModel(QObject* parent) : QObject(parent) { reset(); }
+CalendarDays::CalendarDays(DateTimePickerModel* picker)
+    : QAbstractListModel(picker), m_picker(picker) {}
+
+int CalendarDays::rowCount(const QModelIndex& parent) const { return parent.isValid() ? 0 : 42; }
+
+QVariant CalendarDays::data(const QModelIndex& index, int role) const {
+    if (!index.isValid() || index.row() >= 42)
+        return {};
+    return m_picker->dayData(index.row(), role);
+}
+
+QHash<int, QByteArray> CalendarDays::roleNames() const {
+    return {{KeyRole, "key"},           {DayRole, "day"},         {InMonthRole, "inMonth"},
+            {TodayRole, "today"},       {SelectedRole, "selected"}, {RecordedRole, "recorded"},
+            {EnabledRole, "enabled"},   {NameRole, "name"}};
+}
+
+void CalendarDays::refresh() { emit dataChanged(index(0), index(41)); }
+
+DateTimePickerModel::DateTimePickerModel(QObject* parent)
+    : QObject(parent), m_days(new CalendarDays(this)) {
+    connect(this, &DateTimePickerModel::viewChanged, m_days, &CalendarDays::refresh);
+    reset();
+}
 
 QTimeZone DateTimePickerModel::zone() const {
     if (!m_zoneId.isEmpty()) {
@@ -134,23 +158,36 @@ QString DateTimePickerModel::dayName(const QDate& day) const {
     return name;
 }
 
-QVariantList DateTimePickerModel::days() const {
-    QVariantList out;
-    const QDate start = gridStart();
-    const QDate last = latestDate();
-    const QDate now = today();
-    for (int i = 0; i < 42; ++i) {
-        const QDate d = start.addDays(i);
-        const QString key = d.toString(Qt::ISODate);
-        out.append(QVariantMap{{"key", key},
-                               {"day", d.day()},
-                               {"inMonth", d.month() == m_view.month()},
-                               {"today", d == now},
-                               {"selected", d == m_date},
-                               {"recorded", m_recordedSet.contains(key)},
-                               {"enabled", !last.isValid() || d <= last},
-                               {"name", dayName(d)}});
+QVariant DateTimePickerModel::dayData(int index, int role) const {
+    const QDate d = gridStart().addDays(index);
+    switch (role) {
+    case CalendarDays::KeyRole: return d.toString(Qt::ISODate);
+    case CalendarDays::DayRole: return d.day();
+    case CalendarDays::InMonthRole: return d.month() == m_view.month();
+    case CalendarDays::TodayRole: return d == today();
+    case CalendarDays::SelectedRole: return d == m_date;
+    case CalendarDays::RecordedRole: return m_recordedSet.contains(d.toString(Qt::ISODate));
+    case CalendarDays::EnabledRole: {
+        const QDate last = latestDate();
+        return !last.isValid() || d <= last;
     }
+    case CalendarDays::NameRole: return dayName(d);
+    default: return {};
+    }
+}
+
+QVariantMap DateTimePickerModel::dayAt(int index) const {
+    QVariantMap cell;
+    const auto roles = m_days->roleNames();
+    for (auto it = roles.cbegin(); it != roles.cend(); ++it)
+        cell.insert(QString::fromLatin1(it.value()), dayData(index, it.key()));
+    return cell;
+}
+
+QVariantList DateTimePickerModel::dayList() const {
+    QVariantList out;
+    for (int i = 0; i < 42; ++i)
+        out.append(dayAt(i));
     return out;
 }
 
@@ -165,6 +202,7 @@ void DateTimePickerModel::reset(qint64 ms) {
     m_date = QDate();
     setDate(at.date());
     emit changed();
+    emit quickPicksChanged();
 }
 
 void DateTimePickerModel::selectDay(const QString& key) {
@@ -215,7 +253,9 @@ void DateTimePickerModel::pick(const QString& id) {
         // The day before today, at the time already in the fields.
         setDate(n.date().addDays(-1));
     } else if (id == QLatin1String("now")) {
-        setValue(n.toMSecsSinceEpoch());
+        // Now is the latest moment there is to see.
+        const qint64 ms = n.toMSecsSinceEpoch();
+        setValue(m_latest > 0 ? std::min(ms, m_latest) : ms);
     }
 }
 
@@ -246,6 +286,11 @@ void DateTimePickerModel::setFieldText(Field field, const QString& text) {
 QString DateTimePickerModel::valueText() const {
     return QLocale().toString(m_date, QStringLiteral("ddd d MMM yyyy")) + QStringLiteral(", ") +
            m_time.toString(QStringLiteral("HH:mm:ss")) + QLatin1Char(' ') + zoneText();
+}
+
+QString DateTimePickerModel::shortText() const {
+    return QLocale().toString(m_date, QStringLiteral("d MMM")) + QLatin1Char(' ') +
+           m_time.toString(QStringLiteral("HH:mm"));
 }
 
 QString DateTimePickerModel::error() const {

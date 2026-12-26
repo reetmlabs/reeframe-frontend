@@ -110,6 +110,11 @@ qt_add_qml_module(reeframe-fe-core
         qml/ui/ProNotice.qml
         qml/ui/UiComboBox.qml
         qml/ui/UiSpinBox.qml
+        qml/ui/UiButton.qml
+        qml/ui/MonthCalendar.qml
+        qml/ui/TimeFields.qml
+        qml/ui/DateTimePicker.qml
+        qml/ui/TimeRangePicker.qml
         qml/shell/RailButton.qml
         qml/shell/IconRail.qml
         qml/shell/AreaLayout.qml

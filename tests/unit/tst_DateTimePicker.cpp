@@ -48,7 +48,7 @@ class TestDateTimePicker : public QObject {
         DateTimePickerModel p;
         setUp(p);
         QCOMPARE(p.weekdays().first(), QStringLiteral("Mon"));
-        const QVariantList days = p.days();
+        const QVariantList days = p.dayList();
         QCOMPARE(days.size(), 42);
         // 1 December 2026 is a Tuesday: Monday 30 November comes first.
         QCOMPARE(p.firstKey(), QStringLiteral("2026-11-30"));
@@ -65,11 +65,11 @@ class TestDateTimePicker : public QObject {
         DateTimePickerModel p;
         setUp(p);
         p.setRecordedDays({QStringLiteral("2026-12-24")});
-        const QVariantMap day = p.days().at(24).toMap();
+        const QVariantMap day = p.dayList().at(24).toMap();
         QVERIFY(day.value("recorded").toBool());
         QCOMPARE(day.value("name").toString(),
                  QStringLiteral("Thursday 24 December 2026, has recordings"));
-        QVERIFY(!p.days().at(25).toMap().value("recorded").toBool());
+        QVERIFY(!p.dayList().at(25).toMap().value("recorded").toBool());
     }
 
     void keysMoveTheDayAndTurnTheMonth() {
