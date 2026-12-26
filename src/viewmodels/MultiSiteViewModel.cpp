@@ -123,10 +123,6 @@ void MultiSiteViewModel::dismissNotice() {
     emit noticeChanged();
 }
 
-QString MultiSiteViewModel::learnMoreUrl() const { return ApiError::productPageUrl(); }
-
-void MultiSiteViewModel::learnMore() { QDesktopServices::openUrl(QUrl(learnMoreUrl())); }
-
 void MultiSiteViewModel::setEdition(const QString& siteId, const QString& edition) {
     if (m_editions.value(siteId) == edition)
         return;

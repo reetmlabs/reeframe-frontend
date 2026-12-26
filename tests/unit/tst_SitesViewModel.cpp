@@ -121,7 +121,8 @@ class TestSitesViewModel : public QObject {
         QVERIFY(m_vm->proSiteText().contains("Nothing has been deleted"));
         QCOMPARE(m_sites->activeSiteId(), QStringLiteral("site-hq"));
         QCOMPARE(m_sites->rowCount(), 3);
-        QCOMPARE(m_vm->learnMoreUrl(), QStringLiteral("https://reeframe.com/pro"));
+        // The Pro explanation is the app's own: no server link, no Learn more.
+        QVERIFY(!m_vm->canLearnMore());
 
         m_vm->openSite("site-depot");
         QVERIFY(!m_vm->proSiteOpen());
@@ -142,7 +143,11 @@ class TestSitesViewModel : public QObject {
         QTRY_VERIFY_WITH_TIMEOUT(!m_vm->registering(), 5000);
         QCOMPARE(m_vm->registerNoticeText(), QStringLiteral("Community supports up to 2 sites"));
         QVERIFY(m_vm->registerNoticePro());
-        QCOMPARE(m_vm->learnMoreUrl(), QStringLiteral("https://reeframe.com/pro"));
+        // The fake Coordinator is configured with a Learn more link.
+        QVERIFY(m_vm->canLearnMore());
+        QCOMPARE(m_vm->learnMoreUrl(), QStringLiteral("https://pro.example.test/sites"));
+        m_vm->dismissRegisterNotice();
+        QVERIFY(!m_vm->canLearnMore());
         QCOMPARE(registered.count(), 0);
         QVERIFY(m_vm->registerOpen()); // the refusal shows in the dialog
         QCOMPARE(m_sites->rowCount(), 3);

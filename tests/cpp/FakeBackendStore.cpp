@@ -254,8 +254,9 @@ FakeBackendStore::Response FakeBackendStore::handleCoordinator(const QByteArray&
             return json(403, QJsonObject{{"error", "admin only"}});
         if (body["be_url"].toString().trimmed().isEmpty())
             return json(400, QJsonObject{{"error", "be_url must not be empty"}});
+        // This Coordinator is configured with a Learn more link.
         if (m_coordinatorSites.size() >= m_communitySiteLimit)
-            return proRequired("multi_site", communityLimit);
+            return proRequired("multi_site", communityLimit, "https://pro.example.test/sites");
         const QJsonObject site{{"be_id", nextId("site")},
                                {"name", body["name"].toString()},
                                {"be_url", body["be_url"].toString()}};
@@ -312,10 +313,12 @@ FakeBackendStore::Response FakeBackendStore::forbidden(const QString& permission
 }
 
 FakeBackendStore::Response FakeBackendStore::proRequired(const QString& feature,
-                                                         const QString& message) {
-    return json(403, QJsonObject{{"code", "pro_required"}, {"message", message},
-                                 {"feature", feature},
-                                 {"learn_more_url", "https://reeframe.com/pro"}});
+                                                         const QString& message,
+                                                         const QString& learnMoreUrl) {
+    QJsonObject body{{"code", "pro_required"}, {"message", message}, {"feature", feature}};
+    if (!learnMoreUrl.isEmpty())
+        body.insert("learn_more_url", learnMoreUrl);
+    return json(403, body);
 }
 
 FakeBackendStore::Response FakeBackendStore::handleRoles(const QByteArray& method,

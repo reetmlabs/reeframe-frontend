@@ -33,6 +33,9 @@ class SitesViewModel : public QObject {
     // was pro_required.
     Q_PROPERTY(QString registerNoticeText READ registerNoticeText NOTIFY registerChanged)
     Q_PROPERTY(bool registerNoticePro READ registerNoticePro NOTIFY registerChanged)
+    // The refusal carried a Learn more link (the Coordinator sends one only
+    // when it is configured with one); without it there is no link.
+    Q_PROPERTY(bool canLearnMore READ canLearnMore NOTIFY registerChanged)
 
     // The site opened last, when the Coordinator marks it pro_required.
     Q_PROPERTY(bool proSiteOpen READ proSiteOpen NOTIFY proSiteChanged)
@@ -73,8 +76,9 @@ class SitesViewModel : public QObject {
     Q_INVOKABLE void registerSite(const QString& name, const QString& url);
     Q_INVOKABLE void dismissRegisterNotice();
 
-    // The Coordinator's Learn more link, or the product page.
-    Q_INVOKABLE QString learnMoreUrl() const;
+    // The Coordinator's Learn more link, empty when it sent none.
+    QString learnMoreUrl() const { return m_noticeLink; }
+    bool canLearnMore() const { return !m_noticeLink.isEmpty(); }
     Q_INVOKABLE void learnMore();
 
   signals:

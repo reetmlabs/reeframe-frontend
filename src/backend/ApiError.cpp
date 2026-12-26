@@ -33,7 +33,6 @@ ApiError ApiError::fromJson(int status, const QByteArray& body) {
     return e;
 }
 
-QString ApiError::productPageUrl() { return QStringLiteral("https://reeframe.com/pro"); }
 
 QString ApiError::text() const {
     if (isProRequired() && !message.isEmpty())

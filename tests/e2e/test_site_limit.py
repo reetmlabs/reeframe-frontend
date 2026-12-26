@@ -21,7 +21,8 @@ def test_a_site_past_the_limit_is_marked_and_opens_the_pro_explanation(app, back
     app.button("Learn more about Warehouse site").click()
     notice = app.find("alert", "Warehouse site", contains=True)
     assert "Nothing has been deleted" in notice.name
-    app.button("Learn more")
+    # The explanation is the app's own; without a server link there is none.
+    assert not app.exists("push button", "Learn more", within=notice)
     # The app never asks for a token for a site the Coordinator won't open.
     assert not backend.requests("POST", "/me/sites/site-warehouse/token")
     assert app.exists("list item", "Warehouse site, Pro required")
@@ -37,6 +38,7 @@ def test_registering_a_third_site_shows_the_refusal_in_the_dialog(app, backend):
 
     notice = app.find("alert", "Community supports up to 2 sites", within=dialog, timeout=10)
     assert notice.showing
+    # The fake Coordinator sends a Learn more link with its refusal.
     app.button("Learn more", within=dialog)
     sent = backend.requests("POST", "/sites")
     assert sent and sent[-1]["body"] == {"name": "Yard", "be_url": "https://yard.example"}

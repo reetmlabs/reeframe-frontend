@@ -38,8 +38,9 @@ TestCase {
         verify(MultiSite.addToGrid(testCase._ids[1]));
         tryCompare(label, "visible", true);
         compare(label.Accessible.name, "Pro Feature, for testing only");
-        // No close button on the label, only Learn more.
-        verify(findChild(band, "mixedGridLearnMore").visible);
+        // No close button and no link on the label: the limit is the app's
+        // own, with no server link to open.
+        compare(findChild(band, "mixedGridLearnMore"), null);
 
         verify(!MultiSite.addToGrid(testCase._ids[2]));
         tryCompare(notice, "visible", true);

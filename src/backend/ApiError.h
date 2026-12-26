@@ -23,8 +23,6 @@ struct ApiError {
 
     static ApiError fromReply(QRestReply& reply);
     static ApiError fromJson(int status, const QByteArray& body);
-    // Where Learn more goes when the server sends no link.
-    static QString productPageUrl();
     // A sentence for the user: the server's message, or one made from the
     // permission or status when it sent none.
     QString text() const;

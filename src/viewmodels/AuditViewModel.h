@@ -93,6 +93,9 @@ class AuditViewModel : public QObject {
     Q_PROPERTY(QString noticeText READ noticeText NOTIFY noticeChanged)
     Q_PROPERTY(bool noticePro READ noticePro NOTIFY noticeChanged)
     Q_PROPERTY(QString noticeSource READ noticeSource NOTIFY noticeChanged)
+    // The refusal carried a Learn more link (the backend sends one only when
+    // it is configured with one); without it there is no link.
+    Q_PROPERTY(bool canLearnMore READ canLearnMore NOTIFY noticeChanged)
 
   public:
     static AuditViewModel* create(QQmlEngine*, QJSEngine*) {
@@ -156,8 +159,9 @@ class AuditViewModel : public QObject {
     Q_INVOKABLE void requestRedaction();
     Q_INVOKABLE void dismissNotice();
     Q_INVOKABLE void learnMore();
-    // The page Learn more opens.
-    Q_INVOKABLE QString learnMoreUrl() const;
+    // The page Learn more opens, empty when the server sent none.
+    QString learnMoreUrl() const { return m_noticeLink; }
+    bool canLearnMore() const { return !m_noticeLink.isEmpty(); }
 
     static constexpr int kPageSize = 100;
     static constexpr int kQueryDelayMs = 250;

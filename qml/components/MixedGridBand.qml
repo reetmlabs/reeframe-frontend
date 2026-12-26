@@ -31,14 +31,6 @@ Column {
                 anchors.verticalCenter: parent.verticalCenter
             }
         }
-        ToolbarButton {
-            objectName: "mixedGridLearnMore"
-            anchors { right: parent.right; rightMargin: Theme.spaceS; verticalCenter: parent.verticalCenter }
-            text: qsTr("Learn more")
-            showText: true
-            iconName: "external-link"
-            onClicked: MultiSite.learnMore()
-        }
     }
 
     ProNotice {
@@ -47,7 +39,6 @@ Column {
         height: implicitHeight
         text: MultiSite.noticeText
         pro: true
-        onLearnMore: MultiSite.learnMore()
         onDismissed: MultiSite.dismissNotice()
     }
 }

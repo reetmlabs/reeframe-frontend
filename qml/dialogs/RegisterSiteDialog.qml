@@ -122,6 +122,7 @@ Popup {
             radius: Theme.radiusS
             text: Sites.registerNoticeText
             pro: Sites.registerNoticePro
+            canLearnMore: Sites.canLearnMore
             onLearnMore: Sites.learnMore()
             onDismissed: Sites.dismissRegisterNotice()
         }

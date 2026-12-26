@@ -33,7 +33,7 @@ class MultiSiteViewModel : public QObject {
     // The grid's non-closable "Pro Feature, for testing only" label.
     Q_PROPERTY(bool gridLabelVisible READ gridLabelVisible NOTIFY gridChanged)
     Q_PROPERTY(QString labelText READ labelText CONSTANT)
-    // The last refused action, shown where the user acted, with Learn more.
+    // The last refused action, shown where the user acted.
     Q_PROPERTY(QString noticeText READ noticeText NOTIFY noticeChanged)
 
   public:
@@ -71,8 +71,6 @@ class MultiSiteViewModel : public QObject {
     // Keeps gridSiteIds equal to the sites the loaded layout shows.
     void followLayout(TileLayoutModel* layout);
     Q_INVOKABLE void dismissNotice();
-    Q_INVOKABLE QString learnMoreUrl() const;
-    Q_INVOKABLE void learnMore();
 
     // Asks every signed-in direct site for its edition again.
     Q_INVOKABLE void refreshEditions();

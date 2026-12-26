@@ -19,6 +19,7 @@ ColumnLayout {
         Layout.fillWidth: true
         text: Audit.noticeSource === "retention" ? Audit.noticeText : ""
         pro: Audit.noticePro
+        canLearnMore: Audit.canLearnMore
         onLearnMore: Audit.learnMore()
         onDismissed: Audit.dismissNotice()
     }

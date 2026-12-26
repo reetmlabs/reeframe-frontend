@@ -79,7 +79,9 @@ class FakeBackendStore {
     Response handleEvents(const QStringList& parts, const QHash<QString, QString>& query,
                           const QJsonObject& body);
     Response forbidden(const QString& permission) const;
-    static Response proRequired(const QString& feature, const QString& message);
+    // learnMoreUrl is sent only when given, as a server configured with one.
+    static Response proRequired(const QString& feature, const QString& message,
+                                const QString& learnMoreUrl = {});
     QStringList permissions() const { return permissionsFor(m_role); }
     static QStringList permissionsFor(const QString& role);
     void logAudit(const QString& action, const QString& label, const QString& result);

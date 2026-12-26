@@ -5,13 +5,16 @@ import QtQuick
 import QtQuick.Controls.Basic
 
 // A server's refusal, shown where the user clicked: its message as sent,
-// with Learn more for a Pro feature and a close button. Calm on purpose:
+// with Learn more for a Pro feature when the server sent a link, and a
+// close button. Calm on purpose:
 // info colour, never an error.
 Rectangle {
     id: root
 
     property string text: ""
     property bool pro: false
+    // The server sent a Learn more link with the refusal.
+    property bool canLearnMore: false
 
     signal learnMore()
     signal dismissed()
@@ -53,7 +56,7 @@ Rectangle {
 
         ToolbarButton {
             objectName: "proNoticeLearnMore"
-            visible: root.pro
+            visible: root.pro && root.canLearnMore
             text: qsTr("Learn more")
             showText: true
             iconName: "external-link"

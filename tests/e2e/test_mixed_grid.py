@@ -87,7 +87,8 @@ def test_a_third_direct_site_is_refused_inline(app, backend, make_backend):
     notice = app.find("alert", "Working on more than 2 sites", contains=True)
     assert "Reeframe Pro" in notice.name
     assert not warehouse.requests("POST", "/cameras/cam-front/restream/start")
-    app.button("Learn more", within=notice)
+    # The limit is the app's own: no server link, so no Learn more.
+    assert not app.exists("push button", "Learn more", within=notice)
 
 
 def test_three_direct_sites_that_all_report_pro_have_no_limit(app, backend, make_backend):

@@ -136,7 +136,6 @@ Item {
         height: implicitHeight
         text: Sites.proSiteText
         pro: true
-        onLearnMore: Sites.learnMore()
         onDismissed: Sites.closeProSite()
     }
 

@@ -223,7 +223,9 @@ class TestAuditViewModel : public QObject {
         QCOMPARE(m_vm->noticeSource(), QStringLiteral("retention"));
         QVERIFY(m_vm->noticeText().contains("90 days"));
         QCOMPARE(m_vm->retentionDays(), 30);
-        QCOMPARE(m_vm->learnMoreUrl(), ApiError::productPageUrl());
+        // The backend sent no Learn more link, so there is none.
+        QVERIFY(!m_vm->canLearnMore());
+        QVERIFY(m_vm->learnMoreUrl().isEmpty());
         m_vm->dismissNotice();
         QVERIFY(m_vm->noticeText().isEmpty());
     }

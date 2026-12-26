@@ -161,7 +161,10 @@ class TestFakeBackendStore : public QObject {
         QCOMPARE(refused["code"].toString(), QStringLiteral("pro_required"));
         QCOMPARE(refused["feature"].toString(), QStringLiteral("multi_site"));
         QCOMPARE(refused["message"].toString(), QStringLiteral("Community supports up to 2 sites"));
-        QCOMPARE(refused["learn_more_url"].toString(), QStringLiteral("https://reeframe.com/pro"));
+        QCOMPARE(refused["learn_more_url"].toString(), QStringLiteral("https://pro.example.test/sites"));
+        // Refusals from a server without a configured link carry none.
+        QVERIFY(!call("POST", "/me/sites/site-warehouse/token", 403).object()
+                     .contains("learn_more_url"));
         call("POST", "/sites", 400, QJsonObject{{"name", "Yard"}, {"be_url", " "}});
         QCOMPARE(call("GET", "/me/sites", 200).array().size(), 3);
 

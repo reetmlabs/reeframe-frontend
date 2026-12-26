@@ -142,11 +142,10 @@ void SitesViewModel::dismissRegisterNotice() {
     emit registerChanged();
 }
 
-QString SitesViewModel::learnMoreUrl() const {
-    return m_noticeLink.isEmpty() ? ApiError::productPageUrl() : m_noticeLink;
+void SitesViewModel::learnMore() {
+    if (canLearnMore())
+        QDesktopServices::openUrl(QUrl(m_noticeLink));
 }
-
-void SitesViewModel::learnMore() { QDesktopServices::openUrl(QUrl(learnMoreUrl())); }
 
 void SitesViewModel::showNotice(const QString& text, bool pro, const QString& link) {
     m_noticeText = text;

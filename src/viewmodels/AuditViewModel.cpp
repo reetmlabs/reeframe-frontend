@@ -532,11 +532,10 @@ void AuditViewModel::dismissNotice() {
     emit noticeChanged();
 }
 
-QString AuditViewModel::learnMoreUrl() const {
-    return m_noticeLink.isEmpty() ? ApiError::productPageUrl() : m_noticeLink;
+void AuditViewModel::learnMore() {
+    if (canLearnMore())
+        QDesktopServices::openUrl(QUrl(m_noticeLink));
 }
-
-void AuditViewModel::learnMore() { QDesktopServices::openUrl(QUrl(learnMoreUrl())); }
 
 void AuditViewModel::setLoading(bool loading) {
     // Always notify: hasMore and emptyText follow the same signal.

@@ -121,7 +121,6 @@ class TestMultiSiteViewModel : public QObject {
         QVERIFY(!m_vm->addToGrid(c));
         QVERIFY(!m_vm->noticeText().isEmpty());
         QCOMPARE(m_vm->gridSiteIds(), (QStringList{a, b}));
-        QCOMPARE(m_vm->learnMoreUrl(), QStringLiteral("https://reeframe.com/pro"));
         // A camera of a site already in the grid is never refused.
         QVERIFY(m_vm->addToGrid(a));
         QVERIFY(m_vm->noticeText().isEmpty());
