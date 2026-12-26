@@ -30,12 +30,19 @@ class QtMultimediaVideoSink : public IVideoSink {
     int stallTimeoutMs() const { return m_stallTimeoutMs; }
     void setStallTimeoutMs(int ms);
 
+    // A failed open is retried soon, since the restream path may only just
+    // be getting ready, and then less and less often.
+    static constexpr int kFirstRetryMs = 100;
+    static constexpr int kMaxRetryMs = 3000;
+    static int retryDelayMs(int failures);
+
   signals:
     void stallTimeoutMsChanged();
 
   private:
     void play();
     void checkForStall(qint64 nowMs);
+    void retryLater();
     void reportStall(const QString& reason);
     void setWatched(bool watched);
     static QTimer* stallWatchdog();
@@ -50,5 +57,7 @@ class QtMultimediaVideoSink : public IVideoSink {
     // Set by open(), cleared by the first frame, which ends the live start's timing.
     std::atomic<bool> m_awaitingFirstFrame{false};
     bool m_stallReported = false;
+    // Failed opens since open() or the last frame.
+    int m_failures = 0;
     int m_stallTimeoutMs = 5000;
 };

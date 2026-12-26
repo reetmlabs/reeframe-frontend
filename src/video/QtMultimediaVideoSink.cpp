@@ -6,6 +6,7 @@
 #include "LiveViewLogging.h"
 #include "RestreamAuth.h"
 #include <QCoreApplication>
+#include <algorithm>
 #include <QElapsedTimer>
 
 namespace {
@@ -44,7 +45,7 @@ QtMultimediaVideoSink::QtMultimediaVideoSink(QObject* parent) : IVideoSink(paren
                 emit streamError(errorString);
                 if (!m_lastUrl.isEmpty()) {
                     reportStall(errorString);
-                    m_reconnectTimer.start(3000);
+                    retryLater();
                 }
             });
 
@@ -56,7 +57,7 @@ QtMultimediaVideoSink::QtMultimediaVideoSink(QObject* parent) : IVideoSink(paren
                     if (!m_lastUrl.isEmpty()) {
                         reportStall(status == QMediaPlayer::EndOfMedia ? "end of media"
                                                                        : "invalid media");
-                        m_reconnectTimer.start(3000);
+                        retryLater();
                     }
                 }
             });
@@ -82,6 +83,7 @@ void QtMultimediaVideoSink::setVideoOutput(QObject* videoSink) {
                     const qint64 at = LiveTiming::nowMs();
                     QMetaObject::invokeMethod(this, [this, at] {
                         LiveTiming::finishUrl(m_lastUrl, QStringLiteral("first frame"), at);
+                        m_failures = 0;
                     }, Qt::QueuedConnection);
                 }
             },
@@ -92,6 +94,7 @@ void QtMultimediaVideoSink::setVideoOutput(QObject* videoSink) {
 void QtMultimediaVideoSink::open(const QString& rtspUrl) {
     m_lastUrl = rtspUrl;
     m_stallReported = false;
+    m_failures = 0;
     m_awaitingFirstFrame.store(true, std::memory_order_relaxed);
     m_lastFrameMs.store(monotonicMs(), std::memory_order_relaxed);
     setWatched(true);
@@ -104,7 +107,11 @@ void QtMultimediaVideoSink::open(const QString& rtspUrl) {
 void QtMultimediaVideoSink::play() {
     m_reconnectTimer.stop();
     LiveTiming::markUrl(m_lastUrl, QStringLiteral("rtsp open"));
-    m_player.setSource(RestreamAuth::authenticated(m_lastUrl));
+    const QUrl source = RestreamAuth::authenticated(m_lastUrl);
+    // Setting the same source again is a no-op, so a retry clears it first.
+    if (m_player.source() == source)
+        m_player.setSource(QUrl{});
+    m_player.setSource(source);
     m_player.play();
 }
 
@@ -135,6 +142,18 @@ void QtMultimediaVideoSink::checkForStall(qint64 nowMs) {
     const qint64 silentMs = nowMs - m_lastFrameMs.load(std::memory_order_relaxed);
     if (silentMs > m_stallTimeoutMs)
         reportStall(QStringLiteral("no frames for %1 ms").arg(silentMs));
+}
+
+int QtMultimediaVideoSink::retryDelayMs(int failures) {
+    int delay = kFirstRetryMs;
+    for (int i = 1; i < failures && delay < kMaxRetryMs; ++i)
+        delay *= 2;
+    return std::min(delay, kMaxRetryMs);
+}
+
+void QtMultimediaVideoSink::retryLater() {
+    ++m_failures;
+    m_reconnectTimer.start(retryDelayMs(m_failures));
 }
 
 void QtMultimediaVideoSink::reportStall(const QString& reason) {
