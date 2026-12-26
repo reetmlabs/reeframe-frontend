@@ -136,6 +136,8 @@ class CameraModel : public QAbstractListModel {
     void patchSucceeded(const QString& cameraId);
     void patchFailed(const QString& cameraId, const QString& message);
     void retentionLoaded(const QString& cameraId, int days);
+    void retentionSaved(const QString& cameraId, int days);
+    void recordingFailed(const QString& cameraId, const QString& message);
     void retentionFailed(const QString& cameraId, const QString& message);
     void deleteFailed(const QString& cameraId, const QString& message);
     // Fired when the active site's backend transitions from Error back to

@@ -83,11 +83,7 @@ Item {
         }
         AreaSlot {
             areaId: "cameras"
-            sourceComponent: PlaceholderArea {
-                iconName: "video"
-                title: qsTr("Cameras")
-                message: qsTr("Add cameras and set their streams and recording.")
-            }
+            sourceComponent: CamerasArea { objectName: "camerasArea" }
         }
         AreaSlot {
             id: automationSlot

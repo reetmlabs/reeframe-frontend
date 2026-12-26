@@ -130,6 +130,12 @@ qt_add_qml_module(reeframe-fe-core
         qml/ui/UiBanner.qml
         qml/ui/UiTable.qml
         qml/ui/UiTree.qml
+        qml/ui/UiDialog.qml
+        qml/ui/UiTextField.qml
+        qml/ui/UiSwitch.qml
+        qml/areas/CamerasArea.qml
+        qml/areas/CameraInspector.qml
+        qml/areas/CameraDialogs.qml
         qml/shell/RailButton.qml
         qml/shell/IconRail.qml
         qml/shell/AreaLayout.qml
@@ -312,12 +318,18 @@ qt_add_qml_module(reeframe-fe-core
         src/viewmodels/LiveLayoutViewModel.cpp
         src/viewmodels/TileActions.h
         src/viewmodels/TileActions.cpp
+        src/viewmodels/CamerasViewModel.h
+        src/viewmodels/CamerasViewModel.cpp
+        src/viewmodels/CameraFormViewModel.h
+        src/viewmodels/CameraFormViewModel.cpp
         src/ui/Sparkline.h
         src/ui/Sparkline.cpp
         src/ui/RoleTableModel.h
         src/ui/RoleTableModel.cpp
         src/ui/TreeListModel.h
         src/ui/TreeListModel.cpp
+        src/ui/FocusOnSignal.h
+        src/ui/FocusOnSignal.cpp
         src/viewmodels/SettingsViewModel.h
         src/viewmodels/SettingsViewModel.cpp
         src/viewmodels/ShellViewModel.h

@@ -295,6 +295,7 @@ void CameraModel::setRetention(const QString& id, int days) {
                       }
                       const QJsonValue d = QJsonDocument::fromJson(reply.readBody())["retention_days"];
                       emit retentionLoaded(id, d.isDouble() ? d.toInt() : -1);
+                      emit retentionSaved(id, d.isDouble() ? d.toInt() : -1);
                   });
 }
 
@@ -416,6 +417,8 @@ void CameraModel::startRecording(const QString& cameraId) {
                  [this, cameraId](QRestReply& reply) {
                      if (reply.isSuccess())
                          setRecording(cameraId, true);
+                     else
+                         emit recordingFailed(cameraId, ApiError::fromReply(reply).text());
                  });
 }
 
@@ -435,6 +438,8 @@ void CameraModel::stopRecording(const QString& cameraId) {
                  [this, cameraId](QRestReply& reply) {
                      if (reply.isSuccess())
                          setRecording(cameraId, false);
+                     else
+                         emit recordingFailed(cameraId, ApiError::fromReply(reply).text());
                  });
 }
 

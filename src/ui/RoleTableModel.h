@@ -3,6 +3,7 @@
 
 #pragma once
 #include <QAbstractTableModel>
+#include <QItemSelectionModel>
 #include <QPointer>
 #include <QSortFilterProxyModel>
 #include <QStringList>
@@ -27,7 +28,7 @@ class RoleTableModel : public QSortFilterProxyModel {
     Q_PROPERTY(bool ascending READ ascending NOTIFY sortChanged)
 
   public:
-    enum Roles { ColumnRole = Qt::UserRole + 1, SourceRowRole };
+    enum Roles { ColumnRole = Qt::UserRole + 1, SourceRowRole, ToneRole };
 
     explicit RoleTableModel(QObject* parent = nullptr);
 
@@ -51,6 +52,14 @@ class RoleTableModel : public QSortFilterProxyModel {
     // to the source's order.
     Q_INVOKABLE void toggleSort(int column);
     Q_INVOKABLE int sourceRow(int row) const;
+    // A click on a row: alone it selects only that row, with Ctrl it adds
+    // or removes it, with Shift it selects from the last clicked row.
+    Q_INVOKABLE void clickRow(QItemSelectionModel* selection, int row, int modifiers);
+    // Up / Down moved the current row to row: it becomes the selection,
+    // or with Shift extends it.
+    Q_INVOKABLE void moveTo(QItemSelectionModel* selection, int row, int modifiers);
+    // The source rows of selected indexes, each once, in table order.
+    Q_INVOKABLE QList<int> sourceRows(const QModelIndexList& indexes) const;
 
     QHash<int, QByteArray> roleNames() const override;
     QVariant headerData(int section, Qt::Orientation orientation,
@@ -69,8 +78,10 @@ class RoleTableModel : public QSortFilterProxyModel {
     Columns* m_table;
     QPointer<QAbstractItemModel> m_source;
     QStringList m_columns;
+    QStringList m_tones;
     QVariantList m_specs;
     qreal m_scale = 1;
     int m_sortColumn = -1;
+    int m_anchor = -1;
     bool m_ascending = true;
 };

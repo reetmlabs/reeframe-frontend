@@ -3,6 +3,7 @@
 
 #include "AppDatabase.h"
 #include "BackendClient.h"
+#include "CameraFormViewModel.h"
 #include "CameraModel.h"
 #include "CoordinatorManager.h"
 #include "FakeBackendServer.h"
@@ -95,6 +96,51 @@ class TestCameraModel : public QObject {
         m_model->setRetention("cam-1", -1);
         QVERIFY(loaded.wait(5000));
         QCOMPARE(loaded.last().at(1).toInt(), -1);
+    }
+
+    void formChecksWhatItSaves() {
+        CameraFormViewModel form;
+        form.setModel(m_model);
+        form.setCameraId("cam-1");
+        QVERIFY(form.hasCamera());
+        QVERIFY(!form.dirty());
+        form.setRtspUrl("http://not-rtsp");
+        QVERIFY(!form.rtspError().isEmpty());
+        QVERIFY(!form.canSave());
+        form.setRtspUrl("rtsp://10.0.0.5/main");
+        QVERIFY(!form.dirty());
+        form.setName(" ");
+        QVERIFY(!form.nameError().isEmpty());
+        form.revert();
+        QVERIFY(!form.dirty());
+    }
+
+    void formSavesFieldsRecordingAndRetentionTogether() {
+        CameraFormViewModel form;
+        form.setModel(m_model);
+        form.setCameraId("cam-1");
+        QTRY_VERIFY(!form.saving());
+        form.setLocation("Back office");
+        form.setRecordingIndex(form.recordingIndex() == 0 ? 1 : 0);
+        const bool recordingWanted = form.recordingIndex() == 0;
+        form.setRetentionIndex(1);
+        form.setRetentionDays(21);
+        QVERIFY(form.canSave());
+        QSignalSpy saved(&form, &CameraFormViewModel::saved);
+        form.save();
+        QVERIFY(form.saving());
+        QVERIFY(saved.wait(5000));
+        QVERIFY(!form.dirty());
+        QVERIFY(form.errorText().isEmpty());
+        QCOMPARE(value(0, CameraModel::CameraLocationRole).toString(), QStringLiteral("Back office"));
+        QCOMPARE(value(0, CameraModel::CameraDesiredRecordingRole).toBool(), recordingWanted);
+        QCOMPARE(form.retentionDays(), 21);
+        // A new form reads the stored retention back.
+        CameraFormViewModel again;
+        again.setModel(m_model);
+        again.setCameraId("cam-1");
+        QTRY_COMPARE_WITH_TIMEOUT(again.retentionIndex(), 1, 5000);
+        QCOMPARE(again.retentionDays(), 21);
     }
 };
 

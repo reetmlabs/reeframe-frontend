@@ -9,6 +9,7 @@ class CommandRegistry;
 class ShellViewModel;
 class StatusInfoViewModel;
 class AuditViewModel;
+class CamerasViewModel;
 class SitesViewModel;
 class ConnectionViewModel;
 class AccountSitesViewModel;
@@ -83,6 +84,7 @@ class TestSetup : public QObject {
     ShellViewModel* m_shell = nullptr;
     StatusInfoViewModel* m_statusInfo = nullptr;
     AuditViewModel* m_audit = nullptr;
+    CamerasViewModel* m_cameras = nullptr;
     class ToastHub* m_toasts = nullptr;
     class LiveLayoutViewModel* m_liveLayout = nullptr;
     SitesViewModel* m_sitesView = nullptr;

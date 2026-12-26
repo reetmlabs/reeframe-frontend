@@ -16,16 +16,21 @@ FocusScope {
 
     property alias source: table.source
     // [{ role: "name", title: "Name", width: 160 }, ...]; the last column
-    // takes what is left.
+    // takes what is left. toneRole names a role whose value (recording,
+    // warning, muted) puts a status dot before the text.
     property var columns: []
     property string accessibleName: ""
     readonly property alias tableModel: table
     readonly property alias selection: selectionModel
     property alias currentRow: view.currentRow
+    // Shown in the middle when there are no rows.
+    property string emptyText: ""
 
     // A row was double-clicked or Enter was pressed on it; sourceRow is the
     // row in the list model.
     signal activated(int sourceRow)
+    // The selection changed; rows of the list model.
+    signal selectedRowsChanged(var sourceRows)
 
     implicitWidth: 400
     implicitHeight: 240
@@ -40,6 +45,7 @@ FocusScope {
     ItemSelectionModel {
         id: selectionModel
         model: table
+        onSelectionChanged: root.selectedRowsChanged(table.sourceRows(selectionModel.selectedIndexes))
     }
 
     Rectangle {
@@ -103,7 +109,8 @@ FocusScope {
         selectionBehavior: TableView.SelectRows
         selectionMode: TableView.ExtendedSelection
         keyNavigationEnabled: true
-        pointerNavigationEnabled: true
+        // Clicks select through clickRow, with Ctrl and Shift.
+        pointerNavigationEnabled: false
         boundsBehavior: Flickable.StopAtBounds
         columnWidthProvider: (column) => table.columnWidth(column, view.width)
         rowHeightProvider: () => Theme.rowHeight
@@ -114,11 +121,26 @@ FocusScope {
 
         ScrollBar.vertical: ScrollBar {}
 
+        Text {
+            objectName: "tableEmpty"
+            anchors.centerIn: parent
+            width: parent.width - Theme.spaceXl * 2
+            visible: view.rows === 0 && root.emptyText.length > 0
+            text: root.emptyText
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.Wrap
+            font.pixelSize: Theme.fontS
+            color: Theme.textSecondary
+        }
+
         Keys.onReturnPressed: if (view.currentRow >= 0) root.activated(table.sourceRow(view.currentRow))
+        Keys.onUpPressed: (event) => table.moveTo(selectionModel, Math.max(0, view.currentRow - 1), event.modifiers)
+        Keys.onDownPressed: (event) => table.moveTo(selectionModel, Math.min(view.rows - 1, view.currentRow + 1), event.modifiers)
 
         delegate: Rectangle {
             id: cell
             required property var display
+            required property string tone
             required property int row
             required property int column
             required property bool selected
@@ -136,8 +158,20 @@ FocusScope {
                 border.color: Theme.focus
                 border.width: 1
             }
+            Rectangle {
+                id: dot
+                visible: cell.tone.length > 0
+                anchors { left: parent.left; leftMargin: Theme.spaceS; verticalCenter: parent.verticalCenter }
+                width: 7
+                height: 7
+                radius: 3.5
+                color: cell.tone === "recording" ? Theme.danger
+                     : cell.tone === "warning" ? Theme.warning
+                     : cell.tone === "ok" ? Theme.ok : Theme.textTertiary
+            }
             Text {
-                anchors { fill: parent; leftMargin: Theme.spaceS; rightMargin: Theme.spaceS }
+                anchors { fill: parent; leftMargin: dot.visible ? Theme.spaceS * 2 + dot.width : Theme.spaceS
+                          rightMargin: Theme.spaceS }
                 verticalAlignment: Text.AlignVCenter
                 text: cell.display === undefined ? "" : String(cell.display)
                 elide: Text.ElideRight
@@ -145,6 +179,11 @@ FocusScope {
                 color: Theme.textPrimary
             }
             TapHandler {
+                acceptedModifiers: Qt.KeyboardModifierMask
+                onTapped: (point) => {
+                    view.forceActiveFocus()
+                    table.clickRow(selectionModel, cell.row, point.modifiers)
+                }
                 onDoubleTapped: root.activated(table.sourceRow(cell.row))
             }
         }

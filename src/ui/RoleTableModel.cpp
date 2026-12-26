@@ -36,9 +36,10 @@ class RoleTableModel::Columns : public QAbstractTableModel {
         mapRoles();
         endResetModel();
     }
-    void setColumns(const QStringList& columns) {
+    void setColumns(const QStringList& columns, const QStringList& tones = {}) {
         beginResetModel();
         m_names = columns;
+        m_toneNames = tones;
         mapRoles();
         endResetModel();
     }
@@ -57,6 +58,10 @@ class RoleTableModel::Columns : public QAbstractTableModel {
             return m_names.value(index.column());
         if (role == SourceRowRole)
             return index.row();
+        if (role == ToneRole) {
+            const int tone = m_toneRoles.value(index.column(), -1);
+            return tone < 0 ? QVariant(QString()) : m_source->index(index.row(), 0).data(tone);
+        }
         if (role != Qt::DisplayRole)
             return {};
         return m_source->index(index.row(), 0).data(roleOf(index.column()));
@@ -65,14 +70,21 @@ class RoleTableModel::Columns : public QAbstractTableModel {
   private:
     void mapRoles() {
         m_roles.clear();
+        m_toneRoles.clear();
         const QHash<int, QByteArray> names = m_source ? m_source->roleNames() : QHash<int, QByteArray>{};
         for (const QString& column : m_names)
             m_roles.append(names.key(column.toUtf8(), -1));
+        for (int c = 0; c < m_names.size(); ++c) {
+            const QString tone = m_toneNames.value(c);
+            m_toneRoles.append(tone.isEmpty() ? -1 : names.key(tone.toUtf8(), -1));
+        }
     }
 
     QPointer<QAbstractItemModel> m_source;
     QStringList m_names;
+    QStringList m_toneNames;
     QList<int> m_roles;
+    QList<int> m_toneRoles;
 };
 
 RoleTableModel::RoleTableModel(QObject* parent)
@@ -93,7 +105,7 @@ void RoleTableModel::setColumns(const QStringList& columns) {
     if (m_columns == columns)
         return;
     m_columns = columns;
-    m_table->setColumns(columns);
+    m_table->setColumns(columns, m_tones);
     m_sortColumn = -1;
     sort(-1);
     emit columnsChanged();
@@ -105,8 +117,12 @@ void RoleTableModel::setColumnSpecs(const QVariantList& specs) {
         return;
     m_specs = specs;
     QStringList roles;
-    for (const QVariant& spec : specs)
+    QStringList tones;
+    for (const QVariant& spec : specs) {
         roles << spec.toMap().value(QStringLiteral("role")).toString();
+        tones << spec.toMap().value(QStringLiteral("toneRole")).toString();
+    }
+    m_tones = tones;
     setColumns(roles);
     emit columnsChanged();
 }
@@ -156,8 +172,47 @@ int RoleTableModel::sourceRow(int row) const {
     return mapToSource(index(row, 0)).row();
 }
 
+void RoleTableModel::clickRow(QItemSelectionModel* selection, int row, int modifiers) {
+    if (!selection || row < 0 || row >= rowCount())
+        return;
+    const QModelIndex at = index(row, 0);
+    const auto rows = QItemSelectionModel::Rows;
+    if ((modifiers & Qt::ShiftModifier) && m_anchor >= 0 && m_anchor < rowCount()) {
+        const QItemSelection range(index(qMin(m_anchor, row), 0),
+                                   index(qMax(m_anchor, row), columnCount() - 1));
+        selection->select(range, QItemSelectionModel::ClearAndSelect | rows);
+        selection->setCurrentIndex(at, QItemSelectionModel::NoUpdate);
+        return;
+    }
+    m_anchor = row;
+    if (modifiers & Qt::ControlModifier)
+        selection->setCurrentIndex(at, QItemSelectionModel::Toggle | rows);
+    else
+        selection->setCurrentIndex(at, QItemSelectionModel::ClearAndSelect | rows);
+}
+
+void RoleTableModel::moveTo(QItemSelectionModel* selection, int row, int modifiers) {
+    if (!selection || row < 0 || row >= rowCount())
+        return;
+    if (modifiers & Qt::ShiftModifier)
+        clickRow(selection, row, Qt::ShiftModifier);
+    else
+        clickRow(selection, row, Qt::NoModifier);
+}
+
+QList<int> RoleTableModel::sourceRows(const QModelIndexList& indexes) const {
+    QList<int> rows;
+    for (const QModelIndex& index : indexes) {
+        const int row = mapToSource(index).row();
+        if (row >= 0 && !rows.contains(row))
+            rows << row;
+    }
+    return rows;
+}
+
 QHash<int, QByteArray> RoleTableModel::roleNames() const {
-    return {{Qt::DisplayRole, "display"}, {ColumnRole, "column"}, {SourceRowRole, "sourceRow"}};
+    return {{Qt::DisplayRole, "display"}, {ColumnRole, "column"}, {SourceRowRole, "sourceRow"},
+            {ToneRole, "tone"}};
 }
 
 QVariant RoleTableModel::headerData(int section, Qt::Orientation orientation, int role) const {
