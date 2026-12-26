@@ -37,6 +37,8 @@ Q_IMPORT_QML_PLUGIN(ReeframePlugin)
 #include "SiteManager.h"
 #include "StatusInfoViewModel.h"
 #include "AuditViewModel.h"
+#include "LiveLayoutViewModel.h"
+#include "ToastHub.h"
 #include "TimelineController.h"
 #include "TimelineViewModel.h"
 #include "SitesViewModel.h"
@@ -164,7 +166,13 @@ int main(int argc, char* argv[]) {
     QmlInstance<CommandRegistry>::set(commands);
     QmlInstance<ShellViewModel>::set(shell);
     QmlInstance<StatusInfoViewModel>::set(statusInfo);
-    QmlInstance<AuditViewModel>::set(new AuditViewModel(siteManager, &app));
+    auto* toasts = new ToastHub(&app);
+    QmlInstance<ToastHub>::set(toasts);
+    auto* audit = new AuditViewModel(siteManager, &app);
+    QObject::connect(audit, &AuditViewModel::toast, toasts, &ToastHub::show);
+    QmlInstance<AuditViewModel>::set(audit);
+    QmlInstance<LiveLayoutViewModel>::set(
+        new LiveLayoutViewModel(tileLayoutModel, commands, toasts, &app));
     QmlInstance<SitesViewModel>::set(new SitesViewModel(siteManager, coordinatorManager, &app));
     QmlInstance<ConnectionViewModel>::set(
         new ConnectionViewModel(db, siteManager, coordinatorManager, &app));

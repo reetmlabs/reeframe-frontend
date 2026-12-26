@@ -78,6 +78,8 @@ class TestSetup : public QObject {
     ShellViewModel* m_shell = nullptr;
     StatusInfoViewModel* m_statusInfo = nullptr;
     AuditViewModel* m_audit = nullptr;
+    class ToastHub* m_toasts = nullptr;
+    class LiveLayoutViewModel* m_liveLayout = nullptr;
     SitesViewModel* m_sitesView = nullptr;
     ConnectionViewModel* m_connection = nullptr;
     MultiSiteViewModel* m_multiSite = nullptr;

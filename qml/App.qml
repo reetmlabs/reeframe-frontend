@@ -258,7 +258,7 @@ Item {
     }
 
     Connections {
-        target: Audit
+        target: Toasts
         function onToast(message) { globalToast.show(message, 3000) }
     }
 

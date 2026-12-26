@@ -214,11 +214,10 @@ void AppDatabase::exec(const QString& sql) {
 QList<TileProfileRecord> AppDatabase::loadTileProfilesForSite(const QString& siteId) const {
     QSqlQuery q(m_db);
     q.prepare(R"(
-        SELECT id, name, site_id FROM tile_profiles WHERE site_id = ?
-        UNION
-        SELECT tp.id, tp.name, tp.site_id FROM tile_profiles tp
-          JOIN profile_site_assignments psa ON psa.profile_id = tp.id
-          WHERE psa.site_id = ?
+        SELECT id, name, site_id FROM tile_profiles
+          WHERE site_id = ?
+             OR id IN (SELECT profile_id FROM profile_site_assignments WHERE site_id = ?)
+          ORDER BY rowid
     )");
     q.addBindValue(siteId);
     q.addBindValue(siteId);
