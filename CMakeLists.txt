@@ -115,6 +115,14 @@ qt_add_qml_module(reeframe-fe-core
         qml/ui/TimeFields.qml
         qml/ui/DateTimePicker.qml
         qml/ui/TimeRangePicker.qml
+        qml/ui/UiMenu.qml
+        qml/ui/UiMenuItem.qml
+        qml/ui/UiMenuSeparator.qml
+        qml/ui/CommandMenuItem.qml
+        qml/ui/UiSplitButton.qml
+        qml/components/ProfileList.qml
+        qml/components/LiveToolbar.qml
+        qml/dialogs/ProfileDialogs.qml
         qml/shell/RailButton.qml
         qml/shell/IconRail.qml
         qml/shell/AreaLayout.qml
@@ -189,7 +197,6 @@ qt_add_qml_module(reeframe-fe-core
         qml/views/LoginView.qml
         qml/dialogs/AddCameraDialog.qml
         qml/dialogs/EditCameraDialog.qml
-        qml/dialogs/SaveProfileDialog.qml
         qml/views/FullCameraView.qml
         qml/tiles/CameraTile.qml
         qml/tiles/TileActionButton.qml
@@ -340,6 +347,11 @@ qt_add_resources(reeframe-fe-core "tabler_icons"
     BASE "assets/icons/tabler"
     FILES
         assets/icons/tabler/activity.svg
+        assets/icons/tabler/rewind-backward-30.svg
+        assets/icons/tabler/adjustments-horizontal.svg
+        assets/icons/tabler/share.svg
+        assets/icons/tabler/layout-board.svg
+        assets/icons/tabler/stack-2.svg
         assets/icons/tabler/adjustments.svg
         assets/icons/tabler/alert-circle.svg
         assets/icons/tabler/alert-triangle.svg

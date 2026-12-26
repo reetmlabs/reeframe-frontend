@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #pragma once
+#include <QTemporaryDir>
 #include <QObject>
 
 class CommandRegistry;
@@ -52,6 +53,10 @@ class TestSetup : public QObject {
     void qmlEngineAvailable(QQmlEngine* engine);
 
   private:
+    // Each run starts with empty app data, so rows left by earlier runs
+    // (such as layouts that span sites, listed on every site) can't
+    // change what a test sees.
+    QTemporaryDir m_dataDir;
     AppDatabase* m_db = nullptr;
     ThumbnailCache* m_thumbnailCache = nullptr;
     SiteManager* m_siteManager = nullptr;

@@ -28,6 +28,19 @@ QVariant ProfileListModel::data(const QModelIndex& index, int role) const {
     case DirtyRole: return r.dirty;
     case MixedRole: return r.mixed;
     case SharedRole: return r.shared;
+    case DescriptionRole: {
+        // For screen readers: "Showing, unsaved changes, key 2".
+        QStringList parts;
+        if (r.active)
+            parts << tr("Showing");
+        if (r.dirty)
+            parts << tr("unsaved changes");
+        if (r.mixed)
+            parts << tr("across sites");
+        if (!r.shortcut.isEmpty())
+            parts << tr("key %1").arg(r.shortcut);
+        return parts.join(QStringLiteral(", "));
+    }
     default: return {};
     }
 }
@@ -35,7 +48,8 @@ QVariant ProfileListModel::data(const QModelIndex& index, int role) const {
 QHash<int, QByteArray> ProfileListModel::roleNames() const {
     return {{ProfileIdRole, "profileId"}, {NameRole, "name"},     {SectionRole, "section"},
             {ShortcutRole, "shortcut"},   {ActiveRole, "active"}, {DirtyRole, "dirty"},
-            {MixedRole, "mixed"},         {SharedRole, "shared"}};
+            {MixedRole, "mixed"},         {SharedRole, "shared"},
+            {DescriptionRole, "description"}};
 }
 
 void ProfileListModel::setRows(const QList<Row>& rows) {
@@ -64,12 +78,19 @@ LiveLayoutViewModel::LiveLayoutViewModel(TileLayoutModel* layout, CommandRegistr
     : QObject(parent), m_layout(layout), m_commands(commands), m_toasts(toasts),
       m_profiles(new ProfileListModel(this)) {
     if (m_layout) {
-        for (auto signal : {&TileLayoutModel::layoutChanged, &TileLayoutModel::dirtyChanged,
-                            &TileLayoutModel::activeProfileChanged,
+        // Profiles added, renamed or switched: the whole list again.
+        for (auto signal : {&TileLayoutModel::activeProfileChanged,
                             &TileLayoutModel::activeSiteChanged, &TileLayoutModel::profilesChanged})
             connect(m_layout, signal, this, [this]() {
                 emit layoutChanged();
                 rebuildProfiles();
+                syncCommands();
+            });
+        // Tile edits only change the loaded profile's row.
+        for (auto signal : {&TileLayoutModel::layoutChanged, &TileLayoutModel::dirtyChanged})
+            connect(m_layout, signal, this, [this]() {
+                emit layoutChanged();
+                refreshActiveRow();
                 syncCommands();
             });
     }
@@ -207,6 +228,26 @@ void LiveLayoutViewModel::rebuildProfiles() {
     m_profiles->setRows(rows);
 }
 
+void LiveLayoutViewModel::refreshActiveRow() {
+    if (!m_layout)
+        return;
+    const QString active = m_layout->activeProfileId();
+    QList<ProfileListModel::Row> rows = m_profiles->rows();
+    for (ProfileListModel::Row& row : rows) {
+        if (row.id != active)
+            continue;
+        const bool mixed = m_layout->isMixedProfile(active);
+        // Becoming mixed moves the row to another section.
+        if (mixed != row.mixed) {
+            rebuildProfiles();
+            return;
+        }
+        row.dirty = m_layout->dirty();
+        m_profiles->setRows(rows);
+        return;
+    }
+}
+
 void LiveLayoutViewModel::syncCommands() {
     if (!m_commands)
         return;
@@ -230,14 +271,132 @@ void LiveLayoutViewModel::onCommand(const QString& id) {
     if (id == QLatin1String("layout.edit"))
         setEditMode(!m_editMode);
     else if (id == QLatin1String("layout.grid"))
-        emit templateMenuRequested();
+        setTemplateMenuOpen(true);
     else if (id == QLatin1String("layout.save"))
         save();
     else if (id == QLatin1String("layout.saveAs"))
-        emit saveAsRequested();
+        requestSaveAs();
     else if (id.startsWith(QLatin1String("profile.load"))) {
         const int index = id.mid(12).toInt() - 1;
         if (index >= 0 && index < m_profiles->rows().size())
             load(m_profiles->rows().at(index).id);
     }
+}
+
+// ---------------------------------------------------------------- dialogs
+
+void LiveLayoutViewModel::setTemplateMenuOpen(bool open) {
+    open = open && hasProfile();
+    if (open == m_templateMenuOpen)
+        return;
+    m_templateMenuOpen = open;
+    emit dialogsChanged();
+}
+
+QString LiveLayoutViewModel::nameDialogTitle() const {
+    if (m_nameDialog == QLatin1String("rename"))
+        return tr("Rename profile");
+    if (m_nameDialog == QLatin1String("saveAs"))
+        return tr("Save profile as");
+    return tr("New profile");
+}
+
+QString LiveLayoutViewModel::nameDialogAction() const {
+    if (m_nameDialog == QLatin1String("rename"))
+        return tr("Rename");
+    if (m_nameDialog == QLatin1String("saveAs"))
+        return tr("Save");
+    return tr("Create");
+}
+
+QString LiveLayoutViewModel::nameDialogInitial() const {
+    if (m_nameDialog == QLatin1String("rename"))
+        return nameOf(m_nameProfile);
+    if (m_nameDialog == QLatin1String("saveAs") && hasProfile())
+        return tr("%1 copy").arg(nameOf(m_layout->activeProfileId()));
+    return {};
+}
+
+void LiveLayoutViewModel::requestCreate() {
+    if (!m_layout || m_layout->activeSiteId().isEmpty())
+        return;
+    m_nameDialog = QStringLiteral("create");
+    emit dialogsChanged();
+}
+
+void LiveLayoutViewModel::requestRename(const QString& profileId) {
+    m_nameDialog = QStringLiteral("rename");
+    m_nameProfile = profileId;
+    emit dialogsChanged();
+}
+
+void LiveLayoutViewModel::requestSaveAs() {
+    if (!hasProfile())
+        return;
+    m_nameDialog = QStringLiteral("saveAs");
+    emit dialogsChanged();
+}
+
+bool LiveLayoutViewModel::submitName(const QString& name) {
+    if (name.trimmed().isEmpty())
+        return false;
+    bool done = true;
+    if (m_nameDialog == QLatin1String("create"))
+        done = createProfile(name);
+    else if (m_nameDialog == QLatin1String("rename"))
+        rename(m_nameProfile, name);
+    else if (m_nameDialog == QLatin1String("saveAs"))
+        done = saveAs(name);
+    if (done)
+        closeNameDialog();
+    return done;
+}
+
+void LiveLayoutViewModel::closeNameDialog() {
+    if (m_nameDialog.isEmpty())
+        return;
+    m_nameDialog.clear();
+    m_nameProfile.clear();
+    emit dialogsChanged();
+}
+
+QString LiveLayoutViewModel::deleteMessage() const {
+    return tr("Delete \"%1\"? Its tiles go with it.").arg(nameOf(m_deleteId));
+}
+
+void LiveLayoutViewModel::requestDelete(const QString& profileId) {
+    m_deleteId = profileId;
+    emit dialogsChanged();
+}
+
+void LiveLayoutViewModel::confirmDelete() {
+    const QString id = m_deleteId;
+    closeDelete();
+    if (!id.isEmpty())
+        remove(id);
+}
+
+void LiveLayoutViewModel::closeDelete() {
+    if (m_deleteId.isEmpty())
+        return;
+    m_deleteId.clear();
+    emit dialogsChanged();
+}
+
+void LiveLayoutViewModel::requestShare(const QString& profileId) {
+    m_shareId = profileId;
+    emit dialogsChanged();
+}
+
+void LiveLayoutViewModel::shareWith(const QString& siteId) {
+    if (m_layout && !m_shareId.isEmpty() && !siteId.isEmpty())
+        m_layout->assignProfileToSite(m_shareId, siteId);
+    closeShare();
+}
+
+void LiveLayoutViewModel::closeShare() {
+    if (m_shareId.isEmpty())
+        return;
+    m_shareId.clear();
+    emit dialogsChanged();
 }

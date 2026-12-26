@@ -124,6 +124,9 @@ class TileLayoutModel : public QAbstractListModel {
     Q_INVOKABLE QString addTile();
     Q_INVOKABLE void removeTile(const QString& tileId);
     Q_INVOKABLE void moveTile(const QString& tileId, int col, int row);
+    // A drop in edit mode: onto another tile's corner swaps their cameras,
+    // anywhere else moves the tile.
+    Q_INVOKABLE void moveOrSwap(const QString& tileId, int col, int row);
     // For placing a newly-created tile (see MatrixView.qml's grid drop
     // handler): unlike moveTile(), pushes tiles in the way to the right
     // (cascading) instead of rejecting on overlap.

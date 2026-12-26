@@ -199,11 +199,6 @@ qml/views/FullCameraView.qml: startPlaybackAt
 qml/views/LoginView.qml: attemptSignIn
 qml/views/LoginView.qml: onSessionChanged
 qml/views/LoginView.qml: onSignInFailed
-qml/views/MatrixView.qml: <anonymous>
-qml/views/MatrixView.qml: <anonymous>
-qml/views/MatrixView.qml: open
-qml/views/MatrixView.qml: openForCreate
-qml/views/MatrixView.qml: openForRename
 qml/views/PipelineEditorView.qml: handleDeleteKey
 qml/views/PipelineEditorView.qml: onLoadFailed
 qml/views/PipelineEditorView.qml: onSaveFailed

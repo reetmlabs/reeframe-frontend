@@ -101,6 +101,18 @@ class TestTileLayoutModel : public QObject {
         QCOMPARE(m_model->rows(), 0);
     }
 
+    void droppingOnATileSwapsTheCameras() {
+        placeCamera("a");
+        placeCamera("b");
+        m_model->applyTemplate("2x2");
+        m_model->moveOrSwap(m_model->tileIdAt(0), 1, 0);
+        QCOMPARE(camerasInOrder(), (QStringList{"@0,1", "@1,1", "a@1,0", "b@0,0"}));
+        QCOMPARE(m_model->templateId(), QStringLiteral("2x2"));
+        // Onto an empty tile: the camera moves there.
+        m_model->moveOrSwap(m_model->tileIdAt(1), 1, 1);
+        QCOMPARE(camerasInOrder(), (QStringList{"@0,1", "@1,0", "a@1,1", "b@0,0"}));
+    }
+
     void saveAndRevert() {
         placeCamera("a");
         QVERIFY(m_model->dirty());

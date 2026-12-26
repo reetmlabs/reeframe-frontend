@@ -72,15 +72,16 @@ class TestLiveLayoutViewModel : public QObject {
     }
 
     void commandsSaveEditAndAskForTheMenus() {
-        QSignalSpy menu(m_vm, &LiveLayoutViewModel::templateMenuRequested);
-        QSignalSpy saveAs(m_vm, &LiveLayoutViewModel::saveAsRequested);
         m_commands->trigger("layout.edit");
         QVERIFY(m_vm->editMode());
         QVERIFY(m_commands->isChecked("layout.edit"));
         m_commands->trigger("layout.grid");
-        QCOMPARE(menu.count(), 1);
+        QVERIFY(m_vm->templateMenuOpen());
+        m_vm->setTemplateMenuOpen(false);
         m_commands->trigger("layout.saveAs");
-        QCOMPARE(saveAs.count(), 1);
+        QCOMPARE(m_vm->nameDialog(), QStringLiteral("saveAs"));
+        QCOMPARE(m_vm->nameDialogInitial(), QStringLiteral("Default copy"));
+        m_vm->closeNameDialog();
         place("a");
         QVERIFY(m_vm->dirty());
         m_commands->trigger("layout.save");
@@ -124,6 +125,29 @@ class TestLiveLayoutViewModel : public QObject {
         m_vm->makePersonal(first);
         QCOMPARE(m_vm->profiles()->rows().at(0).section, QStringLiteral("Personal"));
         m_vm->remove(m_vm->profiles()->rows().at(1).id);
+        QCOMPARE(m_vm->profiles()->rowCount(), 1);
+    }
+
+    void dialogsCreateRenameDeleteAndShare() {
+        m_vm->requestCreate();
+        QCOMPARE(m_vm->nameDialogTitle(), QStringLiteral("New profile"));
+        QVERIFY(!m_vm->submitName("  "));
+        QCOMPARE(m_vm->nameDialog(), QStringLiteral("create"));
+        QVERIFY(m_vm->submitName("Gate"));
+        QVERIFY(m_vm->nameDialog().isEmpty());
+        QCOMPARE(m_vm->profileName(), QStringLiteral("Gate"));
+        const QString gate = m_layout->activeProfileId();
+        m_vm->requestRename(gate);
+        QCOMPARE(m_vm->nameDialogInitial(), QStringLiteral("Gate"));
+        QVERIFY(m_vm->submitName("Gate 2"));
+        QCOMPARE(m_vm->profileName(), QStringLiteral("Gate 2"));
+        m_vm->requestShare(gate);
+        m_vm->shareWith("other-site");
+        QVERIFY(m_vm->shareProfileId().isEmpty());
+        QVERIFY(m_layout->isSharedProfile(gate));
+        m_vm->requestDelete(gate);
+        QCOMPARE(m_vm->deleteMessage(), QStringLiteral("Delete \"Gate 2\"? Its tiles go with it."));
+        m_vm->confirmDelete();
         QCOMPARE(m_vm->profiles()->rowCount(), 1);
     }
 

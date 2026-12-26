@@ -191,6 +191,33 @@ void TileLayoutModel::moveTile(const QString& tileId, int col, int row) {
     onEdited();
 }
 
+void TileLayoutModel::moveOrSwap(const QString& tileId, int col, int row) {
+    const int idx = tileIndex(tileId);
+    if (idx < 0)
+        return;
+    for (int other = 0; other < m_tiles.size(); ++other) {
+        const TileItem& t = m_tiles.at(other);
+        if (other == idx || t.col != col || t.row != row)
+            continue;
+        const TileItem mine = m_tiles.at(idx);
+        // An empty tile takes the binding of an empty site: just move it over.
+        for (const auto& [target, from] : {std::pair{idx, t}, std::pair{other, mine}}) {
+            TileItem& dest = m_tiles[target];
+            dest.cameraId = from.cameraId;
+            dest.siteId = from.siteId;
+            if (dest.siteId.isEmpty())
+                m_db->upsertTileCameraBinding(m_activeProfileId, dest.id, m_activeSiteId, {});
+            else
+                m_db->upsertTileCameraBinding(m_activeProfileId, dest.id, dest.siteId,
+                                              dest.cameraId);
+            emit dataChanged(index(target), index(target), {TileCameraIdRole, TileSiteIdRole});
+        }
+        onEdited();
+        return;
+    }
+    moveTile(tileId, col, row);
+}
+
 void TileLayoutModel::moveTileWithPush(const QString& tileId, int col, int row) {
     const int idx = tileIndex(tileId);
     if (idx < 0)

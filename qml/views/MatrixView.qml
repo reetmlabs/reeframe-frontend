@@ -27,168 +27,11 @@ Item {
     // This is the reverse direction of cameraTileSelected above.
     property string selectedCameraId: ""
 
-    /* ----- Header (profile management bar) ----- */
-    Rectangle {
-        id: header
-        height: 44
-        color: "transparent"
-        anchors { left: parent.left; right: parent.right; top: parent.top }
-
-        /* Profile label + ComboBox */
-        Row {
-            spacing: Theme.spaceS
-            anchors { left: parent.left; leftMargin: Theme.spaceM; verticalCenter: parent.verticalCenter }
-
-            Text {
-                text: qsTr("Profile:")
-                font.pixelSize: Theme.fontXs
-                color: Theme.textSecondary
-                anchors.verticalCenter: parent.verticalCenter
-            }
-
-            ComboBox {
-                id: profileCombo
-                Accessible.name: qsTr("Profile")
-                width: 160
-                height: 28
-
-                readonly property var profileList: {
-                    TileLayoutModel.activeProfileId
-                    TileLayoutModel.activeSiteId
-                    const ids = TileLayoutModel.profileIds()
-                    return ids.map(id => ({ id: id, name: TileLayoutModel.profileLabel(id) }))
-                }
-
-                model: profileList
-                textRole: "name"
-                currentIndex: profileList.findIndex(p => p.id === TileLayoutModel.activeProfileId)
-                displayText: currentIndex >= 0 ? profileList[currentIndex].name : qsTr("(no profile)")
-
-                onActivated: (idx) => {
-                    if (idx >= 0 && idx < profileList.length)
-                        TileLayoutModel.activeProfileId = profileList[idx].id
-                }
-
-                background: Rectangle {
-                    color: "transparent"
-                    border.color: profileCombo.activeFocus ? Theme.accent : Theme.border
-                    radius: Theme.radiusS
-                    Behavior on border.color { ColorAnimation { duration: Theme.durationFast } }
-                }
-
-                contentItem: Text {
-                    leftPadding: Theme.spaceS
-                    rightPadding: profileCombo.indicator.width + Theme.spaceS
-                    text: profileCombo.displayText
-                    font.pixelSize: Theme.fontS
-                    color: profileCombo.currentIndex >= 0 ? Theme.textPrimary : Theme.textDisabled
-                    verticalAlignment: Text.AlignVCenter
-                    elide: Text.ElideRight
-                }
-
-                indicator: TblIcon {
-                    x: profileCombo.width - width - Theme.spaceS
-                    y: (profileCombo.height - height) / 2
-                    source: "qrc:/tb/chevron-down.svg"
-                    size: 14
-                    color: Theme.textSecondary
-                }
-
-                popup: Popup {
-                    y: profileCombo.height + 2
-                    width: profileCombo.width
-                    padding: 4
-                    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-
-                    background: Rectangle {
-                        color: Theme.surfaceCard
-                        border.color: Theme.border
-                        radius: Theme.radiusS
-                    }
-
-                    contentItem: ListView {
-                        implicitHeight: Math.min(contentHeight, 200)
-                        model: profileCombo.delegateModel
-                        clip: true
-                        ScrollIndicator.vertical: ScrollIndicator {}
-                    }
-                }
-
-                delegate: ItemDelegate {
-                    id: profileItem
-                    required property var modelData
-                    required property int index
-                    width: profileCombo.width - 8
-                    height: 32
-                    padding: 0
-
-                    background: Rectangle {
-                        color: profileItem.highlighted ? Theme.surfaceHover : "transparent"
-                        radius: Theme.radiusS
-                    }
-
-                    contentItem: Text {
-                        leftPadding: Theme.spaceS
-                        text: profileItem.modelData.name
-                        font.pixelSize: Theme.fontS
-                        color: Theme.textPrimary
-                        verticalAlignment: Text.AlignVCenter
-                        elide: Text.ElideRight
-                    }
-
-                    highlighted: profileCombo.highlightedIndex === index
-                }
-            }
-        }
-
-        /* Action buttons */
-        Row {
-            spacing: Theme.spaceS
-            anchors { right: parent.right; rightMargin: Theme.spaceM; verticalCenter: parent.verticalCenter }
-
-            /* New */
-            HoverButton {
-                width: 52; height: 28
-                enabled: TileLayoutModel.activeSiteId.length > 0
-                text: qsTr("+ New")
-                onClicked: profileDialog.openForCreate()
-            }
-
-            HoverButton {
-                width: 60; height: 28
-                enabled: TileLayoutModel.activeProfileId.length > 0
-                text: qsTr("Rename")
-                onClicked: profileDialog.openForRename()
-            }
-
-            HoverButton {
-                width: 52; height: 28
-                variant: "destructive"
-                enabled: TileLayoutModel.activeProfileId.length > 0
-                text: qsTr("Delete")
-                onClicked: profileDeleteDialog.open()
-            }
-
-            HoverButton {
-                width: 52; height: 28
-                enabled: TileLayoutModel.activeProfileId.length > 0
-                text: qsTr("Share")
-                onClicked: sitePicker.open()
-            }
-        }
-
-        Rectangle {
-            height: 1
-            color: Theme.border
-            anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-        }
-    }
-
     /* ----- Mixed grid: the testing label and the inline refusal ----- */
     MixedGridBand {
         id: mixedGridBand
         objectName: "mixedGridBand"
-        anchors { left: parent.left; right: parent.right; top: header.bottom }
+        anchors { left: parent.left; right: parent.right; top: parent.top }
     }
 
     SiteBanners {
@@ -218,7 +61,14 @@ Item {
         // Grows to fit the ghost row during a drag, so the ghost and the
         // dragged tile are never clipped.
         readonly property real rowHeight: tiles.rowHeight(width, height, _dragActive
-            ? Math.max(TileLayoutModel.maxOccupiedRow, _ghostRow) : TileLayoutModel.maxOccupiedRow)
+            ? Math.max(TileLayoutModel.maxOccupiedRow, _ghostRow) : TileLayoutModel.maxOccupiedRow,
+            TileLayoutModel.columns, TileLayoutModel.rows)
+        // A template's 16:9 cells sit in the middle of the area.
+        readonly property real colWidth: tiles.columnWidth(width, rowHeight,
+            TileLayoutModel.columns, TileLayoutModel.rows)
+        readonly property real originX: Math.max(0, (width - colWidth * TileLayoutModel.columns) / 2)
+        readonly property real originY: TileLayoutModel.rows > 0
+            ? Math.max(0, (height - rowHeight * TileLayoutModel.rows) / 2) : 0
 
         property bool _dragActive: false
         property int  _dragOrigCol: 0
@@ -230,8 +80,7 @@ Item {
 
         /* Empty state: no site connected at all. Profiles belong to a site
            (see TileLayoutModel::createProfile), so there is nothing to
-           create yet; the header's "+ New" is disabled for the same
-           reason. */
+           create yet. */
         EmptyState {
             objectName: "matrixNoSiteEmptyState"
             anchors.centerIn: parent
@@ -252,7 +101,7 @@ Item {
             title: qsTr("No profile selected")
             message: qsTr("Create a tile profile to start building a camera view.")
             actionText: qsTr("+ New Profile")
-            onActionClicked: profileDialog.openForCreate()
+            onActionClicked: LiveLayout.requestCreate()
         }
 
         EmptyState {
@@ -282,8 +131,9 @@ Item {
                 // though the ghost's own Drag.mimeData reads back
                 // correctly right up to the drop). DragSession is the
                 // reliable channel; see DragSession.qml.
-                tiles.dropOnGrid(DragSession.cameraId, drop.x, drop.y,
-                                 gridArea.width, gridArea.rowHeight, DragSession.siteId)
+                tiles.dropOnGrid(DragSession.cameraId, drop.x - gridArea.originX,
+                                 drop.y - gridArea.originY, gridArea.colWidth,
+                                 gridArea.rowHeight, DragSession.siteId)
             }
         }
 
@@ -326,20 +176,20 @@ Item {
                 required property string tileAccessibleName
 
                 /* Committed (model) position */
-                readonly property real baseX: (tileCol / 8) * gridArea.width
-                readonly property real baseY: tileRow * gridArea.rowHeight
+                readonly property real baseX: gridArea.originX + tileCol * gridArea.colWidth
+                readonly property real baseY: gridArea.originY + tileRow * gridArea.rowHeight
 
                 x: baseX + (dragHandler.active ? dragHandler.activeTranslation.x : 0)
                 y: baseY + (dragHandler.active ? dragHandler.activeTranslation.y : 0)
-                width: (Math.max(1, tileColSpan + resizeColDelta) / 8) * gridArea.width
+                width: Math.max(1, tileColSpan + resizeColDelta) * gridArea.colWidth
                 height: Math.max(1, tileRowSpan + resizeRowDelta) * gridArea.rowHeight
                 z: dragHandler.active ? 10 : 0
 
                 /* Snapped drop-target grid cell */
-                readonly property int snappedCol: Math.max(0, Math.min(7,
-                    Math.round(tile.x / (gridArea.width / 8))))
+                readonly property int snappedCol: Math.max(0, Math.min(TileLayoutModel.columns - 1,
+                    Math.round((tile.x - gridArea.originX) / gridArea.colWidth)))
                 readonly property int snappedRow: Math.max(0,
-                    Math.round(tile.y / gridArea.rowHeight))
+                    Math.round((tile.y - gridArea.originY) / gridArea.rowHeight))
 
                 /* Last valid snap saved during drag.
                    snappedCol/Row re-evaluate to tileCol/tileRow the instant
@@ -508,6 +358,7 @@ Item {
                 MouseArea {
                     id: rightHandle
                     objectName: "resizeHandleRight_" + tile.tileId
+                    enabled: LiveLayout.editMode
                     anchors { right: parent.right; top: parent.top; bottom: parent.bottom }
                     width: 6
                     hoverEnabled: true
@@ -532,7 +383,7 @@ Item {
                     onPositionChanged: (mouse) => {
                         if (!pressed) return
                         const cur = mapToItem(gridArea, mouseX, 0).x
-                        const delta = Math.round((cur - pressGlobalX) / (gridArea.width / 8))
+                        const delta = Math.round((cur - pressGlobalX) / gridArea.colWidth)
                         const newSpan = Math.max(1, pressColSpan + delta)
                         TileLayoutModel.resizeTile(tile.tileId, newSpan, tile.tileRowSpan)
                     }
@@ -551,6 +402,7 @@ Item {
                 MouseArea {
                     id: bottomHandle
                     objectName: "resizeHandleBottom_" + tile.tileId
+                    enabled: LiveLayout.editMode
                     anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
                     height: 6
                     hoverEnabled: true
@@ -590,6 +442,7 @@ Item {
                 MouseArea {
                     id: cornerHandle
                     objectName: "resizeHandleCorner_" + tile.tileId
+                    enabled: LiveLayout.editMode
                     anchors { right: parent.right; bottom: parent.bottom }
                     width: 10
                     height: 10
@@ -612,7 +465,7 @@ Item {
                     onPositionChanged: (mouse) => {
                         if (!pressed) return
                         const p = mapToItem(gridArea, mouseX, mouseY)
-                        const colDelta = Math.round((p.x - pressGlobalX) / (gridArea.width / 8))
+                        const colDelta = Math.round((p.x - pressGlobalX) / gridArea.colWidth)
                         const rowDelta = Math.round((p.y - pressGlobalY) / gridArea.rowHeight)
                         const newColSpan = Math.max(1,
                             Math.min(8 - tile.tileCol, pressColSpan + colDelta))
@@ -653,7 +506,8 @@ Item {
                 DragHandler {
                     id: dragHandler
                     target: null
-                    enabled: !tile.resizeActive
+                    // Tiles move only in edit mode (E).
+                    enabled: LiveLayout.editMode && !tile.resizeActive
                     grabPermissions: PointerHandler.CanTakeOverFromHandlersOfSameType
                         | PointerHandler.CanTakeOverFromHandlersOfDifferentType
                         | PointerHandler.ApprovesTakeOverByAnything
@@ -670,7 +524,7 @@ Item {
                             gridArea._ghostRowSpan = tile.tileRowSpan
                         } else {
                             gridArea._dragActive = false
-                            TileLayoutModel.moveTile(tile.tileId, tile._snapCol, tile._snapRow)
+                            TileLayoutModel.moveOrSwap(tile.tileId, tile._snapCol, tile._snapRow)
                         }
                     }
                 }
@@ -682,9 +536,9 @@ Item {
             visible: gridArea._dragActive
                 && (gridArea._ghostCol !== gridArea._dragOrigCol
                     || gridArea._ghostRow !== gridArea._dragOrigRow)
-            x: gridArea._ghostCol * (gridArea.width / 8)
-            y: gridArea._ghostRow * gridArea.rowHeight
-            width: gridArea._ghostColSpan * (gridArea.width / 8)
+            x: gridArea.originX + gridArea._ghostCol * gridArea.colWidth
+            y: gridArea.originY + gridArea._ghostRow * gridArea.rowHeight
+            width: gridArea._ghostColSpan * gridArea.colWidth
             height: gridArea._ghostRowSpan * gridArea.rowHeight
             z: 20
             color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.18)
@@ -703,146 +557,6 @@ Item {
             border.width: 2
             border.color: TileLayoutModel.hasCameraAssigned(DragSession.cameraId, DragSession.siteId)
                 ? Theme.error : Theme.accent
-        }
-    }
-
-    /* ----- Dialogs ----- */
-    Loader {
-        id: profileDialog
-        active: false
-        source: Qt.resolvedUrl("../dialogs/SaveProfileDialog.qml")
-
-        function openForCreate() {
-            active = true
-            item.mode = "create"
-            item.initialName = ""
-            item.open()
-        }
-
-        function openForRename() {
-            active = true
-            item.mode = "rename"
-            item.initialName = TileLayoutModel.profileName(TileLayoutModel.activeProfileId)
-            item.open()
-        }
-
-        onLoaded: {
-            const dialog = item as SaveProfileDialog
-            dialog.confirmed.connect(function(name) {
-                if (dialog.mode === "create") {
-                    const newId = TileLayoutModel.createProfile(name)
-                    if (newId.length > 0)
-                        TileLayoutModel.activeProfileId = newId
-                } else {
-                    TileLayoutModel.renameProfile(TileLayoutModel.activeProfileId, name)
-                }
-            })
-        }
-    }
-
-    Loader {
-        id: profileDeleteDialog
-        active: false
-        source: Qt.resolvedUrl("../components/ConfirmDialog.qml")
-
-        function open() {
-            active = true
-            const name = TileLayoutModel.profileName(TileLayoutModel.activeProfileId)
-            item.title = qsTr("Delete profile")
-            item.message = qsTr("Delete \"%1\"? All tile formations in this profile will be permanently removed.").arg(name)
-            item.confirmLabel = qsTr("Delete")
-            item.open()
-        }
-
-        onLoaded: {
-            (item as ConfirmDialog).confirmed.connect(function() {
-                TileLayoutModel.deleteProfile(TileLayoutModel.activeProfileId)
-            })
-        }
-    }
-
-    /* Site picker popup for Share */
-    Popup {
-        id: sitePicker
-        modal: true
-        anchors.centerIn: Overlay.overlay
-        padding: 0
-        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-
-        background: Rectangle {
-            color: Theme.surfaceCard
-            border.color: Theme.border
-            radius: Theme.radiusM
-        }
-
-        Overlay.modal: Rectangle {
-            color: Qt.rgba(0, 0, 0, 0.45)
-        }
-
-        contentItem: Item {
-            implicitWidth: 280
-            implicitHeight: sitePickerCol.implicitHeight + Theme.spaceXl * 2
-
-            Column {
-                id: sitePickerCol
-                anchors {
-                    left: parent.left; right: parent.right; top: parent.top
-                    margins: Theme.spaceXl
-                }
-                spacing: Theme.spaceM
-
-                Text {
-                    text: qsTr("Share with site")
-                    font.pixelSize: Theme.fontL
-                    font.weight: Font.Medium
-                    color: Theme.textPrimary
-                }
-
-                Text {
-                    text: qsTr("The tile formation will be visible on the selected site.")
-                    font.pixelSize: Theme.fontXs
-                    color: Theme.textSecondary
-                    wrapMode: Text.WordWrap
-                    width: parent.width
-                }
-
-                Repeater {
-                    model: SiteManager
-
-                    Rectangle {
-                        id: siteOption
-                        Accessible.role: Accessible.Button
-                        Accessible.name: siteOption.siteName
-                        required property string siteId
-                        required property string siteName
-
-                        width: sitePickerCol.width
-                        height: 36
-                        radius: Theme.radiusS
-                        color: siteItemMouse.containsMouse ? Theme.surfaceHover : "transparent"
-
-                        Text {
-                            anchors { left: parent.left; leftMargin: Theme.spaceM; verticalCenter: parent.verticalCenter }
-                            text: siteOption.siteName
-                            font.pixelSize: Theme.fontS
-                            color: Theme.textPrimary
-                        }
-
-                        MouseArea {
-                            id: siteItemMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                TileLayoutModel.assignProfileToSite(TileLayoutModel.activeProfileId, siteOption.siteId)
-                                sitePicker.close()
-                            }
-                        }
-
-                        Behavior on color { ColorAnimation { duration: Theme.durationFast } }
-                    }
-                }
-            }
         }
     }
 }

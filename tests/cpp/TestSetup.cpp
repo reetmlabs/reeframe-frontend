@@ -62,6 +62,8 @@ void TestSetup::qmlEngineAvailable(QQmlEngine* engine) {
         // resolves to its own SQLite file instead of the real app.db.
         QCoreApplication::setOrganizationName("Reeframe");
         QCoreApplication::setApplicationName("Reeframe VMS Tests");
+        if (m_dataDir.isValid())
+            qputenv("XDG_DATA_HOME", m_dataDir.path().toUtf8());
 
         // The app's own font, so text measures the same as in the app.
         ThemeManager::loadFonts();

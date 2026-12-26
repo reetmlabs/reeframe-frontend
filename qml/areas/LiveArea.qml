@@ -28,13 +28,7 @@ AreaLayout {
     workColor: Theme.bgApp
 
     toolbar: Component {
-        Row {
-            spacing: Theme.spaceXs / 2
-            CommandAction { id: timelineCommand; commandId: "view.timeline" }
-            CommandAction { id: fullScreenCommand; commandId: "view.fullScreen" }
-            ToolbarButton { command: timelineCommand }
-            ToolbarButton { command: fullScreenCommand }
-        }
+        LiveToolbar {}
     }
 
     side: Component {
@@ -100,6 +94,9 @@ AreaLayout {
         objectName: "timelineBar"
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
     }
+
+    /* New profile, rename, Save as, delete and share. */
+    ProfileDialogs {}
 
     /* The selected camera, or all cameras when none is. */
     Binding {

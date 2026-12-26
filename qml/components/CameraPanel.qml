@@ -557,6 +557,13 @@ Rectangle {
                 visible: SiteCameras.hasOtherSites
                 filterText: searchBar.text
                 height: visible ? Math.min(implicitHeight, parent.height * 0.45) : 0
+                anchors { left: parent.left; right: parent.right; bottom: profileList.top }
+            }
+
+            ProfileList {
+                id: profileList
+                objectName: "profileListSection"
+                height: Math.min(implicitHeight, maximumHeight, parent.height * 0.3)
                 anchors { left: parent.left; right: parent.right; bottom: selectionToolbar.top }
             }
 
