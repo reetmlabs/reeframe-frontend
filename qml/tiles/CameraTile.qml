@@ -254,7 +254,7 @@ Item {
     onRestreamUrlChanged: updateStream()
 
     /* ----- Video sink ----- */
-    QtMultimediaVideoSink {
+    LiveVideoSink {
         id: sink
         objectName: "cameraTileLiveSink"
         onConnectedChanged: {

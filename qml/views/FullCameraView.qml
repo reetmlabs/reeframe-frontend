@@ -256,12 +256,14 @@ Item {
 
     /* Used only for the mainRestreamUrl upgrade, or as the no-tile-found
        fallback above, never for the normal borrowed-sink path. */
-    QtMultimediaVideoSink {
+    LiveVideoSink {
         id: localSink
         onConnectedChanged: {
             if (connected) {
                 // Upgrade (or fallback) is live, so take over rendering.
                 localSink.setVideoOutput(videoOutput.videoSink)
+                if (root.borrowedSink)
+                    root.borrowedSink.setVideoOutput(null)
                 root._localSinkRendering = true
                 root.connectionState = "connected"
             }
