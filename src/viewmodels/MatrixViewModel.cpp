@@ -532,3 +532,8 @@ void MatrixViewModel::onTilesChanged(const QModelIndex& topLeft, const QModelInd
         emit dataChanged(idx, idx, kCameraRoles);
     }
 }
+
+qreal MatrixViewModel::rowHeight(qreal gridWidth, qreal gridHeight, int lastRow) {
+    const qreal cell = gridWidth / kColumns * 9 / 16;
+    return std::min(cell, gridHeight / std::max(1, lastRow + 1));
+}

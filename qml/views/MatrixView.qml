@@ -5,6 +5,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Controls.Basic
+import QtQuick.Shapes
 
 Item {
     id: root
@@ -208,20 +209,16 @@ Item {
         // Target row height a lightly-occupied grid settles on. Keeps rows a
         // sane size on a short window instead of always cramming into at
         // least 3 rows regardless of how little vertical space exists.
-        readonly property int targetRowHeight: 170
-        readonly property int minRowCount: Math.max(1, Math.round(height / targetRowHeight))
-
-        /* Divides by at least minRowCount so a lightly-occupied layout keeps
-           a sane tile height, but expands to fit the ghost row during drag
-           so the ghost and dragged tile are never clipped outside gridArea.
-           Rows compress below the target once tiles occupy more rows than
-           minRowCount, since there's no scrolling to fall back on. */
-        readonly property real rowHeight: {
-            const maxRow = _dragActive
-                ? Math.max(TileLayoutModel.maxOccupiedRow, _ghostRow)
-                : TileLayoutModel.maxOccupiedRow
-            return height / Math.max(minRowCount, maxRow + 1)
+        // The gaps between tiles.
+        Rectangle {
+            anchors.fill: parent
+            color: Theme.bgApp
         }
+
+        // Grows to fit the ghost row during a drag, so the ghost and the
+        // dragged tile are never clipped.
+        readonly property real rowHeight: tiles.rowHeight(width, height, _dragActive
+            ? Math.max(TileLayoutModel.maxOccupiedRow, _ghostRow) : TileLayoutModel.maxOccupiedRow)
 
         property bool _dragActive: false
         property int  _dragOrigCol: 0
@@ -338,16 +335,6 @@ Item {
                 height: Math.max(1, tileRowSpan + resizeRowDelta) * gridArea.rowHeight
                 z: dragHandler.active ? 10 : 0
 
-                /* Animate to final position on drag release */
-                Behavior on x {
-                    enabled: !dragHandler.active
-                    NumberAnimation { duration: 120; easing.type: Easing.OutQuart }
-                }
-                Behavior on y {
-                    enabled: !dragHandler.active
-                    NumberAnimation { duration: 120; easing.type: Easing.OutQuart }
-                }
-
                 /* Snapped drop-target grid cell */
                 readonly property int snappedCol: Math.max(0, Math.min(7,
                     Math.round(tile.x / (gridArea.width / 8))))
@@ -382,22 +369,57 @@ Item {
                 readonly property bool isSelected: tile.tileHasCamera && !tile.tileOtherSite
                     && tile.tileCameraId === root.selectedCameraId
 
+                // The matrix never animates.
                 opacity: dragHandler.active ? 0.82 : 1.0
-                Behavior on opacity { NumberAnimation { duration: 80 } }
 
-                /* Background + empty-slot label */
+                /* Black tile, inset 1 px so neighbours are 2 px apart */
                 Rectangle {
-                    anchors.fill: parent
-                    color: Theme.surfaceCard
-                    border.color: Theme.border
-                    border.width: 1
+                    anchors { fill: parent; margins: 1 }
+                    color: Theme.bgVideo
+                }
 
-                    Text {
+                /* An empty tile is a drop target */
+                Item {
+                    objectName: "matrixEmptyTile"
+                    anchors { fill: parent; margins: 1 }
+                    visible: !tile.tileHasCamera
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: emptyText.text
+
+                    Shape {
+                        anchors.fill: parent
+                        ShapePath {
+                            strokeColor: Theme.borderStrong
+                            strokeWidth: 1
+                            strokeStyle: ShapePath.DashLine
+                            dashPattern: [4, 4]
+                            fillColor: "transparent"
+                            startX: 0.5; startY: 0.5
+                            PathLine { x: tile.width - 2.5; y: 0.5 }
+                            PathLine { x: tile.width - 2.5; y: tile.height - 2.5 }
+                            PathLine { x: 0.5; y: tile.height - 2.5 }
+                            PathLine { x: 0.5; y: 0.5 }
+                        }
+                    }
+                    Column {
                         anchors.centerIn: parent
-                        visible: !tile.tileHasCamera
-                        text: qsTr("No camera assigned")
-                        font.pixelSize: Theme.fontXs
-                        color: Theme.textDisabled
+                        width: parent.width - Theme.spaceM * 2
+                        spacing: Theme.spaceS
+                        TblIcon {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            source: "qrc:/tb/plus.svg"
+                            size: 20
+                            color: Theme.textTertiary
+                        }
+                        Text {
+                            id: emptyText
+                            width: parent.width
+                            horizontalAlignment: Text.AlignHCenter
+                            text: qsTr("Drag a camera here")
+                            elide: Text.ElideRight
+                            font.pixelSize: Theme.fontS
+                            color: Theme.textTertiary
+                        }
                     }
                 }
 
@@ -433,7 +455,7 @@ Item {
                 /* Camera stream */
                 CameraTile {
                     objectName: "matrixTileCameraStream"
-                    anchors.fill: parent
+                    anchors { fill: parent; margins: 1 }
                     selected: tile.isSelected
                     visible: tile.tileHasCamera
                     // tileCameraId is TileLayoutModel's own record, so it stays
@@ -463,7 +485,7 @@ Item {
                    border on the background Rectangle underneath would be
                    entirely hidden behind CameraTile's video content. */
                 Rectangle {
-                    anchors.fill: parent
+                    anchors { fill: parent; margins: 1 }
                     color: "transparent"
                     visible: tile.isSelected
                     border.width: 2
@@ -474,7 +496,7 @@ Item {
                    The video content fills the same bounds as the background
                    Rectangle above and would otherwise hide its border. */
                 Rectangle {
-                    anchors.fill: parent
+                    anchors { fill: parent; margins: 1 }
                     color: "transparent"
                     visible: tileDropArea.containsDrag
                     border.width: 2

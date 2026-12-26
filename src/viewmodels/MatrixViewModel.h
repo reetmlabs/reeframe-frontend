@@ -109,6 +109,9 @@ class MatrixViewModel : public QIdentityProxyModel {
     Q_INVOKABLE void closeTile(const QString& tileId);
     // What the full camera view needs to open on this tile's camera.
     Q_INVOKABLE QVariantMap fullScreenParams(const QString& tileId) const;
+    // The height of a grid row: cells keep video's 16:9 shape, so a 2 x 2
+    // tile is 16:9, unless rows up to lastRow need to be lower to fit.
+    Q_INVOKABLE static qreal rowHeight(qreal gridWidth, qreal gridHeight, int lastRow);
 
     // The grid has 8 columns.
     static constexpr int kColumns = 8;

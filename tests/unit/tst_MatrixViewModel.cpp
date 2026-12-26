@@ -40,6 +40,15 @@ class TestMatrixViewModel : public QObject {
     Q_OBJECT
 
   private slots:
+    void cellsKeepVideosShapeUnlessRowsMustFit() {
+        // 8 columns of 160 px: a 90 px row makes a 2 x 2 tile 16:9.
+        QCOMPARE(MatrixViewModel::rowHeight(1280, 720, 1), 90.0);
+        // Ten rows can't be 90 px high in 720 px.
+        QCOMPARE(MatrixViewModel::rowHeight(1280, 720, 9), 72.0);
+        // An empty grid still has cells.
+        QCOMPARE(MatrixViewModel::rowHeight(1280, 720, -1), 90.0);
+    }
+
     void initTestCase() {
         m_db = new AppDatabase(this);
         m_coordinators = new CoordinatorManager(m_db, this);

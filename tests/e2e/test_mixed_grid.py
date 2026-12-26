@@ -21,15 +21,17 @@ def matrix(app):
 
 
 def free_spot(app):
-    """A point of the grid no tile covers, so a drop adds a tile instead of
-    replacing one."""
+    """A point of the grid well clear of every tile, so a drop adds a tile
+    instead of replacing one."""
     grid = matrix(app)
     tiles = [t.extents() for t in grid.children()]
     area = grid.extents()
+    clear = 12
     for fx in (0.15, 0.5, 0.85):
         for fy in (0.15, 0.5, 0.85):
             x, y = area.x + int(area.width * fx), area.y + int(area.height * fy)
-            if not any(t.x <= x < t.x + t.width and t.y <= y < t.y + t.height for t in tiles):
+            if not any(t.x - clear <= x < t.x + t.width + clear
+                       and t.y - clear <= y < t.y + t.height + clear for t in tiles):
                 return x, y
     raise AssertionError("the grid has no free spot")
 
