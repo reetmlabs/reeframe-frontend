@@ -30,6 +30,14 @@ class QtMultimediaVideoSink : public IVideoSink {
     int stallTimeoutMs() const { return m_stallTimeoutMs; }
     void setStallTimeoutMs(int ms);
 
+    // Opening a restream waits for the camera's next keyframe and for the
+    // player to analyse the stream, several seconds together, so silence
+    // only counts as a stall once the stream is open; until then the open
+    // may take this long.
+    static constexpr int kOpenTimeoutMs = 15000;
+    static int silenceLimitMs(bool opened, int stallTimeoutMs) {
+        return opened ? stallTimeoutMs : kOpenTimeoutMs;
+    }
     // A failed open is retried soon, since the restream path may only just
     // be getting ready, and then less and less often.
     static constexpr int kFirstRetryMs = 100;
@@ -43,6 +51,7 @@ class QtMultimediaVideoSink : public IVideoSink {
     void play();
     void checkForStall(qint64 nowMs);
     void retryLater();
+    void setOpened();
     void reportStall(const QString& reason);
     void setWatched(bool watched);
     static QTimer* stallWatchdog();
@@ -57,6 +66,8 @@ class QtMultimediaVideoSink : public IVideoSink {
     // Set by open(), cleared by the first frame, which ends the live start's timing.
     std::atomic<bool> m_awaitingFirstFrame{false};
     bool m_stallReported = false;
+    // The player has opened the stream since the last play().
+    bool m_opened = false;
     // Failed opens since open() or the last frame.
     int m_failures = 0;
     int m_stallTimeoutMs = 5000;

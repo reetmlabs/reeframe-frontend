@@ -51,8 +51,10 @@ QtMultimediaVideoSink::QtMultimediaVideoSink(QObject* parent) : IVideoSink(paren
 
     connect(&m_player, &QMediaPlayer::mediaStatusChanged, this,
             [this](QMediaPlayer::MediaStatus status) {
-                if (status == QMediaPlayer::LoadedMedia)
+                if (status == QMediaPlayer::LoadedMedia && !m_opened) {
                     LiveTiming::markUrl(m_lastUrl, QStringLiteral("rtsp opened"));
+                    setOpened();
+                }
                 if (status == QMediaPlayer::EndOfMedia || status == QMediaPlayer::InvalidMedia) {
                     if (!m_lastUrl.isEmpty()) {
                         reportStall(status == QMediaPlayer::EndOfMedia ? "end of media"
@@ -83,6 +85,7 @@ void QtMultimediaVideoSink::setVideoOutput(QObject* videoSink) {
                     const qint64 at = LiveTiming::nowMs();
                     QMetaObject::invokeMethod(this, [this, at] {
                         LiveTiming::finishUrl(m_lastUrl, QStringLiteral("first frame"), at);
+                        setOpened();
                         m_failures = 0;
                     }, Qt::QueuedConnection);
                 }
@@ -106,6 +109,7 @@ void QtMultimediaVideoSink::open(const QString& rtspUrl) {
 // m_lastUrl, which is logged, never holds it.
 void QtMultimediaVideoSink::play() {
     m_reconnectTimer.stop();
+    m_opened = false;
     LiveTiming::markUrl(m_lastUrl, QStringLiteral("rtsp open"));
     const QUrl source = RestreamAuth::authenticated(m_lastUrl);
     // Setting the same source again is a no-op, so a retry clears it first.
@@ -140,7 +144,7 @@ void QtMultimediaVideoSink::checkForStall(qint64 nowMs) {
     if (m_stallReported || m_lastUrl.isEmpty() || !m_videoSink)
         return;
     const qint64 silentMs = nowMs - m_lastFrameMs.load(std::memory_order_relaxed);
-    if (silentMs > m_stallTimeoutMs)
+    if (silentMs > silenceLimitMs(m_opened, m_stallTimeoutMs))
         reportStall(QStringLiteral("no frames for %1 ms").arg(silentMs));
 }
 
@@ -154,6 +158,14 @@ int QtMultimediaVideoSink::retryDelayMs(int failures) {
 void QtMultimediaVideoSink::retryLater() {
     ++m_failures;
     m_reconnectTimer.start(retryDelayMs(m_failures));
+}
+
+// Silence counts from here, not from the play() that started the open.
+void QtMultimediaVideoSink::setOpened() {
+    if (m_opened)
+        return;
+    m_opened = true;
+    m_lastFrameMs.store(monotonicMs(), std::memory_order_relaxed);
 }
 
 void QtMultimediaVideoSink::reportStall(const QString& reason) {

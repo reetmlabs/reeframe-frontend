@@ -9,6 +9,14 @@ class TestVideoSink : public QObject {
     Q_OBJECT
 
   private slots:
+    void silenceIsAStallOnlyOnceTheStreamIsOpen() {
+        QCOMPARE(QtMultimediaVideoSink::silenceLimitMs(true, 5000), 5000);
+        // Waiting for a keyframe and the stream analysis is not a stall.
+        QCOMPARE(QtMultimediaVideoSink::silenceLimitMs(false, 5000),
+                 QtMultimediaVideoSink::kOpenTimeoutMs);
+        QVERIFY(QtMultimediaVideoSink::kOpenTimeoutMs > 4100 + 5000);
+    }
+
     void failedOpensAreRetriedSoonThenLessOften() {
         QCOMPARE(QtMultimediaVideoSink::retryDelayMs(1), 100);
         QCOMPARE(QtMultimediaVideoSink::retryDelayMs(2), 200);
