@@ -123,6 +123,13 @@ qt_add_qml_module(reeframe-fe-core
         qml/components/ProfileList.qml
         qml/components/LiveToolbar.qml
         qml/dialogs/ProfileDialogs.qml
+        qml/ui/UiSlider.qml
+        qml/ui/UiSegmentedControl.qml
+        qml/ui/UiChip.qml
+        qml/ui/UiProgressBar.qml
+        qml/ui/UiBanner.qml
+        qml/ui/UiTable.qml
+        qml/ui/UiTree.qml
         qml/shell/RailButton.qml
         qml/shell/IconRail.qml
         qml/shell/AreaLayout.qml
@@ -305,6 +312,12 @@ qt_add_qml_module(reeframe-fe-core
         src/viewmodels/LiveLayoutViewModel.cpp
         src/viewmodels/TileActions.h
         src/viewmodels/TileActions.cpp
+        src/ui/Sparkline.h
+        src/ui/Sparkline.cpp
+        src/ui/RoleTableModel.h
+        src/ui/RoleTableModel.cpp
+        src/ui/TreeListModel.h
+        src/ui/TreeListModel.cpp
         src/viewmodels/SettingsViewModel.h
         src/viewmodels/SettingsViewModel.cpp
         src/viewmodels/ShellViewModel.h
@@ -335,7 +348,7 @@ qt_add_qml_module(reeframe-fe-core
 )
 
 # -- Include paths --
-target_include_directories(reeframe-fe-core PUBLIC src/theme src/commands src/backend src/database src/models src/video src/settings src/viewmodels)
+target_include_directories(reeframe-fe-core PUBLIC src/theme src/commands src/backend src/database src/models src/video src/settings src/viewmodels src/ui)
 
 # -- Link --
 target_link_libraries(reeframe-fe-core PUBLIC
@@ -355,6 +368,11 @@ qt_add_resources(reeframe-fe-core "tabler_icons"
     BASE "assets/icons/tabler"
     FILES
         assets/icons/tabler/activity.svg
+        assets/icons/tabler/square-minus.svg
+        assets/icons/tabler/square-check.svg
+        assets/icons/tabler/square.svg
+        assets/icons/tabler/arrow-down.svg
+        assets/icons/tabler/arrow-up.svg
         assets/icons/tabler/rewind-backward-30.svg
         assets/icons/tabler/adjustments-horizontal.svg
         assets/icons/tabler/share.svg
@@ -682,6 +700,7 @@ reeframe_add_unit_test(tst_DateTimePicker)
 reeframe_add_unit_test(tst_TileLayoutModel)
 reeframe_add_unit_test(tst_LiveLayoutViewModel)
 reeframe_add_unit_test(tst_TileActions)
+reeframe_add_unit_test(tst_BaseModels)
 
 # Screenshot comparison of key screens in dark and light, see
 # tests/screenshots/README.md. Test-only, never installed.
