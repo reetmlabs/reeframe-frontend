@@ -270,6 +270,8 @@ qt_add_qml_module(reeframe-fe-core
         src/video/LiveViewLogging.cpp
         src/video/LiveTiming.h
         src/video/LiveTiming.cpp
+        src/video/FfmpegVideo.h
+        src/video/FfmpegVideo.cpp
         src/video/LiveDecoder.h
         src/video/LiveDecoder.cpp
         src/video/LiveVideoSink.h
