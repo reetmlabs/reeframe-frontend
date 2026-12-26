@@ -278,6 +278,10 @@ qt_add_qml_module(reeframe-fe-core
         src/viewmodels/MatrixViewModel.cpp
         src/viewmodels/CameraTileState.h
         src/viewmodels/CameraTileState.cpp
+        src/viewmodels/DateTimePickerModel.h
+        src/viewmodels/DateTimePickerModel.cpp
+        src/viewmodels/TimeRangePickerModel.h
+        src/viewmodels/TimeRangePickerModel.cpp
         src/viewmodels/SettingsViewModel.h
         src/viewmodels/SettingsViewModel.cpp
         src/viewmodels/ShellViewModel.h
@@ -644,6 +648,7 @@ reeframe_add_unit_test(tst_SiteCameraDirectory
     tests/cpp/FakeBackendServer.cpp tests/cpp/FakeBackendStore.cpp)
 reeframe_add_unit_test(tst_LayoutSitesViewModel
     tests/cpp/FakeBackendServer.cpp tests/cpp/FakeBackendStore.cpp)
+reeframe_add_unit_test(tst_DateTimePicker)
 
 # Screenshot comparison of key screens in dark and light, see
 # tests/screenshots/README.md. Test-only, never installed.
