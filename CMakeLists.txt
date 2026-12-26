@@ -275,6 +275,8 @@ qt_add_qml_module(reeframe-fe-core
         src/viewmodels/PipelineListViewModel.cpp
         src/viewmodels/MatrixViewModel.h
         src/viewmodels/MatrixViewModel.cpp
+        src/viewmodels/CameraTileState.h
+        src/viewmodels/CameraTileState.cpp
         src/viewmodels/SettingsViewModel.h
         src/viewmodels/SettingsViewModel.cpp
         src/viewmodels/ShellViewModel.h
@@ -616,6 +618,7 @@ reeframe_add_unit_test(tst_KeyRouter)
 reeframe_add_unit_test(tst_LiveTiming)
 reeframe_add_unit_test(tst_VideoSink tests/cpp/TestClip.cpp)
 reeframe_add_unit_test(tst_LiveDecoder tests/cpp/TestClip.cpp)
+reeframe_add_unit_test(tst_CameraTileState)
 reeframe_add_unit_test(tst_ShellViewModel)
 reeframe_add_unit_test(tst_CommandAction)
 reeframe_add_unit_test(tst_StatusInfoViewModel)

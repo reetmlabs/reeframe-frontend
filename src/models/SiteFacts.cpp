@@ -199,7 +199,14 @@ QString SiteFacts::otherTimeZone(const QString& siteId) const {
 }
 
 QString SiteFacts::timestamp(const QString& timeZone) const {
-    const QString format = QStringLiteral("yyyy-MM-dd HH:mm:ss");
+    return formatNow(timeZone, QStringLiteral("yyyy-MM-dd HH:mm:ss"));
+}
+
+QString SiteFacts::clock(const QString& timeZone) const {
+    return formatNow(timeZone, QStringLiteral("HH:mm:ss"));
+}
+
+QString SiteFacts::formatNow(const QString& timeZone, const QString& format) {
     const QDateTime now = QDateTime::currentDateTime();
     const QTimeZone tz(timeZone.toUtf8());
     if (timeZone.isEmpty() || !tz.isValid() || tz.offsetFromUtc(now) == now.offsetFromUtc())

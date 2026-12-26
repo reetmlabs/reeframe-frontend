@@ -63,6 +63,8 @@ class SiteFacts : public QObject {
     // "2026-12-25 08:32:10", in timeZone with its abbreviation after the time
     // ("… EST") when that zone differs from this computer's.
     Q_INVOKABLE QString timestamp(const QString& timeZone) const;
+    // The time alone ("08:32:10"), in timeZone like timestamp().
+    Q_INVOKABLE QString clock(const QString& timeZone) const;
 
     // Asks every signed-in site again.
     Q_INVOKABLE void refresh();
@@ -70,6 +72,9 @@ class SiteFacts : public QObject {
     // Pure helpers, public for the unit tests.
     static QString codeFor(const QString& name, const QStringList& taken);
     static QList<QColor> palette();
+    // Now in format, in timeZone with its abbreviation when it differs from
+    // this computer's.
+    static QString formatNow(const QString& timeZone, const QString& format);
 
   signals:
     // Free space or time zone of a site changed.
