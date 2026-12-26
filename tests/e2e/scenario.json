@@ -3,6 +3,18 @@
   "health": { "version": "0.4.0-e2e" },
   "settings": [ { "key": "recordings.retention_days", "value": 14 } ],
   "license": { "edition": "community" },
+  "discovery": [
+    { "xaddr": "http://10.0.0.31/onvif/device_service",
+      "scopes": ["onvif://www.onvif.org/name/Dome%204MP", "onvif://www.onvif.org/hardware/D4"],
+      "main_rtsp_url": "rtsp://10.0.0.31:554/main", "sub_rtsp_url": "rtsp://10.0.0.31:554/sub",
+      "username": "admin", "password": "cam-pass" },
+    { "xaddr": "http://10.0.0.32/onvif/device_service",
+      "scopes": ["onvif://www.onvif.org/name/Bullet%208MP"],
+      "main_rtsp_url": "rtsp://10.0.0.32:554/main", "sub_rtsp_url": null },
+    { "xaddr": "http://10.0.0.21/onvif/device_service",
+      "scopes": ["onvif://www.onvif.org/hardware/Fisheye"],
+      "main_rtsp_url": "rtsp://10.0.0.21:554/main", "sub_rtsp_url": "rtsp://10.0.0.21:554/sub" }
+  ],
   "coordinator": {
     "community_site_limit": 2,
     "deployment_id": "dep-e2e-work",

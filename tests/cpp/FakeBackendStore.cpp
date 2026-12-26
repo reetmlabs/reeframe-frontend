@@ -75,6 +75,7 @@ bool FakeBackendStore::load(const QString& scenarioPath, QString* error) {
     readPerKey(root["recordings"].toObject(), m_recordings);
     readPerKey(root["daily_summaries"].toObject(), m_dailySummaries);
     readPerKey(root["events"].toObject(), m_events);
+    m_discovery = root["discovery"].toArray();
     const QJsonObject runDetails = root["run_details"].toObject();
     for (auto it = runDetails.begin(); it != runDetails.end(); ++it)
         m_runDetails.insert(it.key(), it.value().toObject());
@@ -146,6 +147,8 @@ FakeBackendStore::Response FakeBackendStore::handle(const QByteArray& method,
         return handleSystem(path, query);
     if (parts.value(0) == "roles")
         return handleRoles(method, path);
+    if (parts.value(0) == "discovery" && method == "POST")
+        return handleDiscovery(path, body);
     if (parts.value(0) == "events")
         return handleEvents(parts, query, body);
     if (parts.value(0) == "cameras" && parts.value(2) == "ptz" && method == "POST") {
@@ -608,6 +611,33 @@ FakeBackendStore::Response FakeBackendStore::handleCamera(const QByteArray& meth
     if (action == "playback")
         return json(404, QJsonObject{{"nearest_before", QJsonValue::Null},
                                      {"nearest_after", QJsonValue::Null}});
+    return notFound();
+}
+
+// ONVIF discovery: probe lists the scenario's devices; resolve gives a
+// device's stream addresses, refusing a wrong login when it has one.
+FakeBackendStore::Response FakeBackendStore::handleDiscovery(const QString& path,
+                                                             const QJsonObject& body) {
+    if (!permissions().contains("cameras.write"))
+        return forbidden("cameras.write");
+    if (path == "/discovery/onvif/probe") {
+        QJsonArray out;
+        for (const QJsonValue& v : std::as_const(m_discovery))
+            out.append(QJsonObject{{"xaddr", v["xaddr"]}, {"scopes", v["scopes"]}});
+        return json(200, out);
+    }
+    if (path == "/discovery/onvif/resolve") {
+        for (const QJsonValue& v : std::as_const(m_discovery)) {
+            if (v["xaddr"] != body["xaddr"])
+                continue;
+            if (v["username"].isString() && (body["username"] != v["username"] ||
+                                             body["password"] != v["password"]))
+                return json(502, QJsonObject{{"error", "The camera refused the user name or password."}});
+            return json(200, QJsonObject{{"main_rtsp_url", v["main_rtsp_url"]},
+                                         {"sub_rtsp_url", v["sub_rtsp_url"]}});
+        }
+        return notFound();
+    }
     return notFound();
 }
 

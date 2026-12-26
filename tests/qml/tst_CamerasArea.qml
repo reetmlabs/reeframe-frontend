@@ -90,6 +90,60 @@ TestCase {
         tryVerify(() => findChild(app, "cameraFilter").activeFocus)
     }
 
+    function test_5_addFoundCamerasWithALogin() {
+        keyClick(Qt.Key_N, Qt.ControlModifier)
+        const dialog = findChild(app, "cameraAddDialog")
+        tryCompare(dialog, "visible", true)
+        tryCompare(findChild(app, "cameraFoundText"), "text", "3 cameras found", 5000)
+        // The camera already added is shown but can't be ticked.
+        // Rows inside a popup are found from their list.
+        const list = findChild(app, "cameraFoundList")
+        tryVerify(() => findChild(list, "foundCamera_10.0.0.21") !== null)
+        const existing = findChild(list, "foundCamera_10.0.0.21")
+        verify(existing.Accessible.description.indexOf("Already added as") === 0)
+        compare(existing.enabled, false)
+        const confirm = findChild(app, "cameraAddConfirm")
+        compare(confirm.text, "Add 2 cameras")
+        // No login: the camera that needs one is refused and stays ticked.
+        mouseClick(confirm)
+        tryCompare(CameraModel, "count", 3, 5000)
+        const dome = findChild(list, "foundCamera_10.0.0.31")
+        tryVerify(() => dome.Accessible.description.indexOf("refused") >= 0, 5000)
+        verify(findChild(app, "cameraAddError").visible)
+        compare(confirm.text, "Add 1 camera")
+        const user = findChild(app, "cameraAddUsername").field
+        user.forceActiveFocus()
+        for (const ch of "admin") keyClick(ch)
+        const pass = findChild(app, "cameraAddPassword").field
+        pass.forceActiveFocus()
+        for (const ch of "cam-pass") keyClick(ch)
+        mouseClick(confirm)
+        tryCompare(dialog, "visible", false, 5000)
+        tryCompare(CameraModel, "count", 4, 5000)
+    }
+
+    function test_6_addOneByHand() {
+        Cameras.addDialogOpen = true
+        const dialog = findChild(app, "cameraAddDialog")
+        tryCompare(dialog, "visible", true)
+        mouseClick(findChild(findChild(app, "cameraAddMode"), "segment_1"))
+        const confirm = findChild(app, "cameraAddConfirm")
+        compare(confirm.enabled, false)
+        const name = findChild(app, "cameraManualName").field
+        name.forceActiveFocus()
+        for (const ch of "Gate") keyClick(ch)
+        const url = findChild(app, "cameraManualUrl").field
+        url.forceActiveFocus()
+        for (const ch of "http://x") keyClick(ch)
+        verify(findChild(app, "cameraManualUrl").errorText.length > 0)
+        url.selectAll()
+        for (const ch of "rtsp://10.0.0.40/main") keyClick(ch)
+        tryCompare(confirm, "enabled", true)
+        mouseClick(confirm)
+        tryCompare(dialog, "visible", false, 5000)
+        tryCompare(CameraModel, "count", 5, 5000)
+    }
+
     function test_4_deleteAsksFirst() {
         mouseClick(findChild(app, "cameraDelete"))
         const dialog = findChild(app, "cameraDeleteDialog")
@@ -98,5 +152,16 @@ TestCase {
         keyClick(Qt.Key_Escape)
         tryCompare(Cameras, "deleteDialogOpen", false)
         compare(CameraModel.count, 2)
+    }
+
+    function test_7_deleteRemovesTheAddedCameras() {
+        // The three added in tests 5 and 6, so other test files see the
+        // scenario's two cameras again.
+        const ids = CameraModel.searchableEntries().map(e => e.id)
+                                                   .filter(id => id !== "cam-front" && id !== "cam-yard")
+        compare(ids.length, 3)
+        for (const id of ids)
+            CameraModel.deleteCamera(id)
+        tryCompare(CameraModel, "count", 2, 5000)
     }
 }

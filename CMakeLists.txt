@@ -322,6 +322,8 @@ qt_add_qml_module(reeframe-fe-core
         src/viewmodels/CamerasViewModel.cpp
         src/viewmodels/CameraFormViewModel.h
         src/viewmodels/CameraFormViewModel.cpp
+        src/viewmodels/CameraDiscoveryViewModel.h
+        src/viewmodels/CameraDiscoveryViewModel.cpp
         src/ui/Sparkline.h
         src/ui/Sparkline.cpp
         src/ui/RoleTableModel.h
