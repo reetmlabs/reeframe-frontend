@@ -7,6 +7,7 @@
 #include "SiteCameraDirectory.h"
 #include "JsonTime.h"
 #include "BackendClient.h"
+#include "LiveTiming.h"
 #include "LiveViewLogging.h"
 #include "RestreamAuth.h"
 #include "SiteManager.h"
@@ -388,7 +389,9 @@ void CameraModel::startRestream(const QString& cameraId, bool sub) {
     const QString path =
         "/cameras/" + cameraId + "/restream/start?quality=" + (actualSub ? "sub" : "main");
     qCDebug(lcLiveView) << "restream/start (" << (sub ? "sub" : "main") << ") sent for" << cameraId;
+    LiveTiming::mark(cameraId, QStringLiteral("start request"));
     client->post(path, {}, this, [this, cameraId, sub](QRestReply& reply) {
+        LiveTiming::mark(cameraId, QStringLiteral("start reply %1").arg(reply.httpStatus()));
         if (!reply.isSuccess()) {
             // No UI surface for this yet (see MatrixView's silent drag-drop/
             // tile-restore callers), so log it to make a "camera X won't show
@@ -406,6 +409,7 @@ void CameraModel::startRestream(const QString& cameraId, bool sub) {
         const QString url = doc->object()["restream_url"].toString();
         qCDebug(lcLiveView) << "restream/start (" << (sub ? "sub" : "main") << ") ok for" << cameraId
                             << ":" << url;
+        LiveTiming::bindUrl(url, cameraId);
         // Stored under the requested slot (sub=tile, main=full-screen)
         // regardless of whether the fallback above actually served it.
         setRestreamUrl(cameraId, url, sub);

@@ -253,6 +253,8 @@ qt_add_qml_module(reeframe-fe-core
         src/video/IVideoSink.h
         src/video/LiveViewLogging.h
         src/video/LiveViewLogging.cpp
+        src/video/LiveTiming.h
+        src/video/LiveTiming.cpp
         src/video/QtMultimediaVideoSink.h
         src/video/QtMultimediaVideoSink.cpp
         src/video/RestreamAuth.h
@@ -606,6 +608,7 @@ reeframe_add_unit_test(tst_ThemeManager)
 reeframe_add_unit_test(tst_IconProvider)
 reeframe_add_unit_test(tst_CommandRegistry)
 reeframe_add_unit_test(tst_KeyRouter)
+reeframe_add_unit_test(tst_LiveTiming)
 reeframe_add_unit_test(tst_ShellViewModel)
 reeframe_add_unit_test(tst_CommandAction)
 reeframe_add_unit_test(tst_StatusInfoViewModel)

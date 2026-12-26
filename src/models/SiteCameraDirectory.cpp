@@ -6,6 +6,7 @@
 #include "BackendClient.h"
 #include "CameraKey.h"
 #include "CameraModel.h"
+#include "LiveTiming.h"
 #include "LiveViewLogging.h"
 #include "RestreamAuth.h"
 #include "SiteManager.h"
@@ -281,7 +282,10 @@ void SiteCameraDirectory::startRestream(const QString& siteId, const QString& ca
     const QString path = "/cameras/" + cameraId + "/restream/start?quality=" +
                          (actualSub ? "sub" : "main");
     QPointer<BackendClient> guard(client);
-    client->post(path, {}, this, [this, siteId, cameraId, sub, guard](QRestReply& reply) {
+    const QString key = siteId + QLatin1Char('/') + cameraId;
+    LiveTiming::mark(key, QStringLiteral("start request"));
+    client->post(path, {}, this, [this, siteId, cameraId, sub, guard, key](QRestReply& reply) {
+        LiveTiming::mark(key, QStringLiteral("start reply %1").arg(reply.httpStatus()));
         const auto doc = reply.isSuccess() ? reply.readJson() : std::nullopt;
         CameraDto* cam = find(siteId, cameraId);
         if (!doc || !doc->isObject() || !cam || !guard) {
@@ -292,6 +296,7 @@ void SiteCameraDirectory::startRestream(const QString& siteId, const QString& ca
         }
         const QString url = doc->object().value("restream_url").toString();
         RestreamAuth::bind(url, guard);
+        LiveTiming::bindUrl(url, key);
         (sub ? cam->subRestreamUrl : cam->mainRestreamUrl) = url;
         emit restreamStateChanged(siteId, cameraId, url, sub);
     });

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include "QtMultimediaVideoSink.h"
+#include "LiveTiming.h"
 #include "LiveViewLogging.h"
 #include "RestreamAuth.h"
 #include <QCoreApplication>
@@ -39,6 +40,7 @@ QtMultimediaVideoSink::QtMultimediaVideoSink(QObject* parent) : IVideoSink(paren
 
     connect(&m_player, &QMediaPlayer::errorOccurred, this,
             [this](QMediaPlayer::Error, const QString& errorString) {
+                LiveTiming::markUrl(m_lastUrl, QStringLiteral("rtsp error: %1").arg(errorString));
                 emit streamError(errorString);
                 if (!m_lastUrl.isEmpty()) {
                     reportStall(errorString);
@@ -48,6 +50,8 @@ QtMultimediaVideoSink::QtMultimediaVideoSink(QObject* parent) : IVideoSink(paren
 
     connect(&m_player, &QMediaPlayer::mediaStatusChanged, this,
             [this](QMediaPlayer::MediaStatus status) {
+                if (status == QMediaPlayer::LoadedMedia)
+                    LiveTiming::markUrl(m_lastUrl, QStringLiteral("rtsp opened"));
                 if (status == QMediaPlayer::EndOfMedia || status == QMediaPlayer::InvalidMedia) {
                     if (!m_lastUrl.isEmpty()) {
                         reportStall(status == QMediaPlayer::EndOfMedia ? "end of media"
@@ -72,7 +76,15 @@ void QtMultimediaVideoSink::setVideoOutput(QObject* videoSink) {
         // an event per frame per tile would load the UI thread.
         m_frameConnection = connect(
             m_videoSink, &QVideoSink::videoFrameChanged, this,
-            [this] { m_lastFrameMs.store(monotonicMs(), std::memory_order_relaxed); },
+            [this] {
+                m_lastFrameMs.store(monotonicMs(), std::memory_order_relaxed);
+                if (m_awaitingFirstFrame.exchange(false, std::memory_order_relaxed)) {
+                    const qint64 at = LiveTiming::nowMs();
+                    QMetaObject::invokeMethod(this, [this, at] {
+                        LiveTiming::finishUrl(m_lastUrl, QStringLiteral("first frame"), at);
+                    }, Qt::QueuedConnection);
+                }
+            },
             Qt::DirectConnection);
     }
 }
@@ -80,6 +92,7 @@ void QtMultimediaVideoSink::setVideoOutput(QObject* videoSink) {
 void QtMultimediaVideoSink::open(const QString& rtspUrl) {
     m_lastUrl = rtspUrl;
     m_stallReported = false;
+    m_awaitingFirstFrame.store(true, std::memory_order_relaxed);
     m_lastFrameMs.store(monotonicMs(), std::memory_order_relaxed);
     setWatched(true);
     play();
@@ -90,6 +103,7 @@ void QtMultimediaVideoSink::open(const QString& rtspUrl) {
 // m_lastUrl, which is logged, never holds it.
 void QtMultimediaVideoSink::play() {
     m_reconnectTimer.stop();
+    LiveTiming::markUrl(m_lastUrl, QStringLiteral("rtsp open"));
     m_player.setSource(RestreamAuth::authenticated(m_lastUrl));
     m_player.play();
 }

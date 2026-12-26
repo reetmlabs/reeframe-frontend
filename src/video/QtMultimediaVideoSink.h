@@ -47,6 +47,8 @@ class QtMultimediaVideoSink : public IVideoSink {
     QMetaObject::Connection m_frameConnection;
     // Written from whichever thread delivers frames, read by the watchdog.
     std::atomic<qint64> m_lastFrameMs{0};
+    // Set by open(), cleared by the first frame, which ends the live start's timing.
+    std::atomic<bool> m_awaitingFirstFrame{false};
     bool m_stallReported = false;
     int m_stallTimeoutMs = 5000;
 };

@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include "MatrixViewModel.h"
+
+#include "LiveTiming.h"
 #include "CameraKey.h"
 
 #include <utility>
@@ -259,6 +261,7 @@ void MatrixViewModel::dropOnGrid(const QString& cameraId, qreal x, qreal y, qrea
     const int row = rowHeight > 0 ? std::max(0, int(std::lround(y / rowHeight))) : 0;
     m_tileLayout->moveTileWithPush(tileId, col, row);
     m_tileLayout->assignCamera(tileId, cameraId, site);
+    LiveTiming::begin(keyFor(site, cameraId), QStringLiteral("drop"));
     startStreamOfRow(rowOf(tileId));
 }
 
@@ -271,6 +274,7 @@ void MatrixViewModel::dropOnTile(const QString& tileId, const QString& cameraId,
         return;
     stopStreamOfRow(rowOf(tileId));
     m_tileLayout->assignCamera(tileId, cameraId, site);
+    LiveTiming::begin(keyFor(site, cameraId), QStringLiteral("drop"));
     startStreamOfRow(rowOf(tileId));
 }
 
