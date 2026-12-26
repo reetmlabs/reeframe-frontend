@@ -24,6 +24,11 @@ class TestLiveDecoder : public QObject {
     Q_OBJECT
 
   private slots:
+    void initTestCase() {
+        // The same frames on every machine, with or without a GPU.
+        qputenv("REEFRAME_HW_DECODE", "0");
+    }
+
     void restreamsOpenOverTcpWithoutBufferingOrAudio() {
         const QUrl rtsp(QStringLiteral("rtsp://10.0.0.5:8590/cam/sub"));
         QVERIFY(hasOption(rtsp, "rtsp_transport", "tcp"));
@@ -56,6 +61,7 @@ class TestLiveDecoder : public QObject {
         decoder.start(QUrl::fromLocalFile(clip));
 
         QTRY_COMPARE(opened.count(), 1);
+        QCOMPARE(opened.first().first().toBool(), false);
         QTRY_VERIFY(shown.isValid());
         QCOMPARE(keyframe.count(), 1);
         QCOMPARE(shown.size(), QSize(64, 48));

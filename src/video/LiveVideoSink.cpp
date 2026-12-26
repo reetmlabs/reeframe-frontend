@@ -35,8 +35,9 @@ LiveVideoSink::LiveVideoSink(QObject* parent) : IVideoSink(parent) {
             play();
     });
 
-    connect(&m_decoder, &LiveDecoder::opened, this, [this] {
-        LiveTiming::markUrl(m_lastUrl, QStringLiteral("rtsp opened"));
+    connect(&m_decoder, &LiveDecoder::opened, this, [this](bool hardware) {
+        LiveTiming::markUrl(m_lastUrl, hardware ? QStringLiteral("rtsp opened, hardware decode")
+                                                : QStringLiteral("rtsp opened, software decode"));
         setOpened(true);
     });
     connect(&m_decoder, &LiveDecoder::keyframe, this,

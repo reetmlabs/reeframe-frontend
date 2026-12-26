@@ -6,6 +6,7 @@
 #include <QCoreApplication>
 #include <QMutex>
 #include <QMutexLocker>
+#include <QtGlobal>
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
@@ -16,6 +17,7 @@
 extern "C" {
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
+#include <libavutil/hwcontext.h>
 #include <libavutil/imgutils.h>
 #include <libswscale/swscale.h>
 }
@@ -46,7 +48,7 @@ class LiveDecoderRun : public QObject {
     }
 
   signals:
-    void opened();
+    void opened(bool hardware);
     void keyframe();
     void frameReady();
     void failed(const QString& message);
@@ -169,6 +171,64 @@ class FrameConverter {
     AVFrame* m_converted = nullptr;
 };
 
+// One VA-API device for every decoder, made on first use; null when there
+// is no usable GPU driver or REEFRAME_HW_DECODE=0.
+AVBufferRef* vaapiDevice() {
+    static AVBufferRef* device = [] {
+        AVBufferRef* d = nullptr;
+        if (qEnvironmentVariable("REEFRAME_HW_DECODE") == QLatin1String("0"))
+            return d;
+        if (av_hwdevice_ctx_create(&d, AV_HWDEVICE_TYPE_VAAPI, nullptr, nullptr, 0) < 0)
+            d = nullptr;
+        return d;
+    }();
+    return device;
+}
+
+bool decodesOnVaapi(const AVCodec* codec) {
+    for (int i = 0;; ++i) {
+        const AVCodecHWConfig* config = avcodec_get_hw_config(codec, i);
+        if (!config)
+            return false;
+        if ((config->methods & AV_CODEC_HW_CONFIG_METHOD_HW_DEVICE_CTX)
+            && config->device_type == AV_HWDEVICE_TYPE_VAAPI)
+            return true;
+    }
+}
+
+// Takes VA-API surfaces when the decoder offers them for this stream, else
+// its software format.
+AVPixelFormat pickFormat(AVCodecContext*, const AVPixelFormat* formats) {
+    const AVPixelFormat* f = formats;
+    for (; *f != AV_PIX_FMT_NONE; ++f) {
+        if (*f == AV_PIX_FMT_VAAPI)
+            return *f;
+    }
+    for (f = formats; *f != AV_PIX_FMT_NONE; ++f) {
+        if (!(av_pix_fmt_desc_get(*f)->flags & AV_PIX_FMT_FLAG_HWACCEL))
+            return *f;
+    }
+    return AV_PIX_FMT_NONE;
+}
+
+// An opened decoder for params, on the GPU when possible.
+AVCodecContext* openDecoder(const AVCodec* codec, const AVCodecParameters* params, bool hardware,
+                            int* err) {
+    AVCodecContext* ctx = avcodec_alloc_context3(codec);
+    avcodec_parameters_to_context(ctx, params);
+    ctx->flags |= AV_CODEC_FLAG_LOW_DELAY;
+    // Frame threads would each hold back a frame; slice threads don't.
+    ctx->thread_type = FF_THREAD_SLICE;
+    ctx->thread_count = 2;
+    if (hardware) {
+        ctx->hw_device_ctx = av_buffer_ref(vaapiDevice());
+        ctx->get_format = &pickFormat;
+    }
+    if ((*err = avcodec_open2(ctx, codec, nullptr)) < 0)
+        avcodec_free_context(&ctx);
+    return ctx;
+}
+
 int interrupted(void* opaque) {
     return static_cast<LiveDecoderRun*>(opaque)->stop.load(std::memory_order_relaxed) ? 1 : 0;
 }
@@ -178,7 +238,9 @@ struct Decoding {
     AVCodecContext* codec = nullptr;
     AVPacket* packet = nullptr;
     AVFrame* frame = nullptr;
+    AVFrame* downloaded = nullptr;
     ~Decoding() {
+        av_frame_free(&downloaded);
         av_frame_free(&frame);
         av_packet_free(&packet);
         avcodec_free_context(&codec);
@@ -230,20 +292,19 @@ void decode(LiveDecoderRun* run, const QUrl& url) {
         emit run->failed(QStringLiteral("no decoder for %1").arg(avcodec_get_name(params->codec_id)));
         return;
     }
-    d.codec = avcodec_alloc_context3(codec);
-    avcodec_parameters_to_context(d.codec, params);
-    d.codec->flags |= AV_CODEC_FLAG_LOW_DELAY;
-    // Frame threads would each hold back a frame; slice threads don't.
-    d.codec->thread_type = FF_THREAD_SLICE;
-    d.codec->thread_count = 2;
-    if ((err = avcodec_open2(d.codec, codec, nullptr)) < 0) {
+    const bool hardware = vaapiDevice() && decodesOnVaapi(codec);
+    d.codec = openDecoder(codec, params, hardware, &err);
+    if (!d.codec && hardware)
+        d.codec = openDecoder(codec, params, false, &err);
+    if (!d.codec) {
         emit run->failed(QStringLiteral("decoder: %1").arg(errorText(err)));
         return;
     }
-    emit run->opened();
+    emit run->opened(d.codec->hw_device_ctx != nullptr);
 
     d.packet = av_packet_alloc();
     d.frame = av_frame_alloc();
+    d.downloaded = av_frame_alloc();
     FrameConverter converter;
     bool sawKeyframe = false;
     while (!run->stop) {
@@ -267,7 +328,18 @@ void decode(LiveDecoderRun* run, const QUrl& url) {
         if (err < 0 && err != AVERROR(EAGAIN))
             continue;
         while (avcodec_receive_frame(d.codec, d.frame) == 0) {
-            QVideoFrame shown = converter.convert(d.frame);
+            AVFrame* decoded = d.frame;
+            // GPU surfaces are copied to memory as NV12 to be shown.
+            if (decoded->format == AV_PIX_FMT_VAAPI) {
+                av_frame_unref(d.downloaded);
+                if (av_hwframe_transfer_data(d.downloaded, decoded, 0) < 0) {
+                    av_frame_unref(d.frame);
+                    continue;
+                }
+                av_frame_copy_props(d.downloaded, decoded);
+                decoded = d.downloaded;
+            }
+            QVideoFrame shown = converter.convert(decoded);
             av_frame_unref(d.frame);
             if (shown.isValid())
                 run->offer(std::move(shown));
@@ -301,7 +373,10 @@ void LiveDecoder::start(const QUrl& url) {
                 emit (this->*signal)();
         };
     };
-    connect(current, &LiveDecoderRun::opened, this, ifCurrent(&LiveDecoder::opened));
+    connect(current, &LiveDecoderRun::opened, this, [this, current](bool hardware) {
+        if (m_run.get() == current)
+            emit opened(hardware);
+    });
     connect(current, &LiveDecoderRun::keyframe, this, ifCurrent(&LiveDecoder::keyframe));
     connect(current, &LiveDecoderRun::frameReady, this, ifCurrent(&LiveDecoder::frameReady));
     connect(current, &LiveDecoderRun::failed, this, [this, current](const QString& message) {

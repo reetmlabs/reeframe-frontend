@@ -30,6 +30,7 @@ class TestVideoSink : public QObject {
     }
 
     void showsDecodedFramesAndCountsAStreamThatEndsAsAStall() {
+        qputenv("REEFRAME_HW_DECODE", "0");
         QTemporaryDir dir;
         const QString clip = dir.filePath(QStringLiteral("clip.ts"));
         QVERIFY(writeClip(clip, 64, 48, 30));

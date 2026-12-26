@@ -16,7 +16,9 @@ class LiveDecoderRun;
 // Decodes the video of a live stream with FFmpeg on a worker thread. Built
 // for restreams: RTSP over TCP only, no buffering and almost no stream
 // analysis, so the first frame shows as soon as it is decoded. Frames are
-// shown as they arrive, without pacing.
+// shown as they arrive, without pacing. Decoding runs on the GPU through
+// VA-API where Qt's FFmpeg and the system support it, else in software;
+// REEFRAME_HW_DECODE=0 forces software.
 //
 // Signals arrive on the thread that owns the decoder. stop() and the
 // destructor return at once; the worker finishes on its own.
@@ -45,8 +47,9 @@ class LiveDecoder : public QObject {
     static void stopAll(int waitMs);
 
   signals:
-    // The stream is open and its video is being read.
-    void opened();
+    // The stream is open and its video is being read, decoded on the GPU
+    // (VA-API) when hardware is true.
+    void opened(bool hardware);
     // The first keyframe arrived; decoding starts from it.
     void keyframe();
     void frameReady();
