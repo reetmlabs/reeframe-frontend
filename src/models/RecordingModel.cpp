@@ -11,7 +11,6 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QMediaPlayer>
 #include <QRestReply>
 #include <QTimer>
 #include <QUrl>
@@ -75,6 +74,8 @@ BackendClient* RecordingModel::clientFor(const QString& cameraKey, QString* came
     const CameraKey::Parts parts = CameraKey::split(cameraKey);
     if (cameraId)
         *cameraId = parts.cameraId;
+    if (!m_siteManager)
+        return nullptr;
     return m_siteManager->clientForSite(
         parts.siteId.isEmpty() ? m_siteManager->activeSiteId() : parts.siteId);
 }
@@ -153,29 +154,13 @@ void RecordingModel::resolvePlayback(const QString& cameraId, const QString& at)
     });
 }
 
-void RecordingModel::attachAuthenticatedPlayback(QObject* mediaPlayer, const QString& path,
-                                                 const QString& cameraKey) {
-    auto* player = qobject_cast<QMediaPlayer*>(mediaPlayer);
-    if (!player)
-        return;
-    auto* client = clientFor(cameraKey, nullptr);
+RecordingDecoder::Source RecordingModel::recordingSource(const QString& path,
+                                                         const QString& cameraKey) const {
+    BackendClient* client = clientFor(cameraKey, nullptr);
     if (!client)
-        return;
-
-    // setSourceDevice() doesn't take ownership, so the previous device is
-    // torn down here, delayed, since it doesn't guarantee the backend has
-    // finished reading from that device by the time it returns.
-    if (auto previous = m_playbackDevices.take(mediaPlayer))
-        QTimer::singleShot(2000, previous, &QObject::deleteLater);
-
-    auto* device = new AuthenticatedRecordingDevice(client, path, mediaPlayer);
-    if (!device->open(QIODevice::ReadOnly)) {
-        qWarning() << "RecordingModel: failed to open authenticated playback device for" << path;
-        device->deleteLater();
-        return;
-    }
-    m_playbackDevices.insert(mediaPlayer, device);
-    player->setSourceDevice(device);
+        return {};
+    // Ranged, Bearer-authenticated reads (see AuthenticatedRecordingDevice).
+    return [client, path] { return std::make_unique<AuthenticatedRecordingDevice>(client, path); };
 }
 
 QVariantList RecordingModel::sessions(int gapToleranceSecs) const {

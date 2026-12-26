@@ -70,105 +70,22 @@ Item {
     property bool _localSinkRendering: false
 
     // idle | resolving | ready | gap | error. Only meaningful while
-    // !TimelineController.isLive. Resolved independently of the CameraTile
-    // behind this view rather than sharing state via VideoSinkRegistry,
-    // which only tracks live RTSP connections.
-    property string playbackState: "idle"
-    property real _pendingOffsetMs: 0
-    property bool _awaitingSeek: false
-    // Which recording attachAuthenticatedPlayback() last actually attached.
-    // A seek within the same recording only needs playbackPlayer.setPosition(),
-    // not a full source reload (see onPlaybackResolved below).
-    property string _currentRecordingId: ""
+    // !TimelineController.isLive. Resolved on its own rather than shared
+    // with the CameraTile behind this view (VideoSinkRegistry only tracks
+    // live connections).
+    readonly property string playbackState: playback.state
 
-    // See CameraTile.qml's own _lastRequestedInstant: guards against a
-    // rapid double-seek's older response arriving after a newer one.
-    property string _lastRequestedInstant: ""
-
-    // See CameraTile.qml's own _inScope: guards against this view being
-    // shown while TimelineController's playback is scoped to some other
-    // camera (defensive; normally can't happen since maximizing a camera
-    // scopes playback to that same camera).
+    // False while TimelineController's playback is scoped to another camera
+    // (defensive: maximizing a camera scopes playback to it).
     readonly property bool _inScope: TimelineController.scopeCameraId.length === 0
                                      || TimelineController.scopeCameraId === root.cameraId
     readonly property bool _showingLive: TimelineController.isLive || !root._inScope
 
-    function startPlaybackAt(instant) {
-        root.playbackState = "resolving"
-        root._lastRequestedInstant = instant
-        RecordingModel.resolvePlayback(root.cameraId, instant)
-    }
-
     Connections {
         target: TimelineController
         function onIsLiveChanged() {
-            if (TimelineController.isLive) {
-                playbackPlayer.stop()
-                root.playbackState = "idle"
-                root.maybeStartMainRestream()
-            } else if (root._inScope)
-                root.startPlaybackAt(TimelineController.currentInstant)
-        }
-        function onCurrentInstantChanged() {
-            if (!TimelineController.isLive && root._inScope)
-                root.startPlaybackAt(TimelineController.currentInstant)
-        }
-        function onScopeCameraIdChanged() {
             if (TimelineController.isLive)
-                return
-            if (root._inScope)
-                root.startPlaybackAt(TimelineController.currentInstant)
-            else {
-                playbackPlayer.stop()
-                root.playbackState = "idle"
-            }
-        }
-        function onIsPlayingChanged() {
-            if (TimelineController.isLive || !root._inScope)
-                return
-            if (TimelineController.isPlaying)
-                playbackPlayer.play()
-            else
-                playbackPlayer.pause()
-        }
-    }
-
-    Connections {
-        target: RecordingModel
-        function onPlaybackResolved(camId, recordingId, streamUrl, offsetSecs, at) {
-            if (camId !== root.cameraId || at !== root._lastRequestedInstant) return
-            root.playbackState = "ready"
-            if (recordingId === root._currentRecordingId) {
-                // Same recording: just move the playhead. Guarded against
-                // an offsetSecs beyond the media's actual duration, which
-                // would silently stop playback with a black picture.
-                const targetMs = offsetSecs * 1000
-                if (playbackPlayer.duration > 0 && targetMs > playbackPlayer.duration) {
-                    root.playbackState = "gap"
-                    return
-                }
-                playbackPlayer.setPosition(targetMs)
-                if (TimelineController.isPlaying)
-                    playbackPlayer.play()
-                return
-            }
-            root._currentRecordingId = recordingId
-            root._pendingOffsetMs = offsetSecs * 1000
-            root._awaitingSeek = true
-            // Stop before swapping sources: setSourceDevice() on an
-            // actively-playing pipeline leaves the picture black.
-            playbackPlayer.stop()
-            // streamUrl is a Bearer-authenticated backend path, not a
-            // directly-playable URL. See RecordingModel::attachAuthenticatedPlayback().
-            RecordingModel.attachAuthenticatedPlayback(playbackPlayer, streamUrl, root.cameraId)
-        }
-        function onPlaybackGap(camId, nearestBefore, nearestAfter, at) {
-            if (camId !== root.cameraId || at !== root._lastRequestedInstant) return
-            root.playbackState = "gap"
-        }
-        function onPlaybackFailed(camId, message, at) {
-            if (camId !== root.cameraId || at !== root._lastRequestedInstant) return
-            root.playbackState = "error"
+                root.maybeStartMainRestream()
         }
     }
 
@@ -240,8 +157,6 @@ Item {
         } else {
             connectionState = "idle"
         }
-        if (!TimelineController.isLive && root._inScope)
-            root.startPlaybackAt(TimelineController.currentInstant)
         root.forceActiveFocus()
     }
     Component.onDestruction: {
@@ -312,27 +227,14 @@ Item {
         visible: !root._showingLive
     }
 
-    MediaPlayer {
-        id: playbackPlayer
-        videoOutput: playbackVideoOutput
-        playbackRate: TimelineController.speed
-
-        onMediaStatusChanged: {
-            if (!root._awaitingSeek)
-                return
-            if (mediaStatus === MediaPlayer.LoadedMedia || mediaStatus === MediaPlayer.BufferedMedia) {
-                root._awaitingSeek = false
-                // See the same-recording branch above for why this guard exists.
-                if (playbackPlayer.duration > 0 && root._pendingOffsetMs > playbackPlayer.duration) {
-                    root.playbackState = "gap"
-                    return
-                }
-                playbackPlayer.setPosition(root._pendingOffsetMs)
-                if (TimelineController.isPlaying)
-                    playbackPlayer.play()
-            }
-        }
-        onErrorOccurred: (error, errorString) => { root.playbackState = "error" }
+    RecordingPlayback {
+        id: playback
+        cameraId: root.cameraId
+        videoSink: playbackVideoOutput.videoSink
+        active: !root._showingLive
+        instant: TimelineController.currentInstant
+        playing: TimelineController.isPlaying
+        rate: TimelineController.speed
     }
 
     /* ----- Overlay while recorded footage isn't ready (playback mode only) ----- */

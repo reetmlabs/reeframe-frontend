@@ -5,6 +5,7 @@
 #include "QmlInstance.h"
 #include <QtQml/qqmlregistration.h>
 #include "ApiTypes.h"
+#include "RecordingDecoder.h"
 #include <QAbstractListModel>
 #include <QHash>
 #include <QList>
@@ -13,7 +14,6 @@
 #include <QVariantList>
 
 class SiteManager;
-class AuthenticatedRecordingDevice;
 class BackendClient;
 
 class RecordingModel : public QAbstractListModel {
@@ -57,13 +57,11 @@ class RecordingModel : public QAbstractListModel {
     // since multiple camera tiles share this one model instance.
     Q_INVOKABLE void resolvePlayback(const QString& cameraId, const QString& at);
 
-    // Lets QMediaPlayer play a Bearer-authenticated recording, since
-    // QMediaPlayer::setSource(QUrl) can't attach that header (see
-    // AuthenticatedRecordingDevice). mediaPlayer must be a QMediaPlayer (the
-    // QML MediaPlayer element is one); path is a playbackResolved streamUrl
-    // and cameraKey the camera it was resolved for, which names its site.
-    Q_INVOKABLE void attachAuthenticatedPlayback(QObject* mediaPlayer, const QString& path,
-                                                 const QString& cameraKey = {});
+    // The reader of a recording for RecordingDecoder: path is a
+    // playbackResolved streamUrl and cameraKey the camera it was resolved
+    // for, which names its site. Empty when that site is gone.
+    RecordingDecoder::Source recordingSource(const QString& path,
+                                             const QString& cameraKey) const;
 
     // Merges consecutive chunks (gap under gapToleranceSecs) into session
     // ranges, so chunking (an internal recording-safety detail) stays
@@ -129,7 +127,4 @@ class RecordingModel : public QAbstractListModel {
     SiteManager* m_siteManager;
     QList<RecordingDto> m_recordings;
     bool m_loading = false;
-    // One device per player, so attachAuthenticatedPlayback() can tear down
-    // the previous one (QMediaPlayer::setSourceDevice() doesn't own it).
-    QHash<QObject*, QPointer<AuthenticatedRecordingDevice>> m_playbackDevices;
 };

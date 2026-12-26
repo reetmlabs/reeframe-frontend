@@ -276,6 +276,8 @@ qt_add_qml_module(reeframe-fe-core
         src/video/LiveDecoder.cpp
         src/video/RecordingDecoder.h
         src/video/RecordingDecoder.cpp
+        src/video/RecordingPlayback.h
+        src/video/RecordingPlayback.cpp
         src/video/LiveVideoSink.h
         src/video/LiveVideoSink.cpp
         src/video/RestreamAuth.h
@@ -648,6 +650,7 @@ reeframe_add_unit_test(tst_LiveTiming)
 reeframe_add_unit_test(tst_VideoSink tests/cpp/TestClip.cpp)
 reeframe_add_unit_test(tst_LiveDecoder tests/cpp/TestClip.cpp)
 reeframe_add_unit_test(tst_RecordingDecoder tests/cpp/TestClip.cpp)
+reeframe_add_unit_test(tst_RecordingPlayback)
 reeframe_add_unit_test(tst_CameraTileState)
 reeframe_add_unit_test(tst_ShellViewModel)
 reeframe_add_unit_test(tst_CommandAction)
