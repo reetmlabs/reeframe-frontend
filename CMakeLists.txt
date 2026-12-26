@@ -151,7 +151,6 @@ qt_add_qml_module(reeframe-fe-core
         qml/components/SiteBanners.qml
         qml/components/SiteBadge.qml
         qml/components/CameraTileOverlay.qml
-        qml/components/CameraTileHeader.qml
         qml/components/HoverButton.qml
         qml/components/EmptyState.qml
         qml/components/CommandPalette.qml
@@ -188,6 +187,8 @@ qt_add_qml_module(reeframe-fe-core
         qml/dialogs/SaveProfileDialog.qml
         qml/views/FullCameraView.qml
         qml/tiles/CameraTile.qml
+        qml/tiles/TileActionButton.qml
+        qml/tiles/TileMark.qml
         qml/tiles/MapTile.qml
         qml/tiles/StatsTile.qml
         qml/views/MatrixView.qml

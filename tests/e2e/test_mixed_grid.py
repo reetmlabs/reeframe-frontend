@@ -117,7 +117,8 @@ def test_another_sites_tile_enlarges_and_shows_that_sites_recordings(app, backen
     place(app, "Front Door", "Head office")
     place(app, "Depot Front Door", "Depot East")
     tile = app.find("panel", "Front Door, Head office", within=matrix(app))
-    app.button("Expand", within=tile).click()
+    tile.hover()
+    app.button("Enlarge", within=tile).click()
     app.find("heading", "Front Door · Head office")
     # Its recordings come from its own site, by that site's camera id.
     app.button("Recordings").click()

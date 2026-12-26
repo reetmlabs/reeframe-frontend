@@ -190,7 +190,7 @@ Item {
 
                     Text {
                         width: 200
-                        text: qsTr("Show expand button")
+                        text: qsTr("Show enlarge button")
                         font.pixelSize: Theme.fontS
                         color: Theme.textPrimary
                         anchors.verticalCenter: parent.verticalCenter
@@ -198,7 +198,7 @@ Item {
 
                     ToggleSwitch {
                         id: showExpandToggle
-                        Accessible.name: qsTr("Show expand button")
+                        Accessible.name: qsTr("Show enlarge button")
 
                         anchors.verticalCenter: parent.verticalCenter
                         // A Binding, since the switch assigns checked itself when clicked.

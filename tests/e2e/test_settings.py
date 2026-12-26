@@ -18,6 +18,8 @@ def app_version():
 def test_hiding_the_tile_close_button_applies_and_survives_a_restart(signed_in):
     app = signed_in
     tile = put_on_matrix(app, "Front Door")
+    # A tile's actions show while the pointer is over it.
+    tile.hover()
     app.button("Close", within=tile)
 
     app.button("Settings").click()
@@ -28,12 +30,14 @@ def test_hiding_the_tile_close_button_applies_and_survives_a_restart(signed_in):
     press_key("Escape")
     app.wait_gone("check box", "Show close button")
     tile = app.find("panel", "Front Door", within=app.find("panel", "Camera matrix"))
-    app.button("Expand", within=tile)
+    tile.hover()
+    app.button("Enlarge", within=tile)
     assert not app.exists("push button", "Close", within=tile)
 
     app = app.session.relaunch()
     tile = app.find("panel", "Front Door", within=app.find("panel", "Camera matrix"), timeout=15)
-    app.button("Expand", within=tile)
+    tile.hover()
+    app.button("Enlarge", within=tile)
     assert not app.exists("push button", "Close", within=tile)
     app.button("Settings").click()
     assert not app.find("check box", "Show close button").checked
@@ -42,9 +46,9 @@ def test_hiding_the_tile_close_button_applies_and_survives_a_restart(signed_in):
 def test_cancel_discards_changed_settings(signed_in):
     app = signed_in
     app.button("Settings").click()
-    app.find("check box", "Show expand button").click()
+    app.find("check box", "Show enlarge button").click()
     app.button("Cancel").click()
-    assert app.find("check box", "Show expand button").checked
+    assert app.find("check box", "Show enlarge button").checked
 
 
 def test_about_shows_the_app_and_backend_versions(signed_in):

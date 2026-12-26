@@ -10,9 +10,9 @@ OverlayPrefs::OverlayPrefs(AppDatabase* db, QObject* parent) : QObject(parent), 
     m_slotTl = load("overlay.slot_tl", "none");
     m_slotTc = load("overlay.slot_tc", "none");
     m_slotTr = load("overlay.slot_tr", "none");
-    m_slotBl = load("overlay.slot_bl", "timestamp");
+    m_slotBl = load("overlay.slot_bl", "none");
     m_slotBc = load("overlay.slot_bc", "none");
-    m_slotBr = load("overlay.slot_br", "location");
+    m_slotBr = load("overlay.slot_br", "none");
     m_customTl = load("overlay.custom_tl", "");
     m_customTc = load("overlay.custom_tc", "");
     m_customTr = load("overlay.custom_tr", "");

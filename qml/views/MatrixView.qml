@@ -434,6 +434,7 @@ Item {
                 CameraTile {
                     objectName: "matrixTileCameraStream"
                     anchors.fill: parent
+                    selected: tile.isSelected
                     visible: tile.tileHasCamera
                     // tileCameraId is TileLayoutModel's own record, so it stays
                     // set while CameraModel is still loading the camera's data.

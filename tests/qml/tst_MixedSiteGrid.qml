@@ -95,6 +95,9 @@ TestCase {
         // It enlarges like any tile, on its own site's camera.
         const expand = findChild(remote, "expandButton");
         wait(600); // past the double-click interval of the drop's release
+        // A tile's actions show while the pointer is over it.
+        mouseMove(remote, remote.width / 2, remote.height / 2);
+        tryCompare(expand, "visible", true);
         mouseClick(expand, expand.width / 2, expand.height / 2);
         const stack = findChild(appUnderTest, "overlayStack");
         tryCompare(stack, "depth", 1);

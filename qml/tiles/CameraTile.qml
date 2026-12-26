@@ -43,6 +43,9 @@ Item {
         ? ("file://" + ThumbnailCache.thumbnailPath(root.cameraId)) : ""
 
     property string currentTime: ""
+    property string clockTime: ""
+    // Selected in the grid: the action row stays visible.
+    property bool selected: false
 
     // idle | resolving | ready | gap | error, only meaningful while
     // !TimelineController.isLive. The live sink below keeps its own
@@ -221,12 +224,17 @@ Item {
         || OverlayPrefs.slotBc === "timestamp"
         || OverlayPrefs.slotBr === "timestamp"
 
+    // The name strip shows the time on every tile with a camera.
     Timer {
         interval: 1000
-        running: root.needsTimestamp
+        running: root.cameraId.length > 0
         repeat: true
-        onTriggered: root.currentTime = SiteFacts.timestamp(root.timeZone)
-        Component.onCompleted: root.currentTime = SiteFacts.timestamp(root.timeZone)
+        triggeredOnStart: true
+        onTriggered: {
+            root.clockTime = SiteFacts.clock(root.timeZone)
+            if (root.needsTimestamp)
+                root.currentTime = SiteFacts.timestamp(root.timeZone)
+        }
     }
 
     function updateStream() {
@@ -273,83 +281,45 @@ Item {
         }
     }
 
-    /* ----- Black background (visible before stream loads) ----- */
-    Rectangle {
-        anchors.fill: parent
-        color: "black"
+    /* ----- What the tile shows ----- */
+    CameraTileState {
+        id: tileState
+        cameraKey: root.cameraId
+        live: root._showingLive
+        streaming: sink.connected
+        wantsStream: root.restreamUrl.length > 0 || root.awaitingRestream
+        siteSignedOut: root.siteSignedOut
+        siteName: root.siteName
+        playbackState: root.playbackState
+        instant: TimelineController.currentInstant
+        width: root.width
     }
 
-    /* ----- Last-known-state thumbnail (shown when stream is not connected) ----- */
+    /* ----- Video, edge to edge on black ----- */
+    Rectangle {
+        anchors.fill: parent
+        color: Theme.bgVideo
+    }
+
+    // The last known picture, under the video until it plays.
     Image {
         anchors.fill: parent
         source: root.thumbnailUrl
         fillMode: Image.PreserveAspectCrop
         cache: false
+        opacity: 0.5
     }
 
-    /* ----- Live video ----- */
     VideoOutput {
         id: videoOutput
         objectName: "cameraTileLiveVideoOutput"
         anchors.fill: parent
         visible: root._showingLive
+        // A lost stream keeps its last frame, dimmed.
+        opacity: tileState.reconnecting ? 0.5 : 1
         Component.onCompleted: sink.setVideoOutput(videoOutput.videoSink)
     }
 
-    /* ----- Overlay when not streaming (live mode only) ----- */
-    Rectangle {
-        anchors.fill: parent
-        color: Qt.rgba(0, 0, 0, 0.6)
-        visible: root._showingLive && root.connectionState !== "connected"
-
-        Text {
-            anchors.centerIn: parent
-            readonly property bool _noLiveView: root.connectionState === "idle" && !root.awaitingRestream
-            text: _noLiveView ? "No live view" : "Connecting…"
-            Accessible.role: Accessible.StaticText
-            Accessible.name: text
-            font.pixelSize: Theme.fontS
-            color: _noLiveView ? Theme.textDisabled : "white"
-        }
-    }
-
-    /* ----- Another site that isn't signed in ----- */
-    Rectangle {
-        objectName: "cameraTileSiteSignIn"
-        anchors.fill: parent
-        color: Qt.rgba(0, 0, 0, 0.75)
-        visible: root.siteSignedOut
-        Accessible.role: Accessible.Grouping
-        Accessible.name: signInText.text
-
-        Column {
-            anchors.centerIn: parent
-            spacing: Theme.spaceS
-            width: parent.width - Theme.spaceM * 2
-            Text {
-                id: signInText
-                width: parent.width
-                horizontalAlignment: Text.AlignHCenter
-                text: qsTr("Sign in to %1").arg(root.siteName)
-                wrapMode: Text.Wrap
-                maximumLineCount: 2
-                elide: Text.ElideRight
-                font.pixelSize: Theme.fontS
-                color: "white"
-            }
-            ToolbarButton {
-                objectName: "cameraTileSignInButton"
-                anchors.horizontalCenter: parent.horizontalCenter
-                text: qsTr("Sign in")
-                Accessible.name: qsTr("Sign in to %1").arg(root.siteName)
-                showText: true
-                iconName: "lock"
-                onClicked: LayoutSites.openSignIn()
-            }
-        }
-    }
-
-    /* ----- Playback video (recorded footage, shown while not live) ----- */
     VideoOutput {
         id: playbackVideoOutput
         objectName: "cameraTilePlaybackVideoOutput"
@@ -381,45 +351,53 @@ Item {
         onErrorOccurred: (error, errorString) => { root.playbackState = "error" }
     }
 
-    /* ----- Overlay while recorded footage isn't ready (playback mode only) ----- */
+    /* ----- A state in the middle instead of video ----- */
     Rectangle {
+        objectName: "cameraTileState"
         anchors.fill: parent
         color: Qt.rgba(0, 0, 0, 0.6)
-        visible: !root._showingLive && root.playbackState !== "ready"
+        visible: tileState.showsState
+        Accessible.role: Accessible.StaticText
+        Accessible.name: tileState.title
 
-        Text {
+        Column {
             anchors.centerIn: parent
-            text: root.playbackState === "error" ? qsTr("Playback error")
-                : root.playbackState === "gap"   ? qsTr("No footage at this time")
-                :                                   qsTr("Loading…")
-            Accessible.role: Accessible.StaticText
-            Accessible.name: text
-            font.pixelSize: Theme.fontS
-            color: "white"
+            width: parent.width - Theme.spaceM * 2
+            spacing: Theme.spaceS
+
+            TblIcon {
+                anchors.horizontalCenter: parent.horizontalCenter
+                source: "qrc:/tb/" + tileState.icon + ".svg"
+                size: 20
+                color: "white"
+            }
+            Text {
+                width: parent.width
+                visible: !tileState.compact
+                horizontalAlignment: Text.AlignHCenter
+                text: tileState.title
+                wrapMode: Text.Wrap
+                maximumLineCount: 2
+                elide: Text.ElideRight
+                font.pixelSize: Theme.fontS
+                color: "white"
+            }
+            ToolbarButton {
+                objectName: "cameraTileSignInButton"
+                anchors.horizontalCenter: parent.horizontalCenter
+                visible: tileState.offersSignIn
+                text: qsTr("Sign in")
+                Accessible.name: tileState.title
+                showText: !tileState.compact
+                iconName: "lock"
+                onClicked: LayoutSites.openSignIn()
+            }
         }
     }
 
-    /* ----- Header bar ----- */
-    CameraTileHeader {
-        id: header
-        anchors { left: parent.left; right: parent.right; top: parent.top }
-        // Another site's camera names its site.
-        cameraName: root.siteName.length > 0 ? qsTr("%1 · %2").arg(root.cameraName).arg(root.siteName)
-                                             : root.cameraName
-        connectionState: root.connectionState
-        siteCode: root.siteCode
-        siteColor: root.siteColor
-        backendReachable: SiteManager.activeSiteStatus === 2
-        isRecording: root.isRecording
-        showClose: OverlayPrefs.headerShowClose
-        showExpand: OverlayPrefs.headerShowExpand
-        onExpandClicked: root.openFullScreen(root.cameraId)
-        onCloseClicked: root.closeRequested(root.cameraId)
-    }
-
-    /* ----- 6-slot video overlay ----- */
+    /* ----- Overlay fields chosen in Settings ----- */
     CameraTileOverlay {
-        anchors { left: parent.left; right: parent.right; top: header.bottom; bottom: parent.bottom }
+        anchors { fill: parent; topMargin: 28; bottomMargin: nameStrip.height }
         visible: OverlayPrefs.excludedCameras.indexOf(root.cameraId) === -1
         textTL: OverlayPrefs.slotTl === "timestamp" ? root.currentTime
               : OverlayPrefs.slotTl === "location"  ? root.cameraLocation
@@ -442,6 +420,119 @@ Item {
         fontSize: OverlayPrefs.fontSize
         textColor: OverlayPrefs.textColor
         bgOpacity: OverlayPrefs.bgOpacity
+    }
+
+    /* ----- Status marks, top left ----- */
+    Row {
+        objectName: "cameraTileMarks"
+        anchors { left: parent.left; top: parent.top; margins: Theme.spaceS }
+        spacing: Theme.spaceXs
+
+        SiteBadge {
+            objectName: "tileSiteBadge"
+            visible: root.siteCode.length > 0
+            code: root.siteCode
+            swatch: root.siteColor
+            size: 16
+        }
+        Rectangle {
+            objectName: "cameraTileRecordingMark"
+            visible: root.isRecording
+            width: 16; height: 16
+            radius: Theme.radiusS
+            color: Qt.rgba(0, 0, 0, 0.6)
+            Accessible.role: Accessible.StaticText
+            Accessible.name: qsTr("Recording")
+            Rectangle {
+                anchors.centerIn: parent
+                width: 8; height: 8; radius: 4
+                color: Theme.danger
+            }
+        }
+        TileMark {
+            objectName: "cameraTilePlaybackMark"
+            visible: tileState.playbackTime.length > 0
+            iconName: "history"
+            text: tileState.playbackTime
+        }
+        TileMark {
+            objectName: "cameraTileReconnectingMark"
+            visible: tileState.reconnecting
+            iconName: "alert-triangle"
+            text: tileState.title
+            textColor: Theme.warning
+        }
+    }
+
+    /* ----- Actions, top right, on hover or selection ----- */
+    HoverHandler { id: hover }
+
+    Rectangle {
+        objectName: "cameraTileActions"
+        anchors { right: parent.right; top: parent.top; margins: Theme.spaceS }
+        width: actions.implicitWidth + 4
+        height: actions.implicitHeight + 4
+        radius: Theme.radiusS
+        color: Qt.rgba(0, 0, 0, 0.6)
+        visible: hover.hovered || root.selected
+
+        Row {
+            id: actions
+            anchors.centerIn: parent
+
+            TileActionButton {
+                objectName: "expandButton"
+                visible: OverlayPrefs.headerShowExpand
+                text: qsTr("Enlarge")
+                iconName: "arrows-maximize"
+                onClicked: root.openFullScreen(root.cameraId)
+            }
+            TileActionButton {
+                objectName: "recordButton"
+                visible: !tileState.compact && root.cameraId.length > 0
+                text: root.isRecording ? qsTr("Stop recording") : qsTr("Start recording")
+                iconName: root.isRecording ? "player-stop" : "player-record"
+                active: root.isRecording
+                onClicked: root.isRecording ? CameraModel.stopRecording(root.cameraId)
+                                            : CameraModel.startRecording(root.cameraId)
+            }
+            TileActionButton {
+                objectName: "closeButton"
+                visible: OverlayPrefs.headerShowClose
+                text: qsTr("Close")
+                iconName: "x"
+                onClicked: root.closeRequested(root.cameraId)
+            }
+        }
+    }
+
+    /* ----- Name strip, bottom ----- */
+    Rectangle {
+        id: nameStrip
+        objectName: "cameraTileNameStrip"
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+        height: 20
+        color: Qt.rgba(0, 0, 0, 0.45)
+
+        Text {
+            anchors { left: parent.left; right: stripTime.left; leftMargin: Theme.spaceS
+                      rightMargin: Theme.spaceS; verticalCenter: parent.verticalCenter }
+            // Another site's camera names its site.
+            text: root.siteName.length > 0 ? qsTr("%1 · %2").arg(root.cameraName).arg(root.siteName)
+                                           : root.cameraName
+            elide: Text.ElideRight
+            font.pixelSize: Theme.fontXs
+            color: "white"
+        }
+        Text {
+            id: stripTime
+            anchors { right: parent.right; rightMargin: Theme.spaceS; verticalCenter: parent.verticalCenter }
+            visible: !tileState.compact
+            text: tileState.playbackTime.length > 0 ? tileState.playbackTime : root.clockTime
+            font.pixelSize: Theme.fontXs
+            font.features: { "tnum": 1 }
+            color: "white"
+        }
     }
 
     /* ----- Double-click → full-screen ----- */
