@@ -14,7 +14,9 @@
 #include "TileLayoutModel.h"
 
 #include <QJsonArray>
+#include <QJsonDocument>
 #include <QRegularExpression>
+#include <QTimeZone>
 #include <QRestReply>
 #include <QSignalSpy>
 #include <QStandardPaths>
@@ -132,16 +134,18 @@ class TestTimelineViewModel : public QObject {
         QCOMPARE(TimelineViewModel::speedLabel(16), QStringLiteral("16×"));
     }
 
-    void jumpTextIsParsed() {
-        const QDateTime now(QDate(2026, 12, 18), QTime(15, 0));
-        QCOMPARE(TimelineViewModel::parseJump("14:05", now), QDateTime(QDate(2026, 12, 18), QTime(14, 5)));
-        QCOMPARE(TimelineViewModel::parseJump(" 9:05:30 ", now), QDateTime(QDate(2026, 12, 18), QTime(9, 5, 30)));
-        QCOMPARE(TimelineViewModel::parseJump("2026-12-17 23:59", now),
-                 QDateTime(QDate(2026, 12, 17), QTime(23, 59)));
-        QCOMPARE(TimelineViewModel::parseJump("17.12. 08:00", now),
-                 QDateTime(QDate(2026, 12, 17), QTime(8, 0)));
-        QVERIFY(!TimelineViewModel::parseJump("25:00", now).isValid());
-        QVERIFY(!TimelineViewModel::parseJump("yesterday", now).isValid());
+    void recordedDaysComeFromTheDailySummary() {
+        const auto rows = QJsonDocument::fromJson(R"([
+            {"camera_id": "a", "date": "2026-12-20", "coverage_seconds": 60, "session_ranges": []},
+            {"camera_id": "b", "date": "2026-12-20", "coverage_seconds": 10, "session_ranges": []},
+            {"camera_id": "a", "date": "2026-12-19", "coverage_seconds": 0,
+             "session_ranges": [{"start": "2026-12-19T10:00:00Z", "end": null}]},
+            {"camera_id": "a", "date": "2026-12-18", "coverage_seconds": 0, "session_ranges": []},
+            {"camera_id": "a", "date": "2026-12-17", "coverage_seconds": 90,
+             "purged_by_retention": true}
+        ])").array();
+        QCOMPARE(TimelineViewModel::recordedDaysIn(rows),
+                 (QStringList{"2026-12-19", "2026-12-20"}));
     }
 
     // ------------------------------------------------------------ window
@@ -266,11 +270,16 @@ class TestTimelineViewModel : public QObject {
         m_vm->setNowForTest(QDateTime::fromMSecsSinceEpoch(local(18, 0)));
         m_commands->trigger("time.jump");
         QVERIFY(m_vm->jumpOpen());
-        QVERIFY(!m_vm->jumpTo("nonsense"));
-        QVERIFY(!m_vm->jumpError().isEmpty());
-        QVERIFY(!m_vm->jumpTo("19:00"));
-        QVERIFY(m_vm->jumpTo("10:15"));
-        QVERIFY(m_vm->jumpError().isEmpty());
+        // The picker opens on now, and nothing later can be picked.
+        DateTimePickerModel* picker = m_vm->jumpPicker();
+        QCOMPARE(picker->value(), local(18, 0));
+        picker->setHour(19);
+        QVERIFY(!picker->apply());
+        QVERIFY(m_vm->jumpOpen());
+        picker->setHour(10);
+        picker->setMinute(15);
+        picker->setSecond(0);
+        QVERIFY(picker->apply());
         QVERIFY(!m_vm->jumpOpen());
         QCOMPARE(instantMs(), local(10, 15));
         QVERIFY(qAbs(m_vm->playheadX() - 0.5) < 1e-6);
@@ -361,6 +370,19 @@ class TestTimelineViewModel : public QObject {
         QTRY_COMPARE_WITH_TIMEOUT(m_vm->coverage().size(), 5, 5000);
         paths = requests();
         QVERIFY(!paths.filter("/recordings/daily-summary?camera_ids=cam-front,cam-yard&from=").isEmpty());
+
+        // The jump-to-time picker marks the days the driven cameras recorded.
+        m_vm->requestJump();
+        QTRY_VERIFY_WITH_TIMEOUT(!m_vm->jumpPicker()->recordedDays().isEmpty(), 5000);
+        m_vm->setJumpOpen(false);
+    }
+
+    void thePickerReadsTimesInTheSitesZone() {
+        m_vm->setNowForTest(QDateTime::fromMSecsSinceEpoch(local(18, 0)));
+        m_vm->requestJump();
+        QCOMPARE(m_vm->jumpPicker()->timeZone(), QString());
+        QCOMPARE(m_vm->jumpPicker()->zoneName(), QString::fromUtf8(QTimeZone::systemTimeZoneId()));
+        m_vm->setJumpOpen(false);
     }
 
     // An enlarged tile of another site's camera ("site/camera") scopes the

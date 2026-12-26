@@ -80,14 +80,28 @@ TestCase {
         Timeline.requestJump()
         const popup = findChild(bar, "timelineJumpPopup")
         tryCompare(popup, "opened", true)
-        const field = findChild(bar, "timelineJumpField")
-        field.text = "nonsense"
-        field.accepted()
-        verify(Timeline.jumpError.length > 0)
+        const picker = Timeline.jumpPicker
+        // A time still to come can't be applied.
+        picker.value = picker.latest + 60 * 1000
+        verify(!picker.canApply)
         verify(popup.opened)
-        field.text = "00:00:01"
-        field.accepted()
+        // An hour back, then Enter in the calendar jumps there.
+        // The popup's items are searched from the picker.
+        const pickerItem = findChild(bar, "timelineJumpPicker")
+        mouseClick(findChild(pickerItem, "quickPick_hourAgo"))
+        const grid = findChild(pickerItem, "calendarGrid")
+        grid.forceActiveFocus()
+        keyClick(Qt.Key_Return)
         tryCompare(popup, "opened", false)
         compare(TimelineController.isLive, false)
+    }
+
+    function test_cancelClosesTheJump() {
+        Timeline.requestJump()
+        const popup = findChild(bar, "timelineJumpPopup")
+        tryCompare(popup, "opened", true)
+        mouseClick(findChild(bar, "dateTimePickerCancel"))
+        tryCompare(popup, "opened", false)
+        compare(Timeline.jumpOpen, false)
     }
 }

@@ -412,12 +412,13 @@ Rectangle {
         id: jumpPopup
         objectName: "timelineJumpPopup"
         parent: root
-        x: Math.min(transport.width - width, Math.max(0, jumpButton.x))
+        x: Math.max(0, Math.min(root.width - width, jumpButton.x))
         y: -height - Theme.spaceXs
         padding: Theme.spaceM
         visible: Timeline.jumpOpen
+        // Keys go to the calendar from the start.
+        focus: true
         onClosed: Timeline.jumpOpen = false
-        onOpened: jumpField.forceActiveFocus()
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
 
         background: Rectangle {
@@ -430,37 +431,18 @@ Rectangle {
             spacing: Theme.spaceS
             Accessible.role: Accessible.Dialog
             Accessible.name: qsTr("Jump to time")
+
             Text {
                 text: qsTr("Jump to time")
                 color: Theme.textPrimary
                 font.pixelSize: Theme.fontS
                 font.weight: Font.DemiBold
             }
-            TextField {
-                id: jumpField
-                objectName: "timelineJumpField"
-                width: Math.round(220 * Theme.scale)
-                placeholderText: qsTr("14:05 or 2026-12-18 14:05")
-                color: Theme.textPrimary
-                placeholderTextColor: Theme.textTertiary
-                font.pixelSize: Theme.fontS
-                Accessible.name: qsTr("Time")
-                onAccepted: if (Timeline.jumpTo(text)) text = ""
-                background: Rectangle {
-                    color: Theme.bgApp
-                    radius: Theme.radiusS
-                    border.color: jumpField.activeFocus ? Theme.focus : Theme.border
-                }
-            }
-            Text {
-                visible: text.length > 0
-                width: jumpField.width
-                wrapMode: Text.WordWrap
-                text: Timeline.jumpError
-                color: Theme.danger
-                font.pixelSize: Theme.fontXs
-                Accessible.role: Accessible.AlertMessage
-                Accessible.name: text
+            DateTimePicker {
+                objectName: "timelineJumpPicker"
+                model: Timeline.jumpPicker
+                focus: true
+                onCanceled: Timeline.jumpOpen = false
             }
         }
     }

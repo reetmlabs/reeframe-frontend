@@ -2,21 +2,25 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #pragma once
+#include "DateTimePickerModel.h"
 #include "QmlInstance.h"
 
 #include <QColor>
 #include <QDateTime>
 #include <QHash>
+#include <QJsonArray>
 #include <QJsonObject>
 #include <QObject>
 #include <QPointer>
 #include <QStringList>
 #include <QTimer>
 #include <QVariantList>
+#include <utility>
 #include <QtQml/qqmlregistration.h>
 
 class BackendClient;
 class CameraModel;
+class SiteFacts;
 class CommandRegistry;
 class SiteManager;
 class TileLayoutModel;
@@ -65,10 +69,11 @@ class TimelineViewModel : public QObject {
     // The cameras selected in Live; none means all cameras.
     Q_PROPERTY(QStringList selectedCameraIds READ selectedCameraIds WRITE setSelectedCameraIds
                    NOTIFY stateChanged)
-    // Why the last jumpTo() failed, empty when it worked.
-    Q_PROPERTY(QString jumpError READ jumpError NOTIFY jumpErrorChanged)
-    // The jump-to-time field is open (T).
+    // The jump-to-time picker is open (T).
     Q_PROPERTY(bool jumpOpen READ jumpOpen WRITE setJumpOpen NOTIFY jumpOpenChanged)
+    // What the jump-to-time picker shows: the site's zone, the days the
+    // driven cameras recorded, and nothing later than now.
+    Q_PROPERTY(DateTimePickerModel* jumpPicker READ jumpPicker CONSTANT)
     // [{label, value, current}] for the speed menu.
     Q_PROPERTY(QVariantList speeds READ speeds NOTIFY stateChanged)
 
@@ -110,8 +115,8 @@ class TimelineViewModel : public QObject {
     static QString toneFor(const QString& eventType);
     static QString labelFor(const QString& eventType);
     static QString speedLabel(double speed);
-    // "14:05", "14:05:30", "2026-12-18 14:05" or "18.12. 14:05", local time.
-    static QDateTime parseJump(const QString& text, const QDateTime& now);
+    // The dates of days with recordings in a /recordings/daily-summary reply.
+    static QStringList recordedDaysIn(const QJsonArray& rows);
 
     static constexpr qint64 kMinSpanMs = 60 * 1000;
     static constexpr qint64 kMaxSpanMs = 30LL * 24 * 3600 * 1000;
@@ -140,9 +145,9 @@ class TimelineViewModel : public QObject {
     void setScaleWidth(double px);
     QStringList selectedCameraIds() const { return m_selected; }
     void setSelectedCameraIds(const QStringList& ids);
-    QString jumpError() const { return m_jumpError; }
     bool jumpOpen() const { return m_jumpOpen; }
     void setJumpOpen(bool open);
+    DateTimePickerModel* jumpPicker() const { return m_jumpPicker; }
     QVariantList speeds() const;
 
     qint64 viewStart() const { return m_start; }
@@ -171,12 +176,14 @@ class TimelineViewModel : public QObject {
     Q_INVOKABLE void pressAt(double px);
     Q_INVOKABLE void moveTo(double px);
     Q_INVOKABLE void releaseAt(double px);
-    // Opens the jump-to-time field (T); jumpTo() closes it when it worked.
+    // Opens the jump-to-time picker (T) on the playhead; jumpTo() closes it.
     Q_INVOKABLE void requestJump();
-    Q_INVOKABLE bool jumpTo(const QString& text);
+    Q_INVOKABLE void jumpTo(qint64 ms);
 
     // The layout on the grid: "All cameras" also covers its other sites.
     void setLayout(TileLayoutModel* layout);
+    // The site's time zone for the jump-to-time picker.
+    void setSiteFacts(SiteFacts* facts);
 
     // Test seams. The clock stops at the given time; screenshots need it.
     Q_INVOKABLE void setClockForTest(const QString& isoTime) {
@@ -191,7 +198,6 @@ class TimelineViewModel : public QObject {
     void playheadChanged();
     void scaleChanged();
     void eventNavChanged();
-    void jumpErrorChanged();
     void jumpOpenChanged();
 
   private:
@@ -222,11 +228,20 @@ class TimelineViewModel : public QObject {
     void replaceRecordings(const QString& site, QHash<QString, QList<Span>> recordings);
     void refetchIfNeeded();
     const Event* neighbourEvent(int direction) const;
+    // The driven cameras grouped by site, sites in first-seen order.
+    QList<std::pair<QString, QStringList>> camerasBySite(const QStringList& keys) const;
+    void syncJumpZone();
+    // Asks which days of the picker's grid hold recordings.
+    void fetchRecordedDays();
 
     QPointer<TimelineController> m_controller;
     QPointer<SiteManager> m_sites;
     QPointer<CameraModel> m_cameras;
     QPointer<TileLayoutModel> m_layout;
+    QPointer<SiteFacts> m_siteFacts;
+    DateTimePickerModel* m_jumpPicker = nullptr;
+    QString m_daysAsked;
+    int m_daysGeneration = 0;
 
     qint64 m_start = 0;
     qint64 m_end = 0;
@@ -264,6 +279,5 @@ class TimelineViewModel : public QObject {
 
     QTimer m_ticker;
     QDateTime m_nowOverride;
-    QString m_jumpError;
     bool m_jumpOpen = false;
 };

@@ -185,6 +185,7 @@ int main(int argc, char* argv[]) {
     auto* timelineBar =
         new TimelineViewModel(timelineController, siteManager, cameraModel, commands, &app);
     timelineBar->setLayout(tileLayoutModel);
+    timelineBar->setSiteFacts(siteFacts);
     QmlInstance<TimelineViewModel>::set(timelineBar);
 
     engine.loadFromModule("Reeframe", "Main");

@@ -8,6 +8,7 @@
 #include "BackendClient.h"
 #include "CameraModel.h"
 #include "CommandRegistry.h"
+#include "SiteFacts.h"
 #include "SiteManager.h"
 #include "ThemeManager.h"
 #include "TimelineController.h"
@@ -16,7 +17,6 @@
 #include <QJsonObject>
 #include <QTimeZone>
 #include <QPointer>
-#include <QRegularExpression>
 #include <QRestReply>
 #include <QSet>
 #include <QUrl>
@@ -131,6 +131,12 @@ TimelineViewModel::TimelineViewModel(TimelineController* controller, SiteManager
         connect(commands, &CommandRegistry::triggered, this, &TimelineViewModel::onCommand);
     connect(ThemeManager::instance(), &ThemeManager::themeChanged, this,
             &TimelineViewModel::rebuildMarkers);
+    m_jumpPicker = new DateTimePickerModel(this);
+    connect(m_jumpPicker, &DateTimePickerModel::viewChanged, this,
+            &TimelineViewModel::fetchRecordedDays);
+    connect(m_jumpPicker, &DateTimePickerModel::accepted, this, &TimelineViewModel::jumpTo);
+    if (m_sites)
+        connect(m_sites, &SiteManager::activeSiteChanged, this, &TimelineViewModel::syncJumpZone);
     rebuildScale();
     scheduleFetch();
 }
@@ -272,30 +278,19 @@ QString TimelineViewModel::speedLabel(double speed) {
     return QStringLiteral("%1×").arg(speed);
 }
 
-QDateTime TimelineViewModel::parseJump(const QString& text, const QDateTime& now) {
-    const QString s = text.simplified();
-    static const QRegularExpression timeOnly(QStringLiteral("^(\\d{1,2}):(\\d{2})(?::(\\d{2}))?$"));
-    static const QRegularExpression isoDate(
-        QStringLiteral("^(\\d{4})-(\\d{2})-(\\d{2})[ T](\\d{1,2}):(\\d{2})(?::(\\d{2}))?$"));
-    static const QRegularExpression dotDate(
-        QStringLiteral("^(\\d{1,2})\\.(\\d{1,2})\\.(\\d{4})? ?(\\d{1,2}):(\\d{2})(?::(\\d{2}))?$"));
-    const QDateTime local = now.toLocalTime();
-    auto build = [](const QDate& d, int h, int m, int sec) {
-        const QTime t(h, m, sec);
-        return d.isValid() && t.isValid() ? QDateTime(d, t) : QDateTime();
-    };
-    if (const auto m = timeOnly.match(s); m.hasMatch())
-        return build(local.date(), m.captured(1).toInt(), m.captured(2).toInt(),
-                     m.captured(3).toInt());
-    if (const auto m = isoDate.match(s); m.hasMatch())
-        return build(QDate(m.captured(1).toInt(), m.captured(2).toInt(), m.captured(3).toInt()),
-                     m.captured(4).toInt(), m.captured(5).toInt(), m.captured(6).toInt());
-    if (const auto m = dotDate.match(s); m.hasMatch()) {
-        const int year = m.captured(3).isEmpty() ? local.date().year() : m.captured(3).toInt();
-        return build(QDate(year, m.captured(2).toInt(), m.captured(1).toInt()),
-                     m.captured(4).toInt(), m.captured(5).toInt(), m.captured(6).toInt());
+QStringList TimelineViewModel::recordedDaysIn(const QJsonArray& rows) {
+    QStringList days;
+    for (const QJsonValue& row : rows) {
+        if (row["purged_by_retention"].toBool())
+            continue;
+        const bool recorded =
+            row["coverage_seconds"].toDouble() > 0 || !row["session_ranges"].toArray().isEmpty();
+        const QString date = row["date"].toString();
+        if (recorded && !date.isEmpty() && !days.contains(date))
+            days << date;
     }
-    return {};
+    days.sort();
+    return days;
 }
 
 // ---------------------------------------------------------------- state
@@ -599,13 +594,18 @@ void TimelineViewModel::seekToMarker(int index) {
 void TimelineViewModel::requestJump() { setJumpOpen(true); }
 
 void TimelineViewModel::setJumpOpen(bool open) {
-    if (open && !m_jumpError.isEmpty()) {
-        m_jumpError.clear();
-        emit jumpErrorChanged();
-    }
     if (open == m_jumpOpen)
         return;
     m_jumpOpen = open;
+    if (open) {
+        // Opens on the playhead, with nothing later than now.
+        m_daysAsked.clear();
+        syncJumpZone();
+        m_jumpPicker->setLatest(now());
+        m_jumpPicker->setNowForTest(m_nowOverride);
+        m_jumpPicker->reset(live() ? now() : m_playhead);
+        fetchRecordedDays();
+    }
     emit jumpOpenChanged();
 }
 
@@ -622,26 +622,77 @@ void TimelineViewModel::setSpeed(double speed) {
         m_controller->setSpeed(speed);
 }
 
-bool TimelineViewModel::jumpTo(const QString& text) {
-    const QDateTime at = parseJump(text, QDateTime::fromMSecsSinceEpoch(now()));
-    QString error;
-    if (!at.isValid())
-        error = tr("Type a time such as 14:05 or 2026-12-18 14:05");
-    else if (at.toMSecsSinceEpoch() > now())
-        error = tr("That time is still to come");
-    if (error != m_jumpError) {
-        m_jumpError = error;
-        emit jumpErrorChanged();
-    }
-    if (!error.isEmpty())
-        return false;
+void TimelineViewModel::jumpTo(qint64 ms) {
+    ms = std::min(ms, now());
     setJumpOpen(false);
-    const qint64 ms = at.toMSecsSinceEpoch();
     m_following = false;
     const qint64 span = m_end - m_start;
     setWindow(ms - span / 2, ms + span / 2);
     seekToMs(ms, true);
-    return true;
+}
+
+void TimelineViewModel::setSiteFacts(SiteFacts* facts) {
+    m_siteFacts = facts;
+    if (facts)
+        connect(facts, &SiteFacts::factsChanged, this, &TimelineViewModel::syncJumpZone);
+    syncJumpZone();
+}
+
+void TimelineViewModel::syncJumpZone() {
+    const QString site = m_sites ? m_sites->activeSiteId() : QString();
+    m_jumpPicker->setTimeZone(m_siteFacts ? m_siteFacts->timeZone(site) : QString());
+}
+
+// Asked once per grid while the picker is open: one daily-summary call per
+// site for the driven cameras. Days follow each camera's own zone.
+void TimelineViewModel::fetchRecordedDays() {
+    if (!m_jumpOpen)
+        return;
+    const QString range = m_jumpPicker->firstKey() + QLatin1Char('/') + m_jumpPicker->lastKey();
+    const QStringList keys = drivenCameraIds();
+    const QString asked = range + QLatin1Char('|') + keys.join(',');
+    if (asked == m_daysAsked)
+        return;
+    m_daysAsked = asked;
+    const int generation = ++m_daysGeneration;
+    m_jumpPicker->setRecordedDays({});
+    for (const auto& [site, cameras] : camerasBySite(keys)) {
+        BackendClient* client = m_sites ? m_sites->clientForSite(site) : nullptr;
+        if (!client || cameras.isEmpty())
+            continue;
+        // The range's end is not included.
+        const QString to = QDate::fromString(m_jumpPicker->lastKey(), Qt::ISODate)
+                               .addDays(1)
+                               .toString(Qt::ISODate);
+        const QString path = QStringLiteral("/recordings/daily-summary?camera_ids=%1&from=%2&to=%3")
+                                 .arg(cameras.join(','), m_jumpPicker->firstKey(), to);
+        client->get(path, this, [this, generation](QRestReply& reply) {
+            if (generation != m_daysGeneration || !reply.isSuccess())
+                return;
+            const auto doc = reply.readJson();
+            if (!doc || !doc->isArray())
+                return;
+            QStringList days = m_jumpPicker->recordedDays() + recordedDaysIn(doc->array());
+            days.removeDuplicates();
+            days.sort();
+            m_jumpPicker->setRecordedDays(days);
+        });
+    }
+}
+
+QList<std::pair<QString, QStringList>>
+TimelineViewModel::camerasBySite(const QStringList& keys) const {
+    const QString active = m_sites ? m_sites->activeSiteId() : QString();
+    QList<std::pair<QString, QStringList>> out;
+    for (const QString& key : keys) {
+        const QString site = CameraKey::siteOf(key, active);
+        auto it = std::find_if(out.begin(), out.end(),
+                               [&](const auto& p) { return p.first == site; });
+        if (it == out.end())
+            it = out.insert(out.end(), {site, {}});
+        it->second << CameraKey::split(key).cameraId;
+    }
+    return out;
 }
 
 void TimelineViewModel::onCommand(const QString& id) {
@@ -795,14 +846,6 @@ void TimelineViewModel::fetch() {
     // merges them all.
     const QString active = m_sites ? m_sites->activeSiteId() : QString();
     const QStringList keys = drivenCameraIds();
-    QStringList siteOrder;
-    QHash<QString, QStringList> bySite;
-    for (const QString& key : keys) {
-        const QString site = CameraKey::siteOf(key, active);
-        if (!bySite.contains(site))
-            siteOrder << site;
-        bySite[site] << CameraKey::split(key).cameraId;
-    }
     m_fetchedKeys = keys;
     const int generation = ++m_generation;
     const qint64 span = m_end - m_start;
@@ -833,11 +876,12 @@ void TimelineViewModel::fetch() {
     const QString range = QStringLiteral("from=%1&to=%2").arg(
         QString(QUrl::toPercentEncoding(isoUtc(m_fetchFrom))),
         QString(QUrl::toPercentEncoding(isoUtc(m_fetchTo))));
-    for (const QString& site : std::as_const(siteOrder)) {
+    for (const auto& group : camerasBySite(keys)) {
+        const QString site = group.first;
+        const QStringList cameras = group.second;
         BackendClient* client = m_sites ? m_sites->clientForSite(site) : nullptr;
         if (!client)
             continue;
-        const QStringList cameras = bySite.value(site);
         // With every camera of the active site driven, the camera filter is
         // left out so the request stays short on a big site.
         const bool allCameras =
