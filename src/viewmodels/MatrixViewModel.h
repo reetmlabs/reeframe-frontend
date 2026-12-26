@@ -98,7 +98,7 @@ class MatrixViewModel : public QIdentityProxyModel {
     // A camera dropped on empty grid space at (x, y) gets a new tile in the
     // cell there, pushing tiles in the way to the right. A camera already on
     // a tile isn't placed twice. siteId empty means the active site.
-    Q_INVOKABLE void dropOnGrid(const QString& cameraId, qreal x, qreal y, qreal gridWidth,
+    Q_INVOKABLE void dropOnGrid(const QString& cameraId, qreal x, qreal y, qreal columnWidth,
                                 qreal rowHeight, const QString& siteId = {});
     // A camera dropped on a tile replaces the camera the tile showed.
     Q_INVOKABLE void dropOnTile(const QString& tileId, const QString& cameraId,
@@ -111,7 +111,12 @@ class MatrixViewModel : public QIdentityProxyModel {
     Q_INVOKABLE QVariantMap fullScreenParams(const QString& tileId) const;
     // The height of a grid row: cells keep video's 16:9 shape, so a 2 x 2
     // tile is 16:9, unless rows up to lastRow need to be lower to fit.
-    Q_INVOKABLE static qreal rowHeight(qreal gridWidth, qreal gridHeight, int lastRow);
+    Q_INVOKABLE static qreal rowHeight(qreal gridWidth, qreal gridHeight, int lastRow,
+                                       int columns = kColumns, int fixedRows = 0);
+    // A template's cells stay 16:9: narrower than the grid's share when the
+    // rows must fit the height. A custom grid always fills the width.
+    Q_INVOKABLE static qreal columnWidth(qreal gridWidth, qreal rowHeight, int columns,
+                                         int fixedRows);
 
     // The grid has 8 columns.
     static constexpr int kColumns = 8;

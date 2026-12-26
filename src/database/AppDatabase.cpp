@@ -80,6 +80,12 @@ void AppDatabase::createSchema() {
                     camera_id  TEXT NOT NULL DEFAULT '',
                     PRIMARY KEY (profile_id, tile_id)
                 ))");
+        exec(R"(CREATE TABLE IF NOT EXISTS tile_profile_state (
+                    profile_id   TEXT PRIMARY KEY REFERENCES tile_profiles(id) ON DELETE CASCADE,
+                    grid_columns INTEGER NOT NULL DEFAULT 8,
+                    template     TEXT NOT NULL DEFAULT 'custom',
+                    saved_layout TEXT NOT NULL DEFAULT ''
+                ))");
         exec(R"(CREATE TABLE IF NOT EXISTS profile_site_assignments (
                     profile_id TEXT NOT NULL REFERENCES tile_profiles(id) ON DELETE CASCADE,
                     site_id    TEXT NOT NULL,
@@ -369,5 +375,49 @@ void AppDatabase::insertProfileSiteAssignment(const QString& profileId, const QS
     q.prepare("INSERT OR IGNORE INTO profile_site_assignments (profile_id, site_id) VALUES (?, ?)");
     q.addBindValue(profileId);
     q.addBindValue(siteId);
+    q.exec();
+}
+
+QStringList AppDatabase::profileSiteAssignments(const QString& profileId) const {
+    QSqlQuery q(m_db);
+    q.prepare("SELECT site_id FROM profile_site_assignments WHERE profile_id = ? ORDER BY site_id");
+    q.addBindValue(profileId);
+    q.exec();
+    QStringList sites;
+    while (q.next())
+        sites << q.value(0).toString();
+    return sites;
+}
+
+void AppDatabase::deleteProfileSiteAssignments(const QString& profileId) {
+    QSqlQuery q(m_db);
+    q.prepare("DELETE FROM profile_site_assignments WHERE profile_id = ?");
+    q.addBindValue(profileId);
+    q.exec();
+}
+
+TileProfileState AppDatabase::loadTileProfileState(const QString& profileId) const {
+    QSqlQuery q(m_db);
+    q.prepare("SELECT grid_columns, template, saved_layout FROM tile_profile_state "
+              "WHERE profile_id = ?");
+    q.addBindValue(profileId);
+    q.exec();
+    TileProfileState state;
+    if (q.next()) {
+        state.columns = q.value(0).toInt();
+        state.templateId = q.value(1).toString();
+        state.savedLayout = q.value(2).toString();
+    }
+    return state;
+}
+
+void AppDatabase::saveTileProfileState(const QString& profileId, const TileProfileState& state) {
+    QSqlQuery q(m_db);
+    q.prepare("INSERT OR REPLACE INTO tile_profile_state "
+              "(profile_id, grid_columns, template, saved_layout) VALUES (?, ?, ?, ?)");
+    q.addBindValue(profileId);
+    q.addBindValue(state.columns);
+    q.addBindValue(state.templateId);
+    q.addBindValue(state.savedLayout);
     q.exec();
 }

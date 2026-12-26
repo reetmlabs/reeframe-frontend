@@ -49,6 +49,14 @@ struct TileCameraBindingRecord {
     QString cameraId;
 };
 
+// How a profile's grid is laid out, and its layout at the last Save
+// (TileLayoutModel's JSON). An empty savedLayout means never saved.
+struct TileProfileState {
+    int columns = 8;
+    QString templateId = QStringLiteral("custom");
+    QString savedLayout;
+};
+
 class AppDatabase : public QObject {
     Q_OBJECT
   public:
@@ -99,6 +107,12 @@ class AppDatabase : public QObject {
 
     // - Profile–site assignments -
     void insertProfileSiteAssignment(const QString& profileId, const QString& siteId);
+    QStringList profileSiteAssignments(const QString& profileId) const;
+    void deleteProfileSiteAssignments(const QString& profileId);
+
+    // - Profile grid and saved layout -
+    TileProfileState loadTileProfileState(const QString& profileId) const;
+    void saveTileProfileState(const QString& profileId, const TileProfileState& state);
 
     QString preference(const QString& key, const QString& defaultValue = {}) const;
     void setPreference(const QString& key, const QString& value);

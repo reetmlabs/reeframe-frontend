@@ -49,6 +49,19 @@ class TestMatrixViewModel : public QObject {
         QCOMPARE(MatrixViewModel::rowHeight(1280, 720, -1), 90.0);
     }
 
+    void templateCellsStaySixteenByNine() {
+        // 3 x 3 in 1280 x 600: rows fit the height and the columns narrow.
+        const qreal row = MatrixViewModel::rowHeight(1280, 600, 0, 3, 3);
+        QCOMPARE(row, 200.0);
+        QCOMPARE(MatrixViewModel::columnWidth(1280, row, 3, 3), 200.0 * 16 / 9);
+        // A wide enough height: the width decides and the cells fill it.
+        const qreal wide = MatrixViewModel::rowHeight(1280, 1000, 0, 2, 2);
+        QCOMPARE(wide, 360.0);
+        QCOMPARE(MatrixViewModel::columnWidth(1280, wide, 2, 2), 640.0);
+        // A custom grid always fills the width.
+        QCOMPARE(MatrixViewModel::columnWidth(1280, 72, 8, 0), 160.0);
+    }
+
     void initTestCase() {
         m_db = new AppDatabase(this);
         m_coordinators = new CoordinatorManager(m_db, this);
@@ -107,7 +120,7 @@ class TestMatrixViewModel : public QObject {
     }
 
     void droppingOnTheGridPlacesTheCameraInThatCell() {
-        m_vm->dropOnGrid(QStringLiteral("cam-yard"), 800 * 3 / 8.0, 170 * 1.2, 800, 170);
+        m_vm->dropOnGrid(QStringLiteral("cam-yard"), 800 * 3 / 8.0, 170 * 1.2, 100, 170);
         QCOMPARE(m_vm->rowCount(), 1);
         const QModelIndex tile = m_vm->index(0, 0);
         QCOMPARE(tile.data(TileLayoutModel::TileColRole).toInt(), 3);
@@ -115,7 +128,7 @@ class TestMatrixViewModel : public QObject {
         QCOMPARE(tile.data(TileLayoutModel::TileCameraIdRole).toString(), QStringLiteral("cam-yard"));
         QCOMPARE(m_vm->requests, QStringList{QStringLiteral("start cam-yard")});
 
-        m_vm->dropOnGrid(QStringLiteral("cam-yard"), 0, 0, 800, 170);
+        m_vm->dropOnGrid(QStringLiteral("cam-yard"), 0, 0, 100, 170);
         QCOMPARE(m_vm->rowCount(), 1);
     }
 
@@ -222,8 +235,8 @@ class TestMatrixViewModel : public QObject {
         directory.insertTestCamera("other-site", "Depot East", "cam-front", "Depot Front Door");
         m_vm->setSiteCameras(&directory);
         m_vm->requests.clear();
-        m_vm->dropOnGrid("cam-front", 0, 0, 800, 100);
-        m_vm->dropOnGrid("cam-front", 400, 0, 800, 100, "other-site");
+        m_vm->dropOnGrid("cam-front", 0, 0, 100, 100);
+        m_vm->dropOnGrid("cam-front", 400, 0, 100, 100, "other-site");
         // The same camera id on two sites is two tiles, two streams.
         QCOMPARE(m_vm->requests,
                  (QStringList{"start cam-front", "start other-site/cam-front"}));
@@ -249,7 +262,7 @@ class TestMatrixViewModel : public QObject {
         SiteCameraDirectory directory(m_sites);
         directory.insertTestCamera("other-site", "Depot East", "cam-front", "Depot Front Door");
         m_vm->setSiteCameras(&directory);
-        m_vm->dropOnGrid("cam-front", 0, 0, 800, 100);
+        m_vm->dropOnGrid("cam-front", 0, 0, 100, 100);
         const auto shown = [this](int row) {
             return m_vm->index(row, 0).data(MatrixViewModel::ShowSiteBadgeRole).toBool();
         };
@@ -258,7 +271,7 @@ class TestMatrixViewModel : public QObject {
         m_vm->setSiteBadgeMode("always");
         QCOMPARE(shown(0), true);
         m_vm->setSiteBadgeMode("auto");
-        m_vm->dropOnGrid("cam-front", 400, 0, 800, 100, "other-site");
+        m_vm->dropOnGrid("cam-front", 400, 0, 100, 100, "other-site");
         QCOMPARE(shown(0), true);
         QCOMPARE(shown(1), true);
         const auto spoken = [this](int row) {
@@ -278,14 +291,14 @@ class TestMatrixViewModel : public QObject {
         MultiSiteViewModel multiSite(m_sites, m_coordinators);
         multiSite.followLayout(m_layout);
         m_vm->setMultiSite(&multiSite);
-        m_vm->dropOnGrid("cam-front", 0, 0, 800, 100);
-        m_vm->dropOnGrid("cam-a", 200, 0, 800, 100, "site-two");
+        m_vm->dropOnGrid("cam-front", 0, 0, 100, 100);
+        m_vm->dropOnGrid("cam-a", 200, 0, 100, 100, "site-two");
         QCOMPARE(m_vm->rowCount(), 2);
         // Two sites that don't report Pro run under the testing label.
         QVERIFY(multiSite.gridLabelVisible());
         QVERIFY(multiSite.noticeText().isEmpty());
 
-        m_vm->dropOnGrid("cam-b", 400, 0, 800, 100, "site-three");
+        m_vm->dropOnGrid("cam-b", 400, 0, 100, 100, "site-three");
         QCOMPARE(m_vm->rowCount(), 2);
         QVERIFY(multiSite.noticeText().contains("Reeframe Pro"));
         // Replacing a camera with one of a site already shown is fine.

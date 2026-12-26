@@ -654,6 +654,7 @@ reeframe_add_unit_test(tst_SiteCameraDirectory
 reeframe_add_unit_test(tst_LayoutSitesViewModel
     tests/cpp/FakeBackendServer.cpp tests/cpp/FakeBackendStore.cpp)
 reeframe_add_unit_test(tst_DateTimePicker)
+reeframe_add_unit_test(tst_TileLayoutModel)
 
 # Screenshot comparison of key screens in dark and light, see
 # tests/screenshots/README.md. Test-only, never installed.

@@ -245,9 +245,10 @@ bool MatrixViewModel::allowsDrop(const QString& siteId, const QString& replacedT
     return m_multiSite->tryGrid(next);
 }
 
-void MatrixViewModel::dropOnGrid(const QString& cameraId, qreal x, qreal y, qreal gridWidth,
+void MatrixViewModel::dropOnGrid(const QString& cameraId, qreal x, qreal y, qreal columnWidth,
                                  qreal rowHeight, const QString& siteId) {
-    if (!m_tileLayout || cameraId.isEmpty())
+    // A template has a tile in every cell: drops land on tiles.
+    if (!m_tileLayout || cameraId.isEmpty() || m_tileLayout->rows() > 0)
         return;
     const QString site = siteId.isEmpty() ? m_tileLayout->activeSiteId() : siteId;
     if (m_tileLayout->hasCameraAssigned(cameraId, site) || !allowsDrop(site, {}))
@@ -255,8 +256,9 @@ void MatrixViewModel::dropOnGrid(const QString& cameraId, qreal x, qreal y, qrea
     const QString tileId = m_tileLayout->addTile();
     if (tileId.isEmpty())
         return;
-    const int col = gridWidth > 0
-                        ? std::clamp(int(std::lround(x / (gridWidth / kColumns))), 0, kColumns - 1)
+    const int columns = m_tileLayout->columns();
+    const int col = columnWidth > 0
+                        ? std::clamp(int(std::lround(x / columnWidth)), 0, columns - 1)
                         : 0;
     const int row = rowHeight > 0 ? std::max(0, int(std::lround(y / rowHeight))) : 0;
     m_tileLayout->moveTileWithPush(tileId, col, row);
@@ -533,7 +535,14 @@ void MatrixViewModel::onTilesChanged(const QModelIndex& topLeft, const QModelInd
     }
 }
 
-qreal MatrixViewModel::rowHeight(qreal gridWidth, qreal gridHeight, int lastRow) {
-    const qreal cell = gridWidth / kColumns * 9 / 16;
-    return std::min(cell, gridHeight / std::max(1, lastRow + 1));
+qreal MatrixViewModel::rowHeight(qreal gridWidth, qreal gridHeight, int lastRow, int columns,
+                                 int fixedRows) {
+    const qreal cell = gridWidth / std::max(1, columns) * 9 / 16;
+    const int rows = fixedRows > 0 ? fixedRows : std::max(1, lastRow + 1);
+    return std::min(cell, gridHeight / rows);
+}
+
+qreal MatrixViewModel::columnWidth(qreal gridWidth, qreal rowHeight, int columns, int fixedRows) {
+    const qreal share = gridWidth / std::max(1, columns);
+    return fixedRows > 0 ? std::min(share, rowHeight * 16 / 9) : share;
 }
