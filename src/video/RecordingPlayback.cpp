@@ -48,7 +48,7 @@ void RecordingPlayback::setRecordings(RecordingModel* recordings) {
 
 RecordingModel* RecordingPlayback::recordings() {
     if (!m_recordings)
-        setRecordings(QmlInstance<RecordingModel>::get());
+        setRecordings(QmlInstance<RecordingModel>::find());
     return m_recordings;
 }
 

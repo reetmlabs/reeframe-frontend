@@ -303,6 +303,8 @@ qt_add_qml_module(reeframe-fe-core
         src/viewmodels/ToastHub.h
         src/viewmodels/LiveLayoutViewModel.h
         src/viewmodels/LiveLayoutViewModel.cpp
+        src/viewmodels/TileActions.h
+        src/viewmodels/TileActions.cpp
         src/viewmodels/SettingsViewModel.h
         src/viewmodels/SettingsViewModel.cpp
         src/viewmodels/ShellViewModel.h
@@ -679,6 +681,7 @@ reeframe_add_unit_test(tst_LayoutSitesViewModel
 reeframe_add_unit_test(tst_DateTimePicker)
 reeframe_add_unit_test(tst_TileLayoutModel)
 reeframe_add_unit_test(tst_LiveLayoutViewModel)
+reeframe_add_unit_test(tst_TileActions)
 
 # Screenshot comparison of key screens in dark and light, see
 # tests/screenshots/README.md. Test-only, never installed.

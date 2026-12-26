@@ -18,6 +18,8 @@ template <typename T> class QmlInstance {
         Q_ASSERT_X(s_instance, "QmlInstance", "set the instance before QML uses it");
         return s_instance;
     }
+    // The instance, or null where none was set (unit tests of one class).
+    static T* find() { return s_instance; }
 
   private:
     static inline T* s_instance = nullptr;

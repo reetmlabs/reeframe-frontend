@@ -37,6 +37,12 @@ Item {
     // should be requested again.
     signal liveStreamStalled()
     signal closeRequested(string cameraId)
+    // The hover row's other actions and the tile's menu; the matrix acts on them.
+    signal snapshotRequested()
+    signal recordRequested()
+    signal replayRequested()
+    signal activated()
+    signal menuRequested(Item anchor, real x, real y)
 
     property string connectionState: "idle"
     property string thumbnailUrl: ThumbnailCache.hasThumbnail(root.cameraId)
@@ -386,13 +392,34 @@ Item {
                 onClicked: root.openFullScreen(root.cameraId)
             }
             TileActionButton {
+                objectName: "snapshotButton"
+                visible: !tileState.compact && root.cameraId.length > 0
+                text: qsTr("Snapshot")
+                iconName: "camera"
+                onClicked: root.snapshotRequested()
+            }
+            TileActionButton {
                 objectName: "recordButton"
                 visible: !tileState.compact && root.cameraId.length > 0
                 text: root.isRecording ? qsTr("Stop recording") : qsTr("Start recording")
                 iconName: root.isRecording ? "player-stop" : "player-record"
                 active: root.isRecording
-                onClicked: root.isRecording ? CameraModel.stopRecording(root.cameraId)
-                                            : CameraModel.startRecording(root.cameraId)
+                onClicked: root.recordRequested()
+            }
+            TileActionButton {
+                objectName: "replayButton"
+                visible: !tileState.compact && root.cameraId.length > 0
+                text: qsTr("Replay last 30 seconds")
+                iconName: "rewind-backward-30"
+                onClicked: root.replayRequested()
+            }
+            TileActionButton {
+                id: moreButton
+                objectName: "tileMoreButton"
+                visible: root.cameraId.length > 0
+                text: qsTr("More actions")
+                iconName: "dots"
+                onClicked: root.menuRequested(moreButton, 0, moreButton.height)
             }
             TileActionButton {
                 objectName: "closeButton"
@@ -433,8 +460,17 @@ Item {
         }
     }
 
-    /* ----- Double-click → full-screen ----- */
+    /* ----- Click makes it the current tile; double-click enlarges;
+       right-click opens its menu ----- */
     TapHandler {
+        onTapped: root.activated()
         onDoubleTapped: root.openFullScreen(root.cameraId)
+    }
+    TapHandler {
+        acceptedButtons: Qt.RightButton
+        onTapped: (eventPoint) => {
+            root.activated()
+            root.menuRequested(root, eventPoint.position.x, eventPoint.position.y)
+        }
     }
 }

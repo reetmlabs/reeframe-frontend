@@ -27,6 +27,8 @@ class LiveVideoSink : public IVideoSink {
     void close() override;
     // True from the first frame after an open until the stream fails or closes.
     bool connected() const override { return m_showing; }
+    // The frame on screen, for a snapshot; invalid before the first frame.
+    QVideoFrame lastFrame() const { return m_videoSink ? m_videoSink->videoFrame() : QVideoFrame{}; }
     Q_INVOKABLE void setVideoOutput(QObject* videoSink) override;
 
     int stallTimeoutMs() const { return m_stallTimeoutMs; }

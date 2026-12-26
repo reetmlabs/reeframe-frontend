@@ -40,3 +40,19 @@ def test_save_as_makes_a_new_profile_and_keys_load_profiles(signed_in):
     app.wait_until(lambda: "Showing" in
                    app.find("list item", "Default", within=profiles).description,
                    message="Default loaded")
+
+
+def test_a_tiles_menu_and_hover_row_act_on_that_tile(signed_in, backend):
+    app = signed_in
+    tile = put_on_matrix(app, "Front Door")
+    tile.hover()
+    for name in ("Enlarge", "Snapshot", "Replay last 30 seconds", "More actions"):
+        app.find("push button", name, within=tile)
+    # Front Door records in the fake backend.
+    app.find("push button", "Stop recording", within=tile)
+
+    tile.click(button=3)
+    app.find("menu item", "Show in Search")
+    assert not app.find("menu item", "Camera settings…").enabled
+    app.find("menu item", "Remove from layout").click()
+    app.wait_gone("panel", "Front Door")

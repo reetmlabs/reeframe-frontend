@@ -326,8 +326,16 @@ Item {
                     timeZone: tile.tileTimeZone
                     accessibleName: tile.tileAccessibleName
                     onLiveStreamStalled: tiles.restartStream(tile.tileId)
-                    onOpenFullScreen: root.requestFullScreen(tiles.fullScreenParams(tile.tileId))
-                    onCloseRequested: tiles.closeTile(tile.tileId)
+                    onOpenFullScreen: tileActions.enlarge(tile.tileId)
+                    onCloseRequested: tileActions.remove(tile.tileId)
+                    onSnapshotRequested: tileActions.snapshot(tile.tileId)
+                    onRecordRequested: tileActions.toggleRecording(tile.tileId)
+                    onReplayRequested: tileActions.replay(tile.tileId)
+                    onActivated: tileActions.currentTileId = tile.tileId
+                    onMenuRequested: (anchor, x, y) => {
+                        tileActions.currentTileId = tile.tileId
+                        tileMenu.popup(anchor, x, y)
+                    }
                 }
 
                 /* Selection highlight. Same "separate layer above
@@ -558,5 +566,47 @@ Item {
             border.color: TileLayoutModel.hasCameraAssigned(DragSession.cameraId, DragSession.siteId)
                 ? Theme.error : Theme.accent
         }
+    }
+
+    /* ----- What a tile's actions and the tile keys do ----- */
+    TileActions {
+        id: tileActions
+        tiles: tiles
+        onFullScreenRequested: (params) => root.requestFullScreen(params)
+    }
+
+    /* ----- The tile menu: one for every tile, on the current one ----- */
+    UiMenu {
+        id: tileMenu
+        objectName: "tileMenu"
+
+        CommandMenuItem { commandId: "tile.enlarge" }
+        CommandMenuItem { commandId: "tile.snapshot" }
+        UiMenuItem {
+            text: tileActions.currentRecording ? qsTr("Stop recording") : qsTr("Start recording")
+            iconName: tileActions.currentRecording ? "player-stop" : "player-record"
+            shortcut: "R"
+            onTriggered: tileActions.toggleRecording(tileActions.currentTileId)
+        }
+        UiMenuItem {
+            text: qsTr("Replay last 30 seconds")
+            iconName: "rewind-backward-30"
+            onTriggered: tileActions.replay(tileActions.currentTileId)
+        }
+        CommandMenuItem { commandId: "tile.live" }
+        UiMenuItem {
+            text: qsTr("Show in Search")
+            iconName: "search"
+            enabled: false
+            disabledReason: qsTr("Search comes in a later version")
+        }
+        UiMenuSeparator {}
+        UiMenuItem {
+            text: qsTr("Camera settings…")
+            iconName: "settings"
+            enabled: false
+            disabledReason: qsTr("Camera settings come in a later version")
+        }
+        CommandMenuItem { commandId: "tile.remove"; danger: true }
     }
 }
