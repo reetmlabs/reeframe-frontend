@@ -47,6 +47,8 @@ find_package(Qt6 6.8 REQUIRED COMPONENTS
 )
 qt_standard_project_setup(REQUIRES 6.8)
 
+include(cmake/QtFFmpeg.cmake)
+
 # With REEFRAME_BUNDLE_QT, `cmake --install` also copies the Qt libraries,
 # plugins and QML modules the app uses next to it (see packaging/deb).
 option(REEFRAME_BUNDLE_QT "Install the Qt runtime next to the app" OFF)
@@ -312,6 +314,7 @@ target_link_libraries(reeframe-fe-core PUBLIC
     Qt6::Sql
     Qt6::Svg
     Qt6::Widgets
+    QtFFmpeg::libs
 )
 
 # -- Tabler icon SVGs -- (consumed by TblIcon.qml, part of the qml module)

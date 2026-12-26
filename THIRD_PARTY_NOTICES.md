@@ -17,9 +17,12 @@ a build of Reeframe must comply with the LGPLv3: ship the Qt license texts,
 keep the dynamic linking, and allow users to replace the Qt libraries with a
 compatible version. See https://www.qt.io/licensing.
 
-Qt Multimedia plays streams through its FFmpeg backend. The FFmpeg libraries
-shipped with Qt are licensed under the LGPL v2.1 or later. See
-https://ffmpeg.org/legal.html.
+Qt Multimedia plays streams through its FFmpeg backend, and live tiles decode
+restreams with the same FFmpeg libraries (libavformat, libavcodec, libavutil,
+libswscale), linked dynamically. The FFmpeg libraries shipped with Qt are
+licensed under the LGPL v2.1 or later. See https://ffmpeg.org/legal.html.
+The build uses the headers of FFmpeg n7.1, the release Qt builds from; they
+are downloaded at configure time and are not part of this repository.
 
 Qt is not included in this repository.
 

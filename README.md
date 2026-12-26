@@ -57,6 +57,12 @@ cmake --build build -j
 ./build/reeframe-fe
 ```
 
+Live tiles decode video with the FFmpeg libraries that Qt Multimedia ships.
+Qt does not ship their headers, so the first configure downloads the FFmpeg
+release Qt builds from (pinned by checksum in `cmake/QtFFmpeg.cmake`) into
+the build folder. To configure offline, pass that tarball with
+`-DREEFRAME_FFMPEG_TARBALL=<path>`.
+
 ## Running the tests
 
 The tests use Qt Quick Test and run without a display:
