@@ -57,10 +57,9 @@ TestCase {
         tryCompare(listRow, "visible", false);
         verify(PendingDeletes.isPending(id));
 
-        // Undo via the same global toast the "Undo" click uses.
-        const toast = findChild(appUnderTest, "globalToast");
-        verify(toast !== null, "global toast not found");
-        toast.actionTriggered([id]);
+        // Undo via the toast's own button.
+        compare(Toasts.count, 1);
+        Toasts.activate(Toasts.data(Toasts.index(0, 0), Qt.UserRole + 1));
 
         tryCompare(listRow, "visible", true);
         verify(!PendingDeletes.isPending(id));

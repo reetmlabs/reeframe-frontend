@@ -155,6 +155,7 @@ qt_add_qml_module(reeframe-fe-core
         qml/shell/SettingsWindow.qml
         qml/shell/SettingsRow.qml
         qml/shell/ShortcutSheet.qml
+        qml/shell/ToastStack.qml
         qml/areas/LiveArea.qml
         qml/areas/AutomationArea.qml
         qml/areas/SitesArea.qml
@@ -325,6 +326,7 @@ qt_add_qml_module(reeframe-fe-core
         src/viewmodels/TimeRangePickerModel.h
         src/viewmodels/TimeRangePickerModel.cpp
         src/viewmodels/ToastHub.h
+        src/viewmodels/ToastHub.cpp
         src/viewmodels/LiveLayoutViewModel.h
         src/viewmodels/LiveLayoutViewModel.cpp
         src/viewmodels/TileActions.h

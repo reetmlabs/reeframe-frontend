@@ -231,31 +231,29 @@ Item {
         }
     }
 
-    /* ----- Global undo-delete toast -----
-       Backs PendingDeletes.qml (see that file for why a global singleton is
-       needed instead of the local PendingDeleteQueue + Toast pair CameraPanel
-       still uses): a page-local Toast would be destroyed by App.qml's own
-       StackView before a deferred delete could show anything. */
-    Toast {
-        id: globalToast
-        objectName: "globalToast"
+    /* ----- Toasts -----
+       Bottom right above the status bar. PendingDeletes (see that file)
+       asks for its Undo toast here, since a page-local one would be
+       destroyed by App.qml's own StackView before a deferred delete could
+       show anything. */
+    ToastStack {
+        objectName: "toastStack"
+        // Left of an open inspector, so its Save button stays reachable.
+        anchors { right: parent.right; bottom: statusBar.top; margins: Theme.spaceM }
+        anchors.rightMargin: Theme.spaceM + (root.currentAreaItem && root.currentAreaItem.inspectorShown
+                                             ? Theme.inspectorWidth : 0)
         z: 1500
-    }
-
-    Connections {
-        target: Toasts
-        function onToast(message) { globalToast.show(message, 3000) }
     }
 
     Connections {
         target: PendingDeletes
         function onToastRequested(message, ids, durationMs) {
-            globalToast.showWithAction(message, "Undo", ids, durationMs)
+            Toasts.showWithAction(message, qsTr("Undo"), ids, durationMs)
         }
     }
 
     Connections {
-        target: globalToast
+        target: Toasts
         function onActionTriggered(ids) {
             for (const id of ids)
                 PendingDeletes.cancel(id)
@@ -269,7 +267,7 @@ Item {
         target: PipelineModel
         function onDeletePipelineFailed(id, message) {
             PendingDeletes.clearFailed(id)
-            globalToast.show(qsTr("Couldn't delete pipeline: %1").arg(message), 5000)
+            Toasts.showError(qsTr("Couldn't delete pipeline: %1").arg(message))
         }
     }
 
@@ -279,7 +277,7 @@ Item {
         target: SourceModel
         function onDeleteSourceFailed(id, message) {
             PendingDeletes.clearFailed(id)
-            globalToast.show(qsTr("Couldn't delete source: %1").arg(message), 5000)
+            Toasts.showError(qsTr("Couldn't delete source: %1").arg(message))
         }
     }
 
@@ -287,7 +285,7 @@ Item {
         target: DestinationModel
         function onDeleteDestinationFailed(id, message) {
             PendingDeletes.clearFailed(id)
-            globalToast.show(qsTr("Couldn't delete destination: %1").arg(message), 5000)
+            Toasts.showError(qsTr("Couldn't delete destination: %1").arg(message))
         }
     }
 
