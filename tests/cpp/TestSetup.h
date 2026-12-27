@@ -33,6 +33,7 @@ class TileLayoutModel;
 class OverlayPrefs;
 class AppPrefs;
 class PreferencesModel;
+class UsersViewModel;
 class SourceModel;
 class DestinationModel;
 class PipelineModel;
@@ -95,6 +96,7 @@ class TestSetup : public QObject {
     SearchViewModel* m_search = nullptr;
     AppPrefs* m_appPrefs = nullptr;
     PreferencesModel* m_preferences = nullptr;
+    UsersViewModel* m_users = nullptr;
     class ToastHub* m_toasts = nullptr;
     class LiveLayoutViewModel* m_liveLayout = nullptr;
     SitesViewModel* m_sitesView = nullptr;

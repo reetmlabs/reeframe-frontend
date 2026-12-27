@@ -88,11 +88,7 @@ Item {
         }
         AreaSlot {
             areaId: "users"
-            sourceComponent: PlaceholderArea {
-                iconName: "users"
-                title: qsTr("Users and roles")
-                message: qsTr("Who can sign in and what they may do.")
-            }
+            sourceComponent: UsersArea { objectName: "usersArea" }
         }
         AreaSlot {
             areaId: "audit"

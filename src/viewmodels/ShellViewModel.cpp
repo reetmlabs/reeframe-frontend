@@ -158,6 +158,11 @@ void ShellViewModel::setCurrentArea(const QString& area) {
     if (m_db)
         m_db->setPreference(kAreaKey, area);
     updateScopes();
+    // The list commands are shared by the setup areas: each new area starts
+    // from enabled, and an area that limits them does so when it opens.
+    if (m_commands)
+        for (const char* id : {"item.add", "item.delete", "item.rename", "item.open"})
+            m_commands->setEnabled(QLatin1String(id), true);
     emit currentAreaChanged();
 }
 

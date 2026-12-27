@@ -54,6 +54,7 @@ Popup {
                 font.weight: Font.DemiBold
                 color: Theme.textPrimary
                 Accessible.role: Accessible.Heading
+                Accessible.name: text
             }
             UiButton {
                 objectName: "dialogClose"

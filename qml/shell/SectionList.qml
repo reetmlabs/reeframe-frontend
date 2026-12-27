@@ -13,7 +13,8 @@ Item {
 
     property string area: ""
     property string title: ""
-    // [{ sectionId, title, icon, count }]; count < 0 hides it.
+    // [{ sectionId, title, icon, count }]; count < 0 hides it. An entry
+    // with heading: true is a group caption, such as Directory.
     property var sections: []
     readonly property string current: Shell.sections[root.area] || (root.sections.length > 0 ? root.sections[0].sectionId : "")
 
@@ -43,14 +44,16 @@ Item {
                 id: row
                 required property var modelData
                 readonly property bool selected: root.current === row.modelData.sectionId
+                readonly property bool caption: row.modelData.heading === true
                 width: parent.width
-                height: Theme.rowHeight
+                height: caption ? Theme.rowHeight + Theme.spaceM : Theme.rowHeight
+                enabled: !caption
                 text: row.modelData.title
                 hoverEnabled: true
                 focusPolicy: Qt.TabFocus
                 objectName: "section_" + row.modelData.sectionId
 
-                Accessible.role: Accessible.ListItem
+                Accessible.role: row.caption ? Accessible.Heading : Accessible.ListItem
                 Accessible.name: row.text
                 Accessible.selected: row.selected
 
@@ -58,20 +61,32 @@ Item {
 
                 background: Rectangle {
                     radius: Theme.radiusS
-                    color: row.selected ? Theme.bgSelected : row.hovered ? Theme.bgHover : "transparent"
+                    color: row.caption ? "transparent" : row.selected ? Theme.bgSelected : row.hovered ? Theme.bgHover : "transparent"
                     border.width: row.visualFocus ? 2 : 0
                     border.color: Theme.focus
                 }
 
                 contentItem: Item {
+                    Text {
+                        visible: row.caption
+                        anchors { left: parent.left; leftMargin: Theme.spaceXs; bottom: parent.bottom; bottomMargin: Theme.spaceXs }
+                        text: row.text
+                        font.pixelSize: Theme.fontXs
+                        font.weight: Font.DemiBold
+                        font.capitalization: Font.AllUppercase
+                        font.letterSpacing: 0.6
+                        color: Theme.textSecondary
+                    }
                     TblIcon {
                         id: rowIcon
+                        visible: !row.caption
                         anchors { left: parent.left; leftMargin: Theme.spaceS; verticalCenter: parent.verticalCenter }
                         source: "qrc:/tb/" + row.modelData.icon + ".svg"
                         size: Theme.iconS
                         color: row.selected ? Theme.accent : Theme.textSecondary
                     }
                     Text {
+                        visible: !row.caption
                         anchors { left: rowIcon.right; leftMargin: Theme.spaceS; right: countText.left; verticalCenter: parent.verticalCenter }
                         text: row.text
                         font.pixelSize: Theme.fontM
@@ -81,7 +96,7 @@ Item {
                     Text {
                         id: countText
                         anchors { right: parent.right; rightMargin: Theme.spaceS; verticalCenter: parent.verticalCenter }
-                        visible: row.modelData.count >= 0
+                        visible: !row.caption && row.modelData.count >= 0
                         text: row.modelData.count
                         font.pixelSize: Theme.fontXs
                         font.features: { "tnum": 1 }

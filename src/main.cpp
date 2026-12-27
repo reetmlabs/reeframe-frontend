@@ -30,6 +30,7 @@ Q_IMPORT_QML_PLUGIN(ReeframePlugin)
 #include "OverlayPrefs.h"
 #include "AppPrefs.h"
 #include "PreferencesModel.h"
+#include "UsersViewModel.h"
 #include "PipelineGraphModel.h"
 #include "PipelineModel.h"
 #include "RecordingModel.h"
@@ -194,6 +195,9 @@ int main(int argc, char* argv[]) {
     auto* preferences = new PreferencesModel(appPrefs, overlayPrefs, siteManager, commands, &app);
     QObject::connect(preferences, &PreferencesModel::toast, toasts, &ToastHub::show);
     QmlInstance<PreferencesModel>::set(preferences);
+    auto* users = new UsersViewModel(siteManager, shell, commands, &app);
+    QObject::connect(users, &UsersViewModel::toast, toasts, &ToastHub::show);
+    QmlInstance<UsersViewModel>::set(users);
     QmlInstance<LiveLayoutViewModel>::set(
         new LiveLayoutViewModel(tileLayoutModel, commands, toasts, &app));
     QmlInstance<SitesViewModel>::set(new SitesViewModel(siteManager, coordinatorManager, &app));

@@ -22,6 +22,7 @@
 #include "OverlayPrefs.h"
 #include "AppPrefs.h"
 #include "PreferencesModel.h"
+#include "UsersViewModel.h"
 #include "PipelineGraphModel.h"
 #include "PipelineModel.h"
 #include "RecordingModel.h"
@@ -113,6 +114,7 @@ void TestSetup::qmlEngineAvailable(QQmlEngine* engine) {
         addDefaultCommands(m_commands);
         QCoreApplication::instance()->installEventFilter(new KeyRouter(m_commands, this));
         m_shell = new ShellViewModel(m_db, m_commands, this);
+        QmlInstance<ShellViewModel>::set(m_shell);
         m_timeline = new TimelineController(this);
         m_timelineBar = new TimelineViewModel(m_timeline, m_siteManager, m_cameraModel, m_commands, this);
         m_timelineBar->setLayout(m_tileLayoutModel);
@@ -129,6 +131,8 @@ void TestSetup::qmlEngineAvailable(QQmlEngine* engine) {
         m_appPrefs = new AppPrefs(m_db, ThemeManager::instance(), this);
         m_preferences = new PreferencesModel(m_appPrefs, m_overlayPrefs, m_siteManager, m_commands, this);
         QObject::connect(m_preferences, &PreferencesModel::toast, m_toasts, &ToastHub::show);
+        m_users = new UsersViewModel(m_siteManager, m_shell, m_commands, this);
+        QObject::connect(m_users, &UsersViewModel::toast, m_toasts, &ToastHub::show);
         m_liveLayout = new LiveLayoutViewModel(m_tileLayoutModel, m_commands, m_toasts, this);
         m_sitesView = new SitesViewModel(m_siteManager, m_coordinatorManager, this);
         m_connection = new ConnectionViewModel(m_db, m_siteManager, m_coordinatorManager, this);
@@ -161,6 +165,7 @@ void TestSetup::qmlEngineAvailable(QQmlEngine* engine) {
     QmlInstance<SearchViewModel>::set(m_search);
     QmlInstance<AppPrefs>::set(m_appPrefs);
     QmlInstance<PreferencesModel>::set(m_preferences);
+    QmlInstance<UsersViewModel>::set(m_users);
     QmlInstance<ToastHub>::set(m_toasts);
     QmlInstance<LiveLayoutViewModel>::set(m_liveLayout);
     QmlInstance<SitesViewModel>::set(m_sitesView);

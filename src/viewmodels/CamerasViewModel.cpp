@@ -141,6 +141,8 @@ CamerasViewModel::CamerasViewModel(CameraModel* cameras, SiteManager* sites,
         connect(sites, &SiteManager::activeSiteChanged, this, &CamerasViewModel::watchClient);
     if (commands)
         connect(commands, &CommandRegistry::triggered, this, &CamerasViewModel::onCommand);
+    if (auto* shell = QmlInstance<ShellViewModel>::find())
+        connect(shell, &ShellViewModel::currentAreaChanged, this, &CamerasViewModel::updateCommands);
     watchClient();
 }
 
@@ -304,7 +306,8 @@ void CamerasViewModel::setAddDialogOpen(bool open) {
 }
 
 void CamerasViewModel::updateCommands() {
-    if (!m_commands)
+    auto* shell = QmlInstance<ShellViewModel>::find();
+    if (!m_commands || !shell || shell->currentArea() != QLatin1String("cameras"))
         return;
     const QString reason = writeReason();
     m_commands->setEnabled(QStringLiteral("item.add"), canWrite(), reason);
