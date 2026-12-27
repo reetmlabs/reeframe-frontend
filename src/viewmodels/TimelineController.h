@@ -4,7 +4,9 @@
 #pragma once
 #include "QmlInstance.h"
 
+#include <QHash>
 #include <QObject>
+#include <optional>
 #include <QString>
 #include <QtQml/qqmlregistration.h>
 
@@ -51,6 +53,17 @@ class TimelineController : public QObject {
     // One step along speeds(); returns false at either end.
     bool stepSpeed(int direction);
 
+    // Recorded video on screen: each player reports the instant (ms since
+    // the epoch) of every frame it shows, and forgets itself when it stops.
+    // A seek or going live drops every report.
+    void reportVideo(const QObject* player, qint64 instantMs);
+    void forgetVideo(const QObject* player);
+    // The instant of the video furthest behind among reports newer than
+    // maxAgeMs, so the playhead never runs ahead of a picture. None when no
+    // video is showing.
+    static constexpr qint64 kVideoFreshMs = 1500;
+    std::optional<qint64> videoInstant(qint64 maxAgeMs = kVideoFreshMs) const;
+
   signals:
     void isLiveChanged();
     void currentInstantChanged();
@@ -64,4 +77,9 @@ class TimelineController : public QObject {
     bool m_playing = true;
     QString m_scope;
     double m_speed = 1;
+    struct VideoReport {
+        qint64 instantMs;
+        qint64 atMs; // monotonic time of the report
+    };
+    QHash<const QObject*, VideoReport> m_video;
 };

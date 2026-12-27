@@ -258,6 +258,36 @@ class TestTimelineViewModel : public QObject {
         QVERIFY(qAbs(m_vm->playheadX() - 0.97) < 1e-6);
     }
 
+    void thePlayheadFollowsTheVideoOnScreen() {
+        m_vm->setNowForTest(QDateTime::fromMSecsSinceEpoch(local(18, 0)));
+        m_vm->setWindowForTest(local(12, 0), local(15, 0));
+        m_controller->seekTo(QDateTime::fromMSecsSinceEpoch(local(13, 0)).toUTC().toString(Qt::ISODateWithMs));
+        QVERIFY(m_vm->playing());
+        const QObject a, b;
+        // Two tiles: the playhead stays with the one further behind.
+        m_controller->reportVideo(&a, local(13, 0) + 900);
+        m_controller->reportVideo(&b, local(13, 0) + 400);
+        m_vm->advanceForTest(1000);
+        QCOMPARE(m_vm->playheadMs(), local(13, 0) + 400);
+        m_controller->forgetVideo(&b);
+        m_vm->advanceForTest(250);
+        QCOMPARE(m_vm->playheadMs(), local(13, 0) + 900);
+        // A report too old counts as no picture.
+        QTest::qWait(5);
+        QVERIFY(!m_controller->videoInstant(0));
+        // Without video the playhead runs at the playback speed.
+        m_controller->forgetVideo(&a);
+        m_vm->advanceForTest(1000);
+        QCOMPARE(m_vm->playheadMs(), local(13, 0) + 1900);
+        // A seek drops the reports.
+        m_controller->reportVideo(&a, local(13, 30));
+        m_controller->seekTo(QDateTime::fromMSecsSinceEpoch(local(14, 0)).toUTC().toString(Qt::ISODateWithMs));
+        QVERIFY(!m_controller->videoInstant());
+        m_controller->reportVideo(&a, local(13, 30));
+        m_controller->goLive();
+        QVERIFY(!m_controller->videoInstant());
+    }
+
     void seeksFromElsewhereComeIntoView() {
         m_vm->setNowForTest(QDateTime::fromMSecsSinceEpoch(local(18, 0)));
         m_vm->setWindowForTest(local(12, 0), local(15, 0));

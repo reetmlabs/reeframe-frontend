@@ -10,6 +10,7 @@
 #include <QtQml/qqmlregistration.h>
 
 class RecordingModel;
+class TimelineController;
 
 // Shows a camera's recordings at the timeline's instant in a VideoOutput.
 // Asks the site which recording covers the instant, plays it from there
@@ -53,11 +54,19 @@ class RecordingPlayback : public QObject {
 
     // The recordings to play; RecordingModel's QML instance unless set.
     void setRecordings(RecordingModel* recordings);
+    // Where the instant of each frame shown goes, so the timeline's playhead
+    // follows the picture; TimelineController's instance unless set.
+    void setTimeline(TimelineController* timeline);
+    // Test hook: reads every resolved recording from this source instead of
+    // the site.
+    void setSourceForTest(RecordingDecoder::Source source) { m_sourceForTest = std::move(source); }
     // A recording that ends this many ms after it starts goes on into the
     // one covering that instant plus kNextStepMs.
     static constexpr qint64 kNextStepMs = 50;
     // Tries before a recording that keeps covering its own end counts as a gap.
     static constexpr int kMaxNextTries = 10;
+    // How near a seek's instant its first reported frame must be.
+    static constexpr qint64 kSyncWindowMs = 2000;
 
   signals:
     void cameraIdChanged();
@@ -82,7 +91,15 @@ class RecordingPlayback : public QObject {
     void setHardware(bool hardware);
 
     RecordingModel* recordings();
+    TimelineController* timeline();
+    void reportFrame();
     QPointer<RecordingModel> m_recordings;
+    QPointer<TimelineController> m_timeline;
+    RecordingDecoder::Source m_sourceForTest;
+    // After a seek, frames are reported once one lands near this instant
+    // (ms since the epoch), so a frame from before the seek never moves the
+    // playhead back. -1 once one has.
+    qint64 m_syncTo = -1;
     RecordingDecoder m_decoder;
     QPointer<QVideoSink> m_sink;
     QString m_cameraId;

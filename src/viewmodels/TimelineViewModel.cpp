@@ -766,7 +766,10 @@ void TimelineViewModel::tick(int elapsedMs) {
         m_playhead = now();
         followLive();
     } else if (playing()) {
-        m_playhead += qint64(elapsedMs * m_controller->speed());
+        // The playhead follows the recorded picture; with none on screen
+        // (a gap, or still opening) it runs at the playback speed.
+        const std::optional<qint64> video = m_controller->videoInstant();
+        m_playhead = video ? *video : m_playhead + qint64(elapsedMs * m_controller->speed());
         if (m_playhead >= now()) {
             goLive();
             return;

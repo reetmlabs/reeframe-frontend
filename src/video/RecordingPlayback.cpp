@@ -4,6 +4,7 @@
 #include "RecordingPlayback.h"
 #include "QmlInstance.h"
 #include "RecordingModel.h"
+#include "TimelineController.h"
 #include <QTimeZone>
 #include <cmath>
 
@@ -18,6 +19,8 @@ RecordingPlayback::RecordingPlayback(QObject* parent) : QObject(parent) {
         const QVideoFrame frame = m_decoder.takeFrame();
         if (m_sink && frame.isValid())
             m_sink->setVideoFrame(frame);
+        if (frame.isValid())
+            reportFrame();
     });
     connect(&m_decoder, &RecordingDecoder::ended, this, &RecordingPlayback::onEnded);
     connect(&m_decoder, &RecordingDecoder::failed, this, [this] {
@@ -26,7 +29,34 @@ RecordingPlayback::RecordingPlayback(QObject* parent) : QObject(parent) {
     });
 }
 
-RecordingPlayback::~RecordingPlayback() = default;
+RecordingPlayback::~RecordingPlayback() {
+    if (m_timeline)
+        m_timeline->forgetVideo(this);
+}
+
+void RecordingPlayback::setTimeline(TimelineController* timeline) {
+    if (m_timeline)
+        m_timeline->forgetVideo(this);
+    m_timeline = timeline;
+}
+
+TimelineController* RecordingPlayback::timeline() {
+    if (!m_timeline)
+        m_timeline = QmlInstance<TimelineController>::find();
+    return m_timeline;
+}
+
+void RecordingPlayback::reportFrame() {
+    if (!m_active || !m_recordingStart.isValid() || !timeline())
+        return;
+    const qint64 at = m_recordingStart.toMSecsSinceEpoch() + m_decoder.positionMs();
+    if (m_syncTo >= 0) {
+        if (qAbs(at - m_syncTo) > kSyncWindowMs)
+            return;
+        m_syncTo = -1;
+    }
+    m_timeline->reportVideo(this, at);
+}
 
 void RecordingPlayback::setRecordings(RecordingModel* recordings) {
     if (m_recordings == recordings)
@@ -113,6 +143,11 @@ void RecordingPlayback::sync() {
 }
 
 void RecordingPlayback::resolve(const QDateTime& at) {
+    m_syncTo = at.isValid() ? at.toMSecsSinceEpoch() : -1;
+    // Until its first frame the picture is due at the instant asked: hold the
+    // playhead there rather than let it run on.
+    if (m_syncTo >= 0 && m_active && timeline())
+        m_timeline->reportVideo(this, m_syncTo);
     if (!at.isValid() || !recordings()) {
         setState(QStringLiteral("error"));
         return;
@@ -147,7 +182,8 @@ void RecordingPlayback::onResolved(const QString& cameraId, const QString& recor
         m_decoder.seek(offsetMs);
         return;
     }
-    const RecordingDecoder::Source source = m_recordings->recordingSource(streamUrl, m_cameraId);
+    const RecordingDecoder::Source source =
+        m_sourceForTest ? m_sourceForTest : m_recordings->recordingSource(streamUrl, m_cameraId);
     if (!source) {
         setState(QStringLiteral("error"));
         return;
@@ -184,6 +220,8 @@ void RecordingPlayback::onEnded() {
 
 void RecordingPlayback::stopPlaying() {
     m_decoder.stop();
+    if (m_timeline)
+        m_timeline->forgetVideo(this);
     m_recordingId.clear();
     m_requested.clear();
     m_advancing = false;
@@ -194,6 +232,9 @@ void RecordingPlayback::setState(const QString& state) {
     if (m_state == state)
         return;
     m_state = state;
+    // A gap, an error or idle shows no picture to follow.
+    if (state != QLatin1String("ready") && state != QLatin1String("resolving") && m_timeline)
+        m_timeline->forgetVideo(this);
     emit stateChanged();
 }
 

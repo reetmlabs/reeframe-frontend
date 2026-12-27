@@ -3,6 +3,19 @@
 
 #include "TimelineController.h"
 
+#include <QElapsedTimer>
+
+namespace {
+qint64 monotonicMs() {
+    static QElapsedTimer clock = [] {
+        QElapsedTimer t;
+        t.start();
+        return t;
+    }();
+    return clock.elapsed();
+}
+} // namespace
+
 void TimelineController::seekTo(const QString& instant, const QString& cameraId) {
     seekKeepingState(instant, cameraId);
     setPlaying(true);
@@ -11,6 +24,7 @@ void TimelineController::seekTo(const QString& instant, const QString& cameraId)
 // The order matters to the tiles: scope, then instant, then live, as the
 // tiles react to each change on its own.
 void TimelineController::seekKeepingState(const QString& instant, const QString& cameraId) {
+    m_video.clear();
     if (m_scope != cameraId) {
         m_scope = cameraId;
         emit scopeCameraIdChanged();
@@ -26,6 +40,7 @@ void TimelineController::seekKeepingState(const QString& instant, const QString&
 }
 
 void TimelineController::goLive() {
+    m_video.clear();
     if (!m_live) {
         m_live = true;
         emit isLiveChanged();
@@ -67,4 +82,22 @@ bool TimelineController::stepSpeed(int direction) {
         return false;
     setSpeed(all.at(next));
     return true;
+}
+
+void TimelineController::reportVideo(const QObject* player, qint64 instantMs) {
+    m_video.insert(player, {instantMs, monotonicMs()});
+}
+
+void TimelineController::forgetVideo(const QObject* player) {
+    m_video.remove(player);
+}
+
+std::optional<qint64> TimelineController::videoInstant(qint64 maxAgeMs) const {
+    const qint64 now = monotonicMs();
+    std::optional<qint64> behind;
+    for (const VideoReport& r : m_video) {
+        if (now - r.atMs <= maxAgeMs && (!behind || r.instantMs < *behind))
+            behind = r.instantMs;
+    }
+    return behind;
 }
