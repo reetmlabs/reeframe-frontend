@@ -39,6 +39,7 @@ TestCase {
     }
 
     function cleanupTestCase() {
+        Jobs.clearFinished()
         Search.choosePreset("last1h")
         Shell.inspectorVisible = inspectorWas
         Shell.currentArea = "live"

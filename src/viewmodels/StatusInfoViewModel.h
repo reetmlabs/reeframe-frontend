@@ -10,6 +10,7 @@
 #include <QtQml/qqmlregistration.h>
 
 class CameraModel;
+class ExportJobs;
 class ExportModel;
 class LayoutSitesViewModel;
 class SiteFacts;
@@ -39,8 +40,12 @@ class StatusInfoViewModel : public QObject {
     Q_PROPERTY(QString diskText READ diskText NOTIFY diskChanged)
     // "ok", "warning" under 15 % free, "danger" under 5 %.
     Q_PROPERTY(QString diskState READ diskState NOTIFY diskChanged)
+    // The Jobs item: shown while this session has exports (an Events clip
+    // being made, or any in Jobs); it opens the Jobs popup, or Events for
+    // an Events clip alone.
     Q_PROPERTY(bool exportRunning READ exportRunning NOTIFY exportChanged)
     Q_PROPERTY(QString exportText READ exportText NOTIFY exportChanged)
+    Q_PROPERTY(QString exportCommand READ exportCommand NOTIFY exportChanged)
     Q_PROPERTY(QString clockText READ clockText NOTIFY clockChanged)
 
   public:
@@ -63,6 +68,8 @@ class StatusInfoViewModel : public QObject {
     // mixes sites. Recording then covers those sites too.
     void setLayoutSites(LayoutSitesViewModel* layoutSites, ShellViewModel* shell);
     void setSiteFacts(SiteFacts* facts);
+    void setJobs(ExportJobs* jobs);
+    QString exportCommand() const;
     QString diskText() const;
     QString diskState() const;
     // "80 GB", "1.4 TB".
@@ -99,6 +106,7 @@ class StatusInfoViewModel : public QObject {
     QPointer<LayoutSitesViewModel> m_layoutSites;
     QPointer<ShellViewModel> m_shell;
     QPointer<SiteFacts> m_facts;
+    QPointer<ExportJobs> m_jobs;
     // The site Disk speaks for, "" when none reports its storage.
     QString diskSite() const;
     QTimer m_clock;

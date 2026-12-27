@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include "ExportJobs.h"
+#include "CommandRegistry.h"
 #include "ApiError.h"
 #include "AppDatabase.h"
 #include "BackendClient.h"
@@ -70,6 +71,46 @@ QString ExportJobs::summaryText() const {
     if (n == 0)
         return {};
     return n == 1 ? tr("1 export running") : tr("%1 exports running").arg(n);
+}
+
+QString ExportJobs::statusText() const {
+    if (runningCount() > 0)
+        return summaryText();
+    int failed = 0;
+    for (const Job& j : m_jobs)
+        failed += j.state == QLatin1String("failed") ? 1 : 0;
+    if (failed > 0)
+        return failed == 1 ? tr("1 export failed") : tr("%1 exports failed").arg(failed);
+    const int saved = int(m_jobs.size());
+    if (saved == 0)
+        return {};
+    return saved == 1 ? tr("1 export saved") : tr("%1 exports saved").arg(saved);
+}
+
+void ExportJobs::setPopupOpen(bool open) {
+    if (m_popupOpen == open)
+        return;
+    m_popupOpen = open;
+    emit popupOpenChanged();
+}
+
+void ExportJobs::setCommands(CommandRegistry* commands) {
+    if (!commands)
+        return;
+    connect(commands, &CommandRegistry::triggered, this, [this](const QString& id) {
+        if (id == QLatin1String("jobs.open"))
+            setPopupOpen(!m_popupOpen);
+    });
+}
+
+void ExportJobs::clearFinished() {
+    for (int row = int(m_jobs.size()) - 1; row >= 0; --row) {
+        const QString state = m_jobs.at(row).state;
+        if (state == QLatin1String("done") || state == QLatin1String("failed"))
+            remove(row);
+    }
+    if (m_jobs.isEmpty())
+        setPopupOpen(false);
 }
 
 void ExportJobs::setFolder(const QString& folder) {
@@ -210,4 +251,6 @@ void ExportJobs::remove(int row) {
     m_jobs.removeAt(row);
     endRemoveRows();
     emit summaryChanged();
+    if (m_jobs.isEmpty())
+        setPopupOpen(false);
 }

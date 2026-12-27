@@ -148,6 +148,8 @@ void TestSetup::qmlEngineAvailable(QQmlEngine* engine) {
         m_multiSite = new MultiSiteViewModel(m_siteManager, m_coordinatorManager, this);
         m_multiSite->followLayout(m_tileLayoutModel);
         m_statusInfo = new StatusInfoViewModel(m_siteManager, m_cameraModel, m_videoSinkRegistry, m_exportModel, this);
+        m_jobs->setCommands(m_commands);
+        m_statusInfo->setJobs(m_jobs);
         m_layoutSites = new LayoutSitesViewModel(m_tileLayoutModel, m_siteManager, m_siteCameras,
                                                  m_coordinatorManager, m_commands, this);
         m_statusInfo->setLayoutSites(m_layoutSites, m_shell);

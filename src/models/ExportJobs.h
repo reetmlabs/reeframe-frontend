@@ -10,6 +10,7 @@
 #include <QtQml/qqmlregistration.h>
 
 class AppDatabase;
+class CommandRegistry;
 class SiteManager;
 
 // Clip exports of this session: each asks the server to cut the clip, waits
@@ -24,6 +25,11 @@ class ExportJobs : public QAbstractListModel {
     Q_PROPERTY(QString summaryText READ summaryText NOTIFY summaryChanged)
     Q_PROPERTY(QString folder READ folder WRITE setFolder NOTIFY folderChanged)
     Q_PROPERTY(int count READ rowCount NOTIFY summaryChanged)
+    // For the status bar while the list isn't empty: "1 export running",
+    // else "2 exports saved" or "1 export failed".
+    Q_PROPERTY(QString statusText READ statusText NOTIFY summaryChanged)
+    // The Jobs popup over the status bar ("jobs.open" toggles it).
+    Q_PROPERTY(bool popupOpen READ popupOpen WRITE setPopupOpen NOTIFY popupOpenChanged)
 
   public:
     static ExportJobs* create(QQmlEngine*, QJSEngine*) { return QmlInstance<ExportJobs>::get(); }
@@ -38,6 +44,12 @@ class ExportJobs : public QAbstractListModel {
 
     int runningCount() const;
     QString summaryText() const;
+    QString statusText() const;
+    bool popupOpen() const { return m_popupOpen; }
+    void setPopupOpen(bool open);
+    void setCommands(CommandRegistry* commands);
+    // Takes every finished job off the list.
+    Q_INVOKABLE void clearFinished();
     QString folder() const { return m_folder; }
     void setFolder(const QString& folder);
 
@@ -52,6 +64,7 @@ class ExportJobs : public QAbstractListModel {
   signals:
     void summaryChanged();
     void folderChanged();
+    void popupOpenChanged();
     // A clip was saved, or failed: for a toast.
     void finished(const QString& message);
 
@@ -69,6 +82,7 @@ class ExportJobs : public QAbstractListModel {
     AppDatabase* m_db;
     QList<Job> m_jobs;
     QString m_folder;
+    bool m_popupOpen = false;
     QTimer m_poll;
     QNetworkAccessManager m_nam;
 };

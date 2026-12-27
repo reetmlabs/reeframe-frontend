@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include "StatusInfoViewModel.h"
+#include "ExportJobs.h"
 
 #include "SiteFacts.h"
 #include "LayoutSitesViewModel.h"
@@ -227,15 +228,32 @@ QString StatusInfoViewModel::streamsText() const {
     return tr("%1 / %2 streams").arg(m_sinks ? m_sinks->count() : 0).arg(kMaxStreams);
 }
 
-bool StatusInfoViewModel::exportRunning() const {
-    if (!m_exports)
+void StatusInfoViewModel::setJobs(ExportJobs* jobs) {
+    m_jobs = jobs;
+    if (m_jobs)
+        connect(m_jobs, &ExportJobs::summaryChanged, this, &StatusInfoViewModel::exportChanged);
+    emit exportChanged();
+}
+
+static bool eventsClipRunning(const ExportModel* exports) {
+    if (!exports)
         return false;
-    const QString s = m_exports->status();
+    const QString s = exports->status();
     return !s.isEmpty() && s != QLatin1String("completed") && s != QLatin1String("failed");
 }
 
+bool StatusInfoViewModel::exportRunning() const {
+    return eventsClipRunning(m_exports) || (m_jobs && m_jobs->rowCount() > 0);
+}
+
 QString StatusInfoViewModel::exportText() const {
-    return exportRunning() ? tr("Export running") : QString();
+    if (m_jobs && m_jobs->rowCount() > 0)
+        return m_jobs->statusText();
+    return eventsClipRunning(m_exports) ? tr("Export running") : QString();
+}
+
+QString StatusInfoViewModel::exportCommand() const {
+    return m_jobs && m_jobs->rowCount() > 0 ? QStringLiteral("jobs.open") : QStringLiteral("area.events");
 }
 
 QString StatusInfoViewModel::clockText() const {

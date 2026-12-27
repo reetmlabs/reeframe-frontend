@@ -156,6 +156,7 @@ qt_add_qml_module(reeframe-fe-core
         qml/shell/SettingsRow.qml
         qml/shell/ShortcutSheet.qml
         qml/shell/ToastStack.qml
+        qml/shell/JobsPopup.qml
         qml/areas/LiveArea.qml
         qml/areas/AutomationArea.qml
         qml/areas/SitesArea.qml
@@ -414,6 +415,7 @@ qt_add_resources(reeframe-fe-core "tabler_icons"
     BASE "assets/icons/tabler"
     FILES
         assets/icons/tabler/activity.svg
+        assets/icons/tabler/folder-open.svg
         assets/icons/tabler/plug.svg
         assets/icons/tabler/circle-dot.svg
         assets/icons/tabler/device-desktop.svg

@@ -115,7 +115,12 @@ Rectangle {
             visible: StatusInfo.exportRunning
             iconName: "download"
             text: StatusInfo.exportText
-            commandId: "area.search"
+            commandId: StatusInfo.exportCommand
+            JobsPopup {
+                objectName: "jobsPopup"
+                x: 0
+                y: -height - Theme.spaceXs
+            }
         }
     }
 

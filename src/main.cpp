@@ -190,6 +190,8 @@ int main(int argc, char* argv[]) {
     auto* jobs = new ExportJobs(siteManager, db, &app);
     QObject::connect(jobs, &ExportJobs::finished, toasts, &ToastHub::show);
     QmlInstance<ExportJobs>::set(jobs);
+    jobs->setCommands(commands);
+    statusInfo->setJobs(jobs);
     auto* search = new SearchViewModel(siteManager, cameraModel, shell, commands, jobs, &app);
     QObject::connect(search, &SearchViewModel::toast, toasts, &ToastHub::show);
     QmlInstance<SearchViewModel>::set(search);
