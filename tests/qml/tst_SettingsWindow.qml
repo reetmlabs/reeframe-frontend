@@ -35,6 +35,7 @@ TestCase {
         AppPrefs.jumpSeconds = 10
         AppPrefs.nameStrip = true
         SiteManager.removeSite(siteId)
+        CameraModel.clearTestCameras()
     }
 
     function cleanup() {

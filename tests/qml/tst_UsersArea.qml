@@ -28,9 +28,10 @@ TestCase {
         const client = SiteManager.clientForSite(siteId)
         client.signIn("admin", "e2e-password")
         tryCompare(client, "permissionsKnown", true, 5000)
+        Shell.currentArea = "users"
+        // The inspector is kept per area: open this area's, not Live's.
         inspectorWas = Shell.inspectorVisible
         Shell.inspectorVisible = true
-        Shell.currentArea = "users"
         Shell.setSection("users", "users")
     }
 
@@ -38,6 +39,7 @@ TestCase {
         Shell.inspectorVisible = inspectorWas
         Shell.currentArea = "live"
         SiteManager.removeSite(siteId)
+        CameraModel.clearTestCameras()
     }
 
     function rowOf(name) {

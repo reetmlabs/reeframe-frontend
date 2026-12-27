@@ -30,9 +30,10 @@ TestCase {
         tryCompare(client, "permissionsKnown", true, 5000)
         CameraModel.refresh()
         tryCompare(CameraModel, "count", 2, 5000)
+        Shell.currentArea = "search"
+        // The inspector is kept per area: open this area's, not Live's.
         inspectorWas = Shell.inspectorVisible
         Shell.inspectorVisible = true
-        Shell.currentArea = "search"
         // The scenario's recordings are up to 3 hours old.
         Search.choosePreset("last7d")
     }
