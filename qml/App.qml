@@ -227,8 +227,6 @@ Item {
         function onTriggered(commandId) {
             if (commandId === "search.open")
                 commandPalette.open()
-            else if (commandId === "settings.open")
-                settingsWindow.open()
             else if (commandId === "shortcuts.open")
                 shortcutSheet.open()
         }

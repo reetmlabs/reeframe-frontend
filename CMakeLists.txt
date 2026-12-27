@@ -147,6 +147,7 @@ qt_add_qml_module(reeframe-fe-core
         qml/shell/ShellTopBar.qml
         qml/shell/AccountMenu.qml
         qml/shell/SettingsWindow.qml
+        qml/shell/SettingsRow.qml
         qml/shell/ShortcutSheet.qml
         qml/areas/LiveArea.qml
         qml/areas/AutomationArea.qml
@@ -335,6 +336,10 @@ qt_add_qml_module(reeframe-fe-core
         src/models/ExportJobs.cpp
         src/viewmodels/SearchViewModel.h
         src/viewmodels/SearchViewModel.cpp
+        src/settings/AppPrefs.h
+        src/settings/AppPrefs.cpp
+        src/viewmodels/PreferencesModel.h
+        src/viewmodels/PreferencesModel.cpp
         src/ui/Sparkline.h
         src/ui/Sparkline.cpp
         src/ui/RoleTableModel.h
@@ -393,6 +398,7 @@ qt_add_resources(reeframe-fe-core "tabler_icons"
     BASE "assets/icons/tabler"
     FILES
         assets/icons/tabler/activity.svg
+        assets/icons/tabler/palette.svg
         assets/icons/tabler/arrow-bar-left.svg
         assets/icons/tabler/arrow-bar-right.svg
         assets/icons/tabler/checks.svg

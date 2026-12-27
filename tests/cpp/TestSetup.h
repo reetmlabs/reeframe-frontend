@@ -31,6 +31,8 @@ class CameraModel;
 class MatrixProfileModel;
 class TileLayoutModel;
 class OverlayPrefs;
+class AppPrefs;
+class PreferencesModel;
 class SourceModel;
 class DestinationModel;
 class PipelineModel;
@@ -91,6 +93,8 @@ class TestSetup : public QObject {
     EventsViewModel* m_eventsView = nullptr;
     ExportJobs* m_jobs = nullptr;
     SearchViewModel* m_search = nullptr;
+    AppPrefs* m_appPrefs = nullptr;
+    PreferencesModel* m_preferences = nullptr;
     class ToastHub* m_toasts = nullptr;
     class LiveLayoutViewModel* m_liveLayout = nullptr;
     SitesViewModel* m_sitesView = nullptr;

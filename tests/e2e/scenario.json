@@ -159,6 +159,10 @@
     ]
   },
   "storage": { "recording_dir": "/var/lib/reeframe/recordings", "total_bytes": 2000000000000, "available_bytes": 1400000000000 },
+  "users": [
+    {"id": "user-2", "username": "dana", "role": "operator", "enabled": true, "created_at": "{{now-864000}}", "updated_at": "{{now-864000}}"},
+    {"id": "user-3", "username": "lobby-screen", "role": "viewer", "enabled": false, "created_at": "{{now-432000}}", "updated_at": "{{now-86400}}"}
+  ],
   "logs": [
     { "seq": 3, "at": "{{now-60}}", "level": "warn", "target": "vms_media::manager", "message": "camera reconnecting", "fields": { "camera_id": "cam-yard" } },
     { "seq": 2, "at": "{{now-300}}", "level": "info", "target": "vms_api", "message": "listening", "fields": {} },

@@ -53,6 +53,7 @@ bool FakeBackendStore::load(const QString& scenarioPath, QString* error) {
     m_storage = root["storage"].toObject();
     m_systemTimezone = root["health"].toObject().value("timezone").toString();
     m_logs = root["logs"].toArray();
+    m_users = root["users"].toArray();
     m_health = root["health"].toObject();
     m_settings = root["settings"].toArray();
     m_coordinator = root.contains("coordinator");
@@ -147,6 +148,8 @@ FakeBackendStore::Response FakeBackendStore::handle(const QByteArray& method,
         return handleSystem(path, query);
     if (parts.value(0) == "roles")
         return handleRoles(method, path);
+    if (parts.value(0) == "users" && parts.size() <= 2)
+        return handleUsers(method, parts, body);
     if (parts.value(0) == "discovery" && method == "POST")
         return handleDiscovery(path, body);
     if (parts.value(0) == "events")
@@ -351,6 +354,77 @@ FakeBackendStore::Response FakeBackendStore::handleRoles(const QByteArray& metho
     for (const QJsonValue& r : roles)
         if (r["id"].toString() == id)
             return json(200, r);
+    return notFound();
+}
+
+FakeBackendStore::Response FakeBackendStore::handleUsers(const QByteArray& method,
+                                                         const QStringList& parts,
+                                                         const QJsonObject& body) {
+    const QString now = rfc3339(QDateTime::currentDateTimeUtc());
+    const QJsonObject self{{"id", "user-1"}, {"username", m_username}, {"role", m_role},
+                           {"enabled", true}, {"created_at", rfc3339(m_startedAt)},
+                           {"updated_at", rfc3339(m_startedAt)}};
+    const QString id = parts.value(1);
+    const bool own = id == "user-1";
+    // Anyone may read and change themselves; everything else is users.manage.
+    if (!own && !permissions().contains(method == "GET" ? "users.read" : "users.manage"))
+        return forbidden(method == "GET" ? "users.read" : "users.manage");
+    if (parts.size() == 1 && method == "GET") {
+        QJsonArray all{self};
+        for (const QJsonValue& u : m_users)
+            all.append(u);
+        return json(200, all);
+    }
+    if (parts.size() == 1 && method == "POST") {
+        const QString name = body["username"].toString().trimmed();
+        if (name.isEmpty() || body["password"].toString().size() < 8)
+            return json(400, QJsonObject{{"error", "username and a password of 8 characters are needed"}});
+        if (name == m_username)
+            return json(409, QJsonObject{{"error", "username already taken"}});
+        for (const QJsonValue& u : m_users)
+            if (u["username"].toString() == name)
+                return json(409, QJsonObject{{"error", "username already taken"}});
+        const QJsonObject user{{"id", nextId("user")}, {"username", name},
+                               {"role", body["role"].toString("viewer")}, {"enabled", true},
+                               {"created_at", now}, {"updated_at", now}};
+        m_users.append(user);
+        logAudit("user.create", "Created user", "success");
+        return json(201, user);
+    }
+    if (own) {
+        if (method == "GET")
+            return json(200, self);
+        if (method == "PATCH") {
+            if (body.contains("password")) {
+                if (body["current_password"].toString() != m_password)
+                    return json(400, QJsonObject{{"error", "the current password is wrong"}});
+                m_password = body["password"].toString();
+            }
+            if (body.contains("role") || body.contains("enabled"))
+                return json(409, QJsonObject{{"error", "you can't change your own role or disable yourself"}});
+            return json(200, self);
+        }
+        return json(409, QJsonObject{{"error", "you can't delete yourself"}});
+    }
+    for (int i = 0; i < m_users.size(); ++i) {
+        QJsonObject user = m_users.at(i).toObject();
+        if (user["id"].toString() != id)
+            continue;
+        if (method == "GET")
+            return json(200, user);
+        if (method == "DELETE") {
+            m_users.removeAt(i);
+            logAudit("user.delete", "Deleted user", "success");
+            return {204, {}, {}};
+        }
+        for (const char* key : {"username", "role", "enabled"})
+            if (body.contains(key))
+                user[key] = body[key];
+        user["updated_at"] = now;
+        m_users.replace(i, user);
+        logAudit("user.update", "Changed user", "success");
+        return json(200, user);
+    }
     return notFound();
 }
 

@@ -436,7 +436,8 @@ Item {
         id: nameStrip
         objectName: "cameraTileNameStrip"
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-        height: 20
+        visible: AppPrefs.nameStrip
+        height: visible ? 20 : 0
         color: Qt.rgba(0, 0, 0, 0.45)
 
         Text {

@@ -28,6 +28,8 @@ Q_IMPORT_QML_PLUGIN(ReeframePlugin)
 #include "ExportModel.h"
 #include "MatrixProfileModel.h"
 #include "OverlayPrefs.h"
+#include "AppPrefs.h"
+#include "PreferencesModel.h"
 #include "PipelineGraphModel.h"
 #include "PipelineModel.h"
 #include "RecordingModel.h"
@@ -187,6 +189,11 @@ int main(int argc, char* argv[]) {
     auto* search = new SearchViewModel(siteManager, cameraModel, shell, commands, jobs, &app);
     QObject::connect(search, &SearchViewModel::toast, toasts, &ToastHub::show);
     QmlInstance<SearchViewModel>::set(search);
+    auto* appPrefs = new AppPrefs(db, theme, &app);
+    QmlInstance<AppPrefs>::set(appPrefs);
+    auto* preferences = new PreferencesModel(appPrefs, overlayPrefs, siteManager, commands, &app);
+    QObject::connect(preferences, &PreferencesModel::toast, toasts, &ToastHub::show);
+    QmlInstance<PreferencesModel>::set(preferences);
     QmlInstance<LiveLayoutViewModel>::set(
         new LiveLayoutViewModel(tileLayoutModel, commands, toasts, &app));
     QmlInstance<SitesViewModel>::set(new SitesViewModel(siteManager, coordinatorManager, &app));

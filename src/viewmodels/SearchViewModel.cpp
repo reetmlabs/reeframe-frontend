@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include "SearchViewModel.h"
+#include "AppPrefs.h"
 #include "BackendClient.h"
 #include "CameraModel.h"
 #include "CommandRegistry.h"
@@ -43,6 +44,11 @@ QString duration(qint64 ms) {
 }
 
 } // namespace
+
+qint64 jumpMs() {
+    const AppPrefs* prefs = QmlInstance<AppPrefs>::find();
+    return (prefs ? prefs->jumpSeconds() : 10) * 1000LL;
+}
 
 // ---------------------------------------------------------------- lanes
 
@@ -478,7 +484,7 @@ void SearchViewModel::onCommand(const QString& id) {
     else if (id == QLatin1String("playback.toggle"))
         togglePlay();
     else if (id == QLatin1String("seek.back"))
-        setCursor(m_cursor - 10'000);
+        setCursor(m_cursor - jumpMs());
     else if (id == QLatin1String("seek.forward"))
-        setCursor(m_cursor + 10'000);
+        setCursor(m_cursor + jumpMs());
 }

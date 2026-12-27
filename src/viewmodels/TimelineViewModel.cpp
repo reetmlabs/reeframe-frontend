@@ -9,6 +9,7 @@
 #include "CameraModel.h"
 #include "CommandRegistry.h"
 #include "SiteFacts.h"
+#include "AppPrefs.h"
 #include "ShellViewModel.h"
 #include "SiteManager.h"
 #include "ThemeManager.h"
@@ -696,6 +697,13 @@ TimelineViewModel::camerasBySite(const QStringList& keys) const {
     return out;
 }
 
+namespace {
+int jumpSeconds() {
+    const AppPrefs* prefs = QmlInstance<AppPrefs>::find();
+    return prefs ? prefs->jumpSeconds() : 10;
+}
+} // namespace
+
 void TimelineViewModel::onCommand(const QString& id) {
     // Search and Events have players of their own.
     if (auto* shell = QmlInstance<ShellViewModel>::find();
@@ -708,9 +716,9 @@ void TimelineViewModel::onCommand(const QString& id) {
     else if (id == QLatin1String("frame.forward"))
         stepFrame(1);
     else if (id == QLatin1String("seek.back"))
-        seekBy(-10);
+        seekBy(-jumpSeconds());
     else if (id == QLatin1String("seek.forward"))
-        seekBy(10);
+        seekBy(jumpSeconds());
     else if (id == QLatin1String("event.previous"))
         previousEvent();
     else if (id == QLatin1String("event.next"))

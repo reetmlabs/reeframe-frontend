@@ -75,6 +75,7 @@ class FakeBackendStore {
     Response handleAudit(const QByteArray& method, const QString& path,
                          const QHash<QString, QString>& query, const QJsonObject& body);
     Response handleRoles(const QByteArray& method, const QString& path);
+    Response handleUsers(const QByteArray& method, const QStringList& parts, const QJsonObject& body);
     Response handleSystem(const QString& path, const QHash<QString, QString>& query);
     Response handleEvents(const QStringList& parts, const QHash<QString, QString>& query,
                           const QJsonObject& body);
@@ -122,6 +123,7 @@ class FakeBackendStore {
     QJsonObject m_storage;
     QString m_systemTimezone;
     QJsonArray m_logs;
+    QJsonArray m_users; // besides the signed-in user, who is user-1
     QDateTime m_startedAt = QDateTime::currentDateTimeUtc();
     QJsonArray m_settings;
     QHash<QString, QJsonArray> m_collections;

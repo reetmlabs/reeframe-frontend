@@ -98,8 +98,8 @@ void addDefaultCommands(CommandRegistry* registry) {
     timeline.add("playback.toggle", "Play or pause", "player-play", {QKeySequence(Qt::Key_Space)});
     timeline.add("frame.back", "One frame back", "player-track-prev", {QKeySequence(Qt::Key_Comma)});
     timeline.add("frame.forward", "One frame forward", "player-track-next", {QKeySequence(Qt::Key_Period)});
-    timeline.add("seek.back", "10 s back", "rewind-backward-10", {QKeySequence(Qt::SHIFT | Qt::Key_Left)});
-    timeline.add("seek.forward", "10 s forward", "rewind-forward-10", {QKeySequence(Qt::SHIFT | Qt::Key_Right)});
+    timeline.add("seek.back", "Jump back", "rewind-backward-10", {QKeySequence(Qt::SHIFT | Qt::Key_Left)});
+    timeline.add("seek.forward", "Jump forward", "rewind-forward-10", {QKeySequence(Qt::SHIFT | Qt::Key_Right)});
     timeline.add("event.previous", "Previous event", "player-skip-back", {QKeySequence(Qt::CTRL | Qt::Key_Left)});
     timeline.add("event.next", "Next event", "player-skip-forward", {QKeySequence(Qt::CTRL | Qt::Key_Right)});
     timeline.add("speed.slower", "Slower", "minus", {QKeySequence(Qt::Key_BracketLeft)});
