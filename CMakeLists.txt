@@ -409,6 +409,31 @@ target_link_libraries(reeframe-fe-core PUBLIC
     QtFFmpeg::libs
 )
 
+# -- Brand logos and app icons -- (logos for the QML, icons for windows and the tray)
+qt_add_resources(reeframe-fe-core "brand"
+    PREFIX "/brand"
+    BASE "assets/brand"
+    FILES
+        assets/brand/logo/reeframe-symbol-color-on-dark.svg
+        assets/brand/logo/reeframe-symbol-color-on-light.svg
+        assets/brand/logo/reeframe-symbol-small-color-on-dark.svg
+        assets/brand/logo/reeframe-symbol-small-color-on-light.svg
+        assets/brand/logo/reeframe-horizontal-color-on-dark.svg
+        assets/brand/logo/reeframe-horizontal-color-on-light.svg
+        assets/brand/logo/reeframe-horizontal-small-color-on-dark.svg
+        assets/brand/logo/reeframe-horizontal-small-color-on-light.svg
+        assets/brand/logo/reeframe-wordmark-color-on-dark.svg
+        assets/brand/logo/reeframe-wordmark-color-on-light.svg
+        assets/brand/icons/reeframe-16.png
+        assets/brand/icons/reeframe-24.png
+        assets/brand/icons/reeframe-32.png
+        assets/brand/icons/reeframe-48.png
+        assets/brand/icons/reeframe-64.png
+        assets/brand/icons/reeframe-128.png
+        assets/brand/icons/reeframe-256.png
+        assets/brand/icons/reeframe-512.png
+)
+
 # -- Tabler icon SVGs -- (consumed by TblIcon.qml, part of the qml module)
 qt_add_resources(reeframe-fe-core "tabler_icons"
     PREFIX "/tb"
@@ -588,27 +613,6 @@ target_link_libraries(reeframe-fe PRIVATE
     Qt6::Widgets
 )
 
-# -- App icons embedded as Qt resources --
-qt_add_resources(reeframe-fe "app_icons"
-    PREFIX "/icons"
-    BASE "assets/icons"
-    FILES
-        assets/icons/reframe-icon-16.png
-        assets/icons/reframe-icon-32.png
-        assets/icons/reframe-icon-48.png
-        assets/icons/reframe-icon-64.png
-        assets/icons/reframe-icon-128.png
-        assets/icons/reframe-icon-256.png
-        assets/icons/reframe-icon-512.png
-        assets/icons/reframe-icon-dark-16.png
-        assets/icons/reframe-icon-dark-32.png
-        assets/icons/reframe-icon-dark-48.png
-        assets/icons/reframe-icon-dark-64.png
-        assets/icons/reframe-icon-dark-128.png
-        assets/icons/reframe-icon-dark-256.png
-        assets/icons/reframe-icon-dark-512.png
-)
-
 # -- Translations --
 # lupdate scans reeframe-fe-core's QML_FILES (and any C++ sources) for
 # qsTr() calls and merges newly-found/removed strings into the .ts files
@@ -631,17 +635,17 @@ set_target_properties(reeframe-fe PROPERTIES
 # Windows: embed ICO into the executable via CMake RC_ICONS
 if(WIN32)
     set_target_properties(reeframe-fe PROPERTIES
-        RC_ICONS "${CMAKE_CURRENT_SOURCE_DIR}/assets/icons/reeframe.ico"
+        RC_ICONS "${CMAKE_CURRENT_SOURCE_DIR}/assets/brand/icons/reeframe.ico"
     )
 endif()
 
 # macOS: embed ICNS into the app bundle
-if(APPLE AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/assets/icons/reeframe.icns")
+if(APPLE AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/assets/brand/icons/reeframe.icns")
     set_target_properties(reeframe-fe PROPERTIES
         MACOSX_BUNDLE_ICON_FILE reeframe.icns
     )
-    target_sources(reeframe-fe PRIVATE assets/icons/reeframe.icns)
-    set_source_files_properties(assets/icons/reeframe.icns PROPERTIES
+    target_sources(reeframe-fe PRIVATE assets/brand/icons/reeframe.icns)
+    set_source_files_properties(assets/brand/icons/reeframe.icns PROPERTIES
         MACOSX_PACKAGE_LOCATION Resources
     )
 endif()
@@ -652,12 +656,16 @@ if(UNIX AND NOT APPLE)
     install(FILES assets/io.reeframe.vms.desktop
         DESTINATION share/applications
     )
-    foreach(SIZE 16 32 48 64 128 256)
-        install(FILES "assets/icons/reframe-icon-${SIZE}.png"
+    foreach(SIZE 16 24 32 48 64 128 256 512)
+        install(FILES "assets/brand/icons/reeframe-${SIZE}.png"
             DESTINATION "share/icons/hicolor/${SIZE}x${SIZE}/apps"
             RENAME "io.reeframe.vms.png"
         )
     endforeach()
+    install(FILES assets/brand/icons/reeframe-icon.svg
+        DESTINATION share/icons/hicolor/scalable/apps
+        RENAME "io.reeframe.vms.svg"
+    )
 
     if(REEFRAME_BUNDLE_QT)
         # Deploys the Qt libraries the binary links, the plugins of those

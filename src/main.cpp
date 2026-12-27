@@ -81,13 +81,8 @@ int main(int argc, char* argv[]) {
     QQuickStyle::setStyle("Basic");
 
     QIcon appIcon;
-    appIcon.addFile(":/icons/reframe-icon-16.png", QSize(16, 16));
-    appIcon.addFile(":/icons/reframe-icon-32.png", QSize(32, 32));
-    appIcon.addFile(":/icons/reframe-icon-48.png", QSize(48, 48));
-    appIcon.addFile(":/icons/reframe-icon-64.png", QSize(64, 64));
-    appIcon.addFile(":/icons/reframe-icon-128.png", QSize(128, 128));
-    appIcon.addFile(":/icons/reframe-icon-256.png", QSize(256, 256));
-    appIcon.addFile(":/icons/reframe-icon-512.png", QSize(512, 512));
+    for (const int size : {16, 24, 32, 48, 64, 128, 256, 512})
+        appIcon.addFile(QStringLiteral(":/brand/icons/reeframe-%1.png").arg(size), QSize(size, size));
     app.setWindowIcon(appIcon);
 
     auto* db = new AppDatabase(&app);

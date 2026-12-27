@@ -82,10 +82,8 @@ void TrayManager::syncShowHideLabel() {
 
 void TrayManager::updateIcon() {
     QIcon icon;
-    icon.addFile(":/icons/reframe-icon-16.png",  {16,  16});
-    icon.addFile(":/icons/reframe-icon-32.png",  {32,  32});
-    icon.addFile(":/icons/reframe-icon-48.png",  {48,  48});
-    icon.addFile(":/icons/reframe-icon-256.png", {256, 256});
+    for (const int size : {16, 24, 32, 48, 256})
+        icon.addFile(QStringLiteral(":/brand/icons/reeframe-%1.png").arg(size), QSize(size, size));
     if (icon.isNull())
         icon = QIcon::fromTheme("camera-video", QIcon::fromTheme("video-display"));
     // A red dot in the corner while something needs attention.
