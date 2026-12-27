@@ -17,17 +17,10 @@ TestCase {
 
     property string siteId: ""
 
-    SettingsView {
-        id: settingsView
-        width: 1000
-        height: 700
-    }
-
     Item {
         id: sitesPage
         width: 1000
         height: 700
-        visible: false
         SiteManagerView { anchors.fill: parent }
         SiteBadgeDialog {}
     }
@@ -41,29 +34,28 @@ TestCase {
             SiteManager.removeSite(testCase.siteId);
             testCase.siteId = "";
         }
-        settingsView.visible = true;
-        sitesPage.visible = false;
+        Preferences.current = "appearance";
     }
 
     function test_theSettingOffersEveryChoiceAndApplies() {
-        settingsView.currentTab = 0;
-        const combo = findChild(settingsView, "siteBadgeCombo");
-        verify(combo !== null, "site badge choice not found");
-        compare(combo.count, 3);
-        compare(combo.currentValue, "auto");
-        combo.valueSelected("never");
-        // Only the draft changes until Apply.
+        Preferences.current = "live";
+        let row = -1;
+        for (let i = 0; i < Preferences.rowCount(); ++i) {
+            if (Preferences.data(Preferences.index(i, 0), Qt.UserRole + 1) === "overlay:siteBadge")
+                row = i;
+        }
+        verify(row >= 0, "site badge setting not found");
+        const options = Preferences.data(Preferences.index(row, 0), Qt.UserRole + 6);
+        compare(options.length, 3);
         compare(OverlayPrefs.siteBadge, "auto");
-        mouseClick(findChild(settingsView, "settingsApplyButton"));
+        // Changes apply at once.
+        Preferences.setValue("overlay:siteBadge", "never");
         compare(OverlayPrefs.siteBadge, "never");
-        combo.valueSelected("always");
-        mouseClick(findChild(settingsView, "settingsApplyButton"));
+        Preferences.setValue("overlay:siteBadge", "always");
         compare(OverlayPrefs.siteBadge, "always");
     }
 
     function test_aSitesBadgeIsEditedFromItsRow() {
-        settingsView.visible = false;
-        sitesPage.visible = true;
         testCase.siteId = SiteManager.addSite("Badge Test Depot");
         tryVerify(() => findChild(sitesPage, "siteBadgeButton_" + testCase.siteId) !== null,
                   3000, "badge button not found");

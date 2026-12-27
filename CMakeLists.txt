@@ -237,7 +237,6 @@ qt_add_qml_module(reeframe-fe-core
         qml/views/DestinationListView.qml
         qml/views/SiteManagerView.qml
         qml/views/CoordinatorManagerView.qml
-        qml/views/SettingsView.qml
         qml/PipelineValidation.js
     SOURCES
         src/theme/ThemeManager.h
@@ -366,8 +365,6 @@ qt_add_qml_module(reeframe-fe-core
         src/ui/TreeListModel.cpp
         src/ui/FocusOnSignal.h
         src/ui/FocusOnSignal.cpp
-        src/viewmodels/SettingsViewModel.h
-        src/viewmodels/SettingsViewModel.cpp
         src/viewmodels/ShellViewModel.h
         src/viewmodels/ShellViewModel.cpp
         src/viewmodels/StatusInfoViewModel.h
@@ -729,7 +726,6 @@ function(reeframe_add_unit_test name)
     add_dependencies(reeframe-unit-tests ${name})
 endfunction()
 
-reeframe_add_unit_test(tst_SettingsViewModel)
 reeframe_add_unit_test(tst_ThemeManager)
 reeframe_add_unit_test(tst_IconProvider)
 reeframe_add_unit_test(tst_CommandRegistry)

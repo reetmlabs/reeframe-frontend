@@ -154,7 +154,7 @@ TestCase {
     Component { id: pipelineList; PipelineListView { anchors.fill: parent } }
     Component { id: pipelineEditor; PipelineEditorView { anchors.fill: parent } }
     Component { id: runDetail; RunDetailView { anchors.fill: parent } }
-    Component { id: settingsView; SettingsView { anchors.fill: parent } }
+    Component { id: settingsWindow; SettingsWindow { } }
     Component { id: sourceList; SourceListView { anchors.fill: parent } }
     Component { id: addCameraDialog; AddCameraDialog { } }
     // As wide as the timeline in the mockup of the Live area.
@@ -227,8 +227,13 @@ TestCase {
     }
 
     function test_09_settings() {
-        const view = show(settingsView);
-        compareInThemes(view, "settings");
+        const window = show(settingsWindow);
+        Preferences.current = "appearance";
+        Preferences.open = true;
+        tryCompare(window, "opened", true, 2000);
+        // The find field has focus, and its cursor blinks.
+        compareInThemes(stage, "settings", [findChild(window.contentItem, "settingsFind")]);
+        Preferences.open = false;
     }
 
     function test_10_sources() {
