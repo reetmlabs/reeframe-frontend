@@ -5,6 +5,7 @@
 #include "ApiError.h"
 #include "BackendClient.h"
 #include "CameraModel.h"
+#include "EventTypes.h"
 #include "ExportModel.h"
 #include "ShellViewModel.h"
 #include "SiteManager.h"
@@ -26,30 +27,6 @@ constexpr int kPreRollSecs = 5;
 constexpr int kClipBeforeSecs = 10;
 constexpr int kClipAfterSecs = 30;
 
-struct TypeGroup {
-    const char* id;
-    const char* title;
-    QStringList types;
-};
-
-const QList<TypeGroup>& typeGroups() {
-    static const QList<TypeGroup> groups{
-        {"motion", QT_TRANSLATE_NOOP("Events", "Motion"),
-         {"motion_started", "motion_detected", "motion"}},
-        {"tamper", QT_TRANSLATE_NOOP("Events", "Tamper"), {"tamper_detected", "scene_change"}},
-        {"pipeline", QT_TRANSLATE_NOOP("Events", "Pipeline"), {"pipeline_run_failed"}},
-        {"system", QT_TRANSLATE_NOOP("Events", "System"),
-         {"camera_offline", "camera_online", "disk_low", "disk_recovered", "license_expiring"}},
-    };
-    return groups;
-}
-
-QStringList allGroups() {
-    QStringList ids;
-    for (const TypeGroup& g : typeGroups())
-        ids << QLatin1String(g.id);
-    return ids;
-}
 
 QDateTime occurredAt(const QJsonObject& e) {
     return QDateTime::fromString(e["occurred_at"].toString(), Qt::ISODateWithMs);
@@ -208,7 +185,7 @@ int EventList::indexOf(const QString& id) const {
 EventsViewModel::EventsViewModel(SiteManager* sites, CameraModel* cameras, ShellViewModel* shell,
                                  ExportModel* exports, QObject* parent)
     : QObject(parent), m_sites(sites), m_cameras(cameras), m_camerasRaw(cameras), m_shell(shell),
-      m_exports(exports), m_list(&m_camerasRaw), m_types(allGroups()) {
+      m_exports(exports), m_list(&m_camerasRaw), m_types(EventTypes::allIds()) {
     m_poll.setInterval(kPollMs);
     connect(&m_poll, &QTimer::timeout, this, &EventsViewModel::refresh);
     if (m_sites)
@@ -353,13 +330,10 @@ QVariantList EventsViewModel::cameraChoices() const {
 
 QVariantList EventsViewModel::typeChoices() const {
     QVariantList out;
-    for (const TypeGroup& g : typeGroups()) {
+    for (const EventTypes::Group& g : EventTypes::groups()) {
         const QString id = QLatin1String(g.id);
-        out << QVariantMap{{"value", id}, {"text", tr(g.title)}, {"on", m_types.contains(id)},
-                           {"icon", id == QLatin1String("motion")     ? "walk"
-                                    : id == QLatin1String("tamper")   ? "eye-off"
-                                    : id == QLatin1String("pipeline") ? "route"
-                                                                      : "alert-triangle"}};
+        out << QVariantMap{{"value", id}, {"text", EventTypes::title(g)}, {"on", m_types.contains(id)},
+                           {"icon", QLatin1String(g.icon)}};
     }
     return out;
 }
@@ -378,7 +352,7 @@ void EventsViewModel::toggleType(const QString& type) {
 
 bool EventsViewModel::filtered() const {
     return m_range != QLatin1String("today") || !m_camera.isEmpty() ||
-           m_types.size() != typeGroups().size();
+           m_types.size() != EventTypes::groups().size();
 }
 
 QVariantList EventsViewModel::chips() const {
@@ -391,11 +365,11 @@ QVariantList EventsViewModel::chips() const {
         out << QVariantMap{{"kind", "camera"},
                            {"text", m_cameras->cameraById(m_camera).value("cameraName", m_camera)},
                            {"removable", true}};
-    if (m_types.size() != typeGroups().size()) {
+    if (m_types.size() != EventTypes::groups().size()) {
         QStringList names;
-        for (const TypeGroup& g : typeGroups())
+        for (const EventTypes::Group& g : EventTypes::groups())
             if (m_types.contains(QLatin1String(g.id)))
-                names << tr(g.title);
+                names << EventTypes::title(g);
         out << QVariantMap{{"kind", "types"}, {"text", names.join(QStringLiteral(", "))},
                            {"removable", true}};
     }
@@ -408,7 +382,7 @@ void EventsViewModel::clearFilter(const QString& kind) {
     else if (kind == QLatin1String("camera"))
         m_camera.clear();
     else if (kind == QLatin1String("types"))
-        m_types = allGroups();
+        m_types = EventTypes::allIds();
     emit filterChanged();
     refresh();
 }
@@ -416,17 +390,13 @@ void EventsViewModel::clearFilter(const QString& kind) {
 void EventsViewModel::resetFilters() {
     m_range = QStringLiteral("today");
     m_camera.clear();
-    m_types = allGroups();
+    m_types = EventTypes::allIds();
     emit filterChanged();
     refresh();
 }
 
 QStringList EventsViewModel::serverTypes() const {
-    QStringList out;
-    for (const TypeGroup& g : typeGroups())
-        if (m_types.contains(QLatin1String(g.id)))
-            out << g.types;
-    return out;
+    return EventTypes::serverTypes(m_types);
 }
 
 QString EventsViewModel::query(bool attentionOnly, const QString& cursor, int limit) const {

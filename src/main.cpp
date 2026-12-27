@@ -39,6 +39,8 @@ Q_IMPORT_QML_PLUGIN(ReeframePlugin)
 #include "AuditViewModel.h"
 #include "CamerasViewModel.h"
 #include "EventsViewModel.h"
+#include "ExportJobs.h"
+#include "SearchViewModel.h"
 #include "LiveLayoutViewModel.h"
 #include "ToastHub.h"
 #include "TimelineController.h"
@@ -179,6 +181,12 @@ int main(int argc, char* argv[]) {
     auto* events = new EventsViewModel(siteManager, cameraModel, shell, exportModel, &app);
     QObject::connect(events, &EventsViewModel::toast, toasts, &ToastHub::show);
     QmlInstance<EventsViewModel>::set(events);
+    auto* jobs = new ExportJobs(siteManager, db, &app);
+    QObject::connect(jobs, &ExportJobs::finished, toasts, &ToastHub::show);
+    QmlInstance<ExportJobs>::set(jobs);
+    auto* search = new SearchViewModel(siteManager, cameraModel, shell, commands, jobs, &app);
+    QObject::connect(search, &SearchViewModel::toast, toasts, &ToastHub::show);
+    QmlInstance<SearchViewModel>::set(search);
     QmlInstance<LiveLayoutViewModel>::set(
         new LiveLayoutViewModel(tileLayoutModel, commands, toasts, &app));
     QmlInstance<SitesViewModel>::set(new SitesViewModel(siteManager, coordinatorManager, &app));

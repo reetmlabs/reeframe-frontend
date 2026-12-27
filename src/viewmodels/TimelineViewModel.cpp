@@ -9,6 +9,7 @@
 #include "CameraModel.h"
 #include "CommandRegistry.h"
 #include "SiteFacts.h"
+#include "ShellViewModel.h"
 #include "SiteManager.h"
 #include "ThemeManager.h"
 #include "TimelineController.h"
@@ -696,6 +697,10 @@ TimelineViewModel::camerasBySite(const QStringList& keys) const {
 }
 
 void TimelineViewModel::onCommand(const QString& id) {
+    // Search and Events have players of their own.
+    if (auto* shell = QmlInstance<ShellViewModel>::find();
+        shell && shell->currentArea() != QLatin1String("live"))
+        return;
     if (id == QLatin1String("playback.toggle"))
         togglePlay();
     else if (id == QLatin1String("frame.back"))

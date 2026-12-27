@@ -11,6 +11,8 @@ class StatusInfoViewModel;
 class AuditViewModel;
 class CamerasViewModel;
 class EventsViewModel;
+class ExportJobs;
+class SearchViewModel;
 class SitesViewModel;
 class ConnectionViewModel;
 class AccountSitesViewModel;
@@ -87,6 +89,8 @@ class TestSetup : public QObject {
     AuditViewModel* m_audit = nullptr;
     CamerasViewModel* m_cameras = nullptr;
     EventsViewModel* m_eventsView = nullptr;
+    ExportJobs* m_jobs = nullptr;
+    SearchViewModel* m_search = nullptr;
     class ToastHub* m_toasts = nullptr;
     class LiveLayoutViewModel* m_liveLayout = nullptr;
     SitesViewModel* m_sitesView = nullptr;

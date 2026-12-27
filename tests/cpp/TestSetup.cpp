@@ -32,6 +32,8 @@
 #include "AuditViewModel.h"
 #include "CamerasViewModel.h"
 #include "EventsViewModel.h"
+#include "ExportJobs.h"
+#include "SearchViewModel.h"
 #include "LiveLayoutViewModel.h"
 #include "ToastHub.h"
 #include "TimelineController.h"
@@ -119,6 +121,9 @@ void TestSetup::qmlEngineAvailable(QQmlEngine* engine) {
         QObject::connect(m_cameras, &CamerasViewModel::toast, m_toasts, &ToastHub::show);
         m_eventsView = new EventsViewModel(m_siteManager, m_cameraModel, m_shell, m_exportModel, this);
         QObject::connect(m_eventsView, &EventsViewModel::toast, m_toasts, &ToastHub::show);
+        m_jobs = new ExportJobs(m_siteManager, m_db, this);
+        m_jobs->setFolder(m_dataDir.filePath(QStringLiteral("exports")));
+        m_search = new SearchViewModel(m_siteManager, m_cameraModel, m_shell, m_commands, m_jobs, this);
         m_liveLayout = new LiveLayoutViewModel(m_tileLayoutModel, m_commands, m_toasts, this);
         m_sitesView = new SitesViewModel(m_siteManager, m_coordinatorManager, this);
         m_connection = new ConnectionViewModel(m_db, m_siteManager, m_coordinatorManager, this);
@@ -147,6 +152,8 @@ void TestSetup::qmlEngineAvailable(QQmlEngine* engine) {
     QmlInstance<AuditViewModel>::set(m_audit);
     QmlInstance<CamerasViewModel>::set(m_cameras);
     QmlInstance<EventsViewModel>::set(m_eventsView);
+    QmlInstance<ExportJobs>::set(m_jobs);
+    QmlInstance<SearchViewModel>::set(m_search);
     QmlInstance<ToastHub>::set(m_toasts);
     QmlInstance<LiveLayoutViewModel>::set(m_liveLayout);
     QmlInstance<SitesViewModel>::set(m_sitesView);

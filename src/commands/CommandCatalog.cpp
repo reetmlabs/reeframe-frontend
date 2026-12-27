@@ -105,8 +105,8 @@ void addDefaultCommands(CommandRegistry* registry) {
     timeline.add("speed.slower", "Slower", "minus", {QKeySequence(Qt::Key_BracketLeft)});
     timeline.add("speed.faster", "Faster", "plus", {QKeySequence(Qt::Key_BracketRight)});
     timeline.add("time.jump", "Jump to time", "calendar", {QKeySequence(Qt::Key_T)});
-    timeline.add("mark.in", "Mark in", "bracket-left", {QKeySequence(Qt::Key_I)});
-    timeline.add("mark.out", "Mark out", "bracket-right", {QKeySequence(Qt::Key_O)});
+    timeline.add("mark.in", "Mark in", "arrow-bar-right", {QKeySequence(Qt::Key_I)});
+    timeline.add("mark.out", "Mark out", "arrow-bar-left", {QKeySequence(Qt::Key_O)});
     timeline.add("clip.export", "Export clip", "download", {QKeySequence(Qt::CTRL | Qt::Key_E)});
 
     Builder list{registry, QStringLiteral("list"), tr("Setup lists")};

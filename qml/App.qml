@@ -67,11 +67,7 @@ Item {
 
         AreaSlot {
             areaId: "search"
-            sourceComponent: PlaceholderArea {
-                iconName: "history"
-                title: qsTr("Search")
-                message: qsTr("Find recordings by time, camera and event.")
-            }
+            sourceComponent: SearchArea { objectName: "searchArea" }
         }
         AreaSlot {
             areaId: "events"
