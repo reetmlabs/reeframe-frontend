@@ -4,6 +4,8 @@
 import QtQuick
 import QtQuick.Controls.Basic
 
+import "../ui"
+
 // Blocking sign-in screen for a single site's primary node. Shown by
 // App.qml whenever the active site has a configured node but no session.
 // Every route except the health check requires a valid token, so nothing
@@ -54,6 +56,12 @@ Item {
         anchors.centerIn: parent
         spacing: Theme.spaceM
         width: 280
+
+        Item {
+            width: parent.width
+            height: loginLogo.height + Theme.spaceXl
+            BrandLogo { id: loginLogo; objectName: "loginLogo"; anchors.horizontalCenter: parent.horizontalCenter }
+        }
 
         Text {
             text: qsTr("Sign in to %1").arg(root.siteName)

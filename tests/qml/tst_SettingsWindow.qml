@@ -137,4 +137,19 @@ TestCase {
         tryCompare(Preferences, "passwordBusy", false, 3000)
         compare(Preferences.passwordError, "")
     }
+
+    function test_8_aboutShowsTheLogoInTheThemesColors() {
+        Preferences.open = true
+        Preferences.current = "about"
+        tryVerify(() => byName(findChild(app, "settingsView"), "aboutLogo") !== null)
+        const logo = byName(findChild(app, "settingsView"), "aboutLogo")
+        tryCompare(logo, "status", Image.Ready)
+        verify(String(logo.source).indexOf("horizontal-color-on-dark") > 0)
+        AppPrefs.theme = "light"
+        verify(String(logo.source).indexOf("horizontal-color-on-light") > 0)
+        AppPrefs.theme = "dark"
+        // A search never lists the logo row.
+        Preferences.query = "Reeframe"
+        verify(byName(findChild(app, "settingsView"), "aboutLogo") === null)
+    }
 }

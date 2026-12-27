@@ -30,24 +30,16 @@ Rectangle {
         anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
         width: Theme.railWidth
 
-        Rectangle {
+        // 24 px at the default size: the small cut, drawn for 18 to 31 px.
+        Image {
+            objectName: "brandLogo"
             anchors.centerIn: parent
-            width: Theme.iconL + 2
+            width: Theme.iconL + 4
             height: width
-            radius: Theme.radiusM
-            color: Theme.accentFill
+            sourceSize: Qt.size(width, height)
+            source: Theme.logoSymbolSmall
             Accessible.role: Accessible.Graphic
             Accessible.name: "Reeframe"
-
-            Rectangle {
-                anchors.centerIn: parent
-                width: parent.width * 0.5
-                height: parent.height * 0.42
-                radius: 2
-                color: "transparent"
-                border.width: 2
-                border.color: Theme.textOnAccent
-            }
         }
     }
 

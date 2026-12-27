@@ -60,8 +60,21 @@ Column {
         onChosen: (v) => Preferences.setValue(row.key, v)
     }
 
+    // The About page's logo.
     Item {
-        visible: row.kind !== "slot"
+        visible: row.kind === "brand"
+        width: row.width
+        height: logoLoader.height + Theme.spaceL * 2
+        Loader {
+            id: logoLoader
+            y: Theme.spaceL
+            active: row.kind === "brand"
+            sourceComponent: BrandLogo { objectName: "aboutLogo" }
+        }
+    }
+
+    Item {
+        visible: row.kind !== "slot" && row.kind !== "brand"
         width: row.width
         height: Math.max(texts.implicitHeight, control.height) + Theme.spaceS * 2
 

@@ -336,7 +336,8 @@ QList<PreferencesModel::Row> PreferencesModel::allRows() const {
             features.isEmpty() ? tr("None") : features.join(QStringLiteral(", ")));
     }
 
-    // About
+    // About. The logo row has no title, so a search never lists it.
+    add("about", "about:brand", "brand", {}, {}, {}, QString());
     add("about", "about:version", "info", tr("Reeframe"), {}, {},
         tr("Version %1").arg(QCoreApplication::applicationVersion()));
     if (c && !c->version().isEmpty())

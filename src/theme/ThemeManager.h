@@ -111,6 +111,14 @@ class ThemeManager : public QObject {
     Q_PROPERTY(QStringList presets READ presets CONSTANT)
     Q_PROPERTY(bool isDark READ isDark NOTIFY themeChanged)
 
+    // The brand logo in the colors for the current theme. The small cuts have
+    // thicker lines and are for heights of 16 to 31 px; the others from 32 px.
+    Q_PROPERTY(QString logoSymbol READ logoSymbol NOTIFY themeChanged)
+    Q_PROPERTY(QString logoSymbolSmall READ logoSymbolSmall NOTIFY themeChanged)
+    Q_PROPERTY(QString logoHorizontal READ logoHorizontal NOTIFY themeChanged)
+    Q_PROPERTY(QString logoHorizontalSmall READ logoHorizontalSmall NOTIFY themeChanged)
+    Q_PROPERTY(QString logoWordmark READ logoWordmark NOTIFY themeChanged)
+
   public:
     struct Palette {
         QColor bgApp, bgPanel, bgWork, bgRaised, bgHover, bgSelected, bgVideo;
@@ -221,6 +229,12 @@ class ThemeManager : public QObject {
     }
     bool isDark() const { return m_p.dark; }
 
+    QString logoSymbol() const { return logo("symbol"); }
+    QString logoSymbolSmall() const { return logo("symbol-small"); }
+    QString logoHorizontal() const { return logo("horizontal"); }
+    QString logoHorizontalSmall() const { return logo("horizontal-small"); }
+    QString logoWordmark() const { return logo("wordmark"); }
+
     static Palette darkPalette();
     static Palette lightPalette();
     static Palette highContrastPalette();
@@ -233,6 +247,7 @@ class ThemeManager : public QObject {
     int px(int base) const { return qRound(base * scale()); }
     qreal interfaceFactor() const;
     QColor soft(QColor c) const;
+    QString logo(const char* cut) const;
 
     Palette m_p;
     QString m_preset;

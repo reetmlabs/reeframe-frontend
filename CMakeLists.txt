@@ -126,6 +126,7 @@ qt_add_qml_module(reeframe-fe-core
         qml/ui/UiSlider.qml
         qml/ui/UiSegmentedControl.qml
         qml/ui/UiChip.qml
+        qml/ui/BrandLogo.qml
         qml/ui/UiProgressBar.qml
         qml/ui/UiBanner.qml
         qml/ui/UiTable.qml

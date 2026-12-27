@@ -61,6 +61,12 @@ Rectangle {
             y: Theme.space3xl
             spacing: Theme.spaceL
 
+            Item {
+                width: parent.width
+                height: firstRunLogo.height + Theme.spaceL
+                BrandLogo { id: firstRunLogo; objectName: "firstRunLogo"; anchors.horizontalCenter: parent.horizontalCenter }
+            }
+
             // Step indicator
             Row {
                 anchors.horizontalCenter: parent.horizontalCenter

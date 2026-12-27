@@ -93,6 +93,11 @@ QColor ThemeManager::soft(QColor c) const {
     return c;
 }
 
+QString ThemeManager::logo(const char* cut) const {
+    return QStringLiteral("qrc:/brand/logo/reeframe-%1-color-on-%2.svg")
+        .arg(QLatin1String(cut), m_p.dark ? QLatin1String("dark") : QLatin1String("light"));
+}
+
 static QColor alpha(const char* hex, qreal a) {
     QColor c(QString::fromLatin1(hex));
     c.setAlphaF(a);

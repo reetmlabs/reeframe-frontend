@@ -59,5 +59,6 @@ def test_finding_a_setting_across_sections(signed_in):
 def test_about_shows_the_app_and_backend_versions(signed_in):
     app = signed_in
     open_section(app, "About")
+    app.find("image", "Reeframe", within=app.find("dialog", "Settings"))
     app.find("label", f"Reeframe: Version {app_version()}")
     app.find("label", "E2E Site server: Version 0.4.0-e2e")

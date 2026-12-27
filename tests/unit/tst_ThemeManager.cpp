@@ -60,6 +60,15 @@ class TestThemeManager : public QObject {
         }
     }
 
+    void logoFollowsTheTheme() {
+        ThemeManager theme(nullptr);
+        QCOMPARE(theme.logoHorizontal(), QStringLiteral("qrc:/brand/logo/reeframe-horizontal-color-on-dark.svg"));
+        theme.applyPreset(QStringLiteral("light"));
+        QCOMPARE(theme.logoSymbolSmall(), QStringLiteral("qrc:/brand/logo/reeframe-symbol-small-color-on-light.svg"));
+        theme.applyPreset(QStringLiteral("high-contrast"));
+        QCOMPARE(theme.logoWordmark(), QStringLiteral("qrc:/brand/logo/reeframe-wordmark-color-on-dark.svg"));
+    }
+
     void unknownPresetChangesNothing() {
         ThemeManager theme(nullptr);
         QSignalSpy spy(&theme, &ThemeManager::themeChanged);
