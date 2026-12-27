@@ -71,6 +71,12 @@ class LiveLayoutViewModel : public QObject {
     Q_PROPERTY(bool dirty READ dirty NOTIFY layoutChanged)
     Q_PROPERTY(bool hasProfile READ hasProfile NOTIFY layoutChanged)
     Q_PROPERTY(QString profileName READ profileName NOTIFY layoutChanged)
+    // The matrix in its own window (Ctrl+Shift+D), for another monitor; the
+    // same items move there, so video doesn't restart. Live then says where
+    // it went. Docking back, or closing the window, returns it.
+    Q_PROPERTY(bool floating READ floating WRITE setFloating NOTIFY floatingChanged)
+    Q_PROPERTY(bool floatFullScreen READ floatFullScreen WRITE setFloatFullScreen NOTIFY floatingChanged)
+    Q_PROPERTY(QString floatTitle READ floatTitle NOTIFY layoutChanged)
     Q_PROPERTY(ProfileListModel* profiles READ profiles CONSTANT)
 
     // What is open: the Grid template menu (G), the name dialog for a new
@@ -101,6 +107,11 @@ class LiveLayoutViewModel : public QObject {
     bool dirty() const;
     bool hasProfile() const;
     QString profileName() const;
+    bool floating() const { return m_floating; }
+    void setFloating(bool floating);
+    bool floatFullScreen() const { return m_floatFullScreen; }
+    void setFloatFullScreen(bool fullScreen);
+    QString floatTitle() const;
     ProfileListModel* profiles() const { return m_profiles; }
     bool templateMenuOpen() const { return m_templateMenuOpen; }
     void setTemplateMenuOpen(bool open);
@@ -138,6 +149,7 @@ class LiveLayoutViewModel : public QObject {
     Q_INVOKABLE QString nameOf(const QString& profileId) const;
 
   signals:
+    void floatingChanged();
     void layoutChanged();
     void editModeChanged();
     void dialogsChanged();
@@ -153,6 +165,8 @@ class LiveLayoutViewModel : public QObject {
     QPointer<ToastHub> m_toasts;
     ProfileListModel* m_profiles;
     bool m_editMode = false;
+    bool m_floating = false;
+    bool m_floatFullScreen = false;
     bool m_templateMenuOpen = false;
     QString m_nameDialog;
     QString m_nameProfile;

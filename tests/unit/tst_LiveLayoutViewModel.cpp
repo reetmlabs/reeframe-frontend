@@ -60,7 +60,7 @@ class TestLiveLayoutViewModel : public QObject {
         QVERIFY(!m_commands->isEnabled("layout.save"));
         QCOMPARE(m_commands->disabledReason("layout.save"), QStringLiteral("No unsaved changes"));
         QVERIFY(m_commands->isEnabled("layout.saveAs"));
-        QVERIFY(!m_commands->isEnabled("matrix.float"));
+        QVERIFY(m_commands->isEnabled("matrix.float"));
         m_vm->applyTemplate("3x3");
         QCOMPARE(m_vm->templateText(), QStringLiteral("3×3"));
         QVERIFY(m_vm->dirty());

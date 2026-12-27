@@ -259,8 +259,8 @@ void LiveLayoutViewModel::syncCommands() {
     m_commands->setEnabled(QStringLiteral("layout.save"), profile && dirty(),
                            profile ? tr("No unsaved changes") : noProfile);
     m_commands->setEnabled(QStringLiteral("layout.saveAs"), profile, noProfile);
-    m_commands->setEnabled(QStringLiteral("matrix.float"), false,
-                           tr("Not available in this version"));
+    m_commands->setEnabled(QStringLiteral("matrix.float"), profile || m_floating, noProfile);
+    m_commands->setChecked(QStringLiteral("matrix.float"), m_floating);
     const auto& rows = m_profiles->rows();
     for (int i = 0; i < 9; ++i)
         m_commands->setEnabled(QStringLiteral("profile.load%1").arg(i + 1), i < rows.size(),
@@ -276,11 +276,39 @@ void LiveLayoutViewModel::onCommand(const QString& id) {
         save();
     else if (id == QLatin1String("layout.saveAs"))
         requestSaveAs();
+    else if (id == QLatin1String("matrix.float"))
+        setFloating(!m_floating);
     else if (id.startsWith(QLatin1String("profile.load"))) {
         const int index = id.mid(12).toInt() - 1;
         if (index >= 0 && index < m_profiles->rows().size())
             load(m_profiles->rows().at(index).id);
     }
+}
+
+// ---------------------------------------------------------------- window
+
+void LiveLayoutViewModel::setFloating(bool floating) {
+    floating = floating && (hasProfile() || m_floating);
+    if (floating == m_floating)
+        return;
+    m_floating = floating;
+    if (!floating)
+        m_floatFullScreen = false;
+    emit floatingChanged();
+    syncCommands();
+}
+
+void LiveLayoutViewModel::setFloatFullScreen(bool fullScreen) {
+    fullScreen = fullScreen && m_floating;
+    if (fullScreen == m_floatFullScreen)
+        return;
+    m_floatFullScreen = fullScreen;
+    emit floatingChanged();
+}
+
+QString LiveLayoutViewModel::floatTitle() const {
+    const QString name = profileName().isEmpty() ? tr("Live") : profileName();
+    return tr("%1 · Reeframe").arg(name);
 }
 
 // ---------------------------------------------------------------- dialogs
