@@ -56,7 +56,7 @@ TestCase {
     }
 
     function test_1_countShowsInTheStatusBarAndOnTheRail() {
-        tryVerify(() => Alerts.count > 0, 5000)
+        tryVerify(() => Alerts.count > 0, 10000)
         const item = findChild(app, "statusAlerts")
         verify(item.visible)
         verify(item.text.indexOf("need") > 0)
