@@ -23,16 +23,28 @@ CameraRows::CameraRows(QObject* parent) : QSortFilterProxyModel(parent) {
     setDynamicSortFilter(true);
 }
 
+// Qt 6.10 brackets a filter change; the release builds with Qt 6.8, which
+// has only invalidateRowsFilter().
 void CameraRows::setStatus(const QString& status) {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 10, 0)
     beginFilterChange();
     m_status = status;
     endFilterChange(QSortFilterProxyModel::Direction::Rows);
+#else
+    m_status = status;
+    invalidateRowsFilter();
+#endif
 }
 
 void CameraRows::setQuery(const QString& query) {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 10, 0)
     beginFilterChange();
     m_query = query.trimmed();
     endFilterChange(QSortFilterProxyModel::Direction::Rows);
+#else
+    m_query = query.trimmed();
+    invalidateRowsFilter();
+#endif
 }
 
 QString CameraRows::statusOf(const QModelIndex& i) {
