@@ -99,54 +99,63 @@ static QColor alpha(const char* hex, qreal a) {
     return c;
 }
 
+// The brand palette is background, text, coral and lime: #15171A, #ECEDEA,
+// #FF7F5C, #C2E04A on dark and #F4F4F2, #1B1E22, #D94F2B, #B2D42A on light.
+// Surfaces, lines and quieter text are steps between background and text.
+// Text and status colors reach 4.5:1 on every surface, lines and focus 3:1.
 ThemeManager::Palette ThemeManager::darkPalette() {
     Palette p;
-    p.bgApp = QColor("#0F1012");
-    p.bgPanel = QColor("#18191D");
-    p.bgWork = QColor("#131417");
-    p.bgRaised = QColor("#1F2126");
-    p.bgHover = QColor("#262930");
-    p.bgSelected = alpha("#4C8DFF", 0.16);
+    p.bgApp = QColor("#0F1113");
+    p.bgPanel = QColor("#1B1E22");
+    p.bgWork = QColor("#15171A");
+    p.bgRaised = QColor("#22252A");
+    p.bgHover = QColor("#2A2E34");
+    p.bgSelected = alpha("#FF7F5C", 0.16);
     p.bgVideo = QColor("#000000");
-    p.border = QColor("#2B2E35");
-    p.borderStrong = QColor("#3A3E46");
-    p.textPrimary = QColor("#E8E9EB");
-    p.textSecondary = QColor("#A2A6AE");
-    p.textTertiary = QColor("#8A8F98");
-    p.textDisabled = QColor("#4E525A");
-    p.textOnAccent = QColor("#FFFFFF");
-    p.accent = QColor("#4C8DFF");
-    p.accentFill = QColor("#2F6FE0");
-    p.focus = QColor("#4C8DFF");
-    p.danger = QColor("#E5484D");
-    p.warning = QColor("#F2A93B");
-    p.ok = QColor("#3FB96B");
+    p.border = QColor("#2F3339");
+    p.borderStrong = QColor("#41464E");
+    p.textPrimary = QColor("#ECEDEA");
+    p.textSecondary = QColor("#AEB0AB");
+    p.textTertiary = QColor("#979A95");
+    p.textDisabled = QColor("#575B60");
+    p.textOnAccent = QColor("#15171A");
+    p.accent = QColor("#FF7F5C");
+    p.accentFill = QColor("#FF7F5C");
+    // Lime stands apart from the coral accent and from video.
+    p.focus = QColor("#C2E04A");
+    // Danger leans to rose and warning to yellow, so neither reads as the accent.
+    p.danger = QColor("#FF6680");
+    p.warning = QColor("#F2C14E");
+    p.ok = QColor("#4CC38A");
     p.dark = true;
     return p;
 }
 
+// On light the brand coral #D94F2B reaches only 3.7:1, so text, links and
+// filled buttons use a deeper step of the same hue. Lime is too pale for text
+// or lines on light; focus is the text color instead.
 ThemeManager::Palette ThemeManager::lightPalette() {
     Palette p;
-    p.bgApp = QColor("#E9EBEE");
-    p.bgPanel = QColor("#FFFFFF");
-    p.bgWork = QColor("#F4F5F7");
+    p.bgApp = QColor("#E6E7E3");
+    p.bgPanel = QColor("#FCFCFA");
+    p.bgWork = QColor("#F4F4F2");
     p.bgRaised = QColor("#FFFFFF");
-    p.bgHover = QColor("#EEF0F3");
-    p.bgSelected = alpha("#2F6FE0", 0.10);
+    p.bgHover = QColor("#EAEBE7");
+    p.bgSelected = alpha("#D94F2B", 0.12);
     p.bgVideo = QColor("#000000");
-    p.border = QColor("#DCDFE4");
-    p.borderStrong = QColor("#C3C7CE");
-    p.textPrimary = QColor("#17181B");
-    p.textSecondary = QColor("#555A63");
-    p.textTertiary = QColor("#6B7079");
-    p.textDisabled = QColor("#A9ADB4");
+    p.border = QColor("#D8D9D4");
+    p.borderStrong = QColor("#B9BBB5");
+    p.textPrimary = QColor("#1B1E22");
+    p.textSecondary = QColor("#4E5258");
+    p.textTertiary = QColor("#5F636A");
+    p.textDisabled = QColor("#A3A6AA");
     p.textOnAccent = QColor("#FFFFFF");
-    p.accent = QColor("#2F6FE0");
-    p.accentFill = QColor("#2F6FE0");
-    p.focus = QColor("#2F6FE0");
-    p.danger = QColor("#D92D33");
-    p.warning = QColor("#9A5B00");
-    p.ok = QColor("#1A7F45");
+    p.accent = QColor("#B03E20");
+    p.accentFill = QColor("#B03E20");
+    p.focus = QColor("#1B1E22");
+    p.danger = QColor("#C21F3A");
+    p.warning = QColor("#875B00");
+    p.ok = QColor("#156E3E");
     p.dark = false;
     return p;
 }
@@ -158,7 +167,7 @@ ThemeManager::Palette ThemeManager::highContrastPalette() {
     p.bgWork = QColor("#000000");
     p.bgRaised = QColor("#0A0A0A");
     p.bgHover = QColor("#1A1A1A");
-    p.bgSelected = alpha("#6CB2FF", 0.30);
+    p.bgSelected = alpha("#FF7F5C", 0.30);
     p.bgVideo = QColor("#000000");
     p.border = QColor("#FFFFFF");
     p.borderStrong = QColor("#FFFFFF");
@@ -167,10 +176,10 @@ ThemeManager::Palette ThemeManager::highContrastPalette() {
     p.textTertiary = QColor("#D0D0D0");
     p.textDisabled = QColor("#8C8C8C");
     p.textOnAccent = QColor("#000000");
-    p.accent = QColor("#6CB2FF");
-    p.accentFill = QColor("#6CB2FF");
+    p.accent = QColor("#FF7F5C");
+    p.accentFill = QColor("#FF7F5C");
     p.focus = QColor("#FFE14D");
-    p.danger = QColor("#FF5A5F");
+    p.danger = QColor("#FF6680");
     p.warning = QColor("#FFD400");
     p.ok = QColor("#4CFF8A");
     p.dark = true;

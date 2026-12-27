@@ -69,7 +69,7 @@ AbstractButton {
                 text: root.badge > 99 ? "99+" : root.badge
                 font.pixelSize: Theme.fontXs - 1
                 font.weight: Font.DemiBold
-                color: "#FFFFFF"
+                color: Theme.textOnAccent
             }
         }
     }
