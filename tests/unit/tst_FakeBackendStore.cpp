@@ -277,13 +277,19 @@ class TestFakeBackendStore : public QObject {
 
     void eventsAreAcknowledgedOnce() {
         start("operator");
-        QJsonObject e = call("GET", "/events?acknowledged=false", 200)["events"][0].toObject();
+        // System events, about no camera, come first: they are the newest.
+        const QJsonArray open = call("GET", "/events?acknowledged=false", 200)["events"].toArray();
+        QCOMPARE(open.size(), 3);
+        QVERIFY(open.at(0)["camera_id"].isNull());
+        QCOMPARE(open.at(0)["severity"].toString(), QStringLiteral("error"));
+        QCOMPARE(call("GET", "/events?type=disk_low", 200)["events"].toArray().size(), 1);
+        QJsonObject e = call("GET", "/events?acknowledged=false&camera_id=cam-front", 200)["events"][0].toObject();
         QCOMPARE(e["camera_id"].toString(), QStringLiteral("cam-front"));
         e = call("POST", "/events/evt-1/acknowledge", 200, {{"note", "checked"}}).object();
         QCOMPARE(e["acknowledgement"].toObject()["note"].toString(), QStringLiteral("checked"));
         e = call("POST", "/events/evt-1/acknowledge", 200, {{"note", "again"}}).object();
         QCOMPARE(e["acknowledgement"].toObject()["note"].toString(), QStringLiteral("checked"));
-        QVERIFY(call("GET", "/events?acknowledged=false", 200)["events"].toArray().isEmpty());
+        QVERIFY(call("GET", "/events?acknowledged=false&camera_id=cam-front", 200)["events"].toArray().isEmpty());
         const QJsonObject many = call("POST", "/events/acknowledge", 200,
                                       {{"event_ids", QJsonArray{"evt-1", "nope"}}}).object();
         QCOMPARE(many["not_found"].toArray(), QJsonArray{"nope"});

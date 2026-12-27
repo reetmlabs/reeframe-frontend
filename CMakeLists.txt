@@ -136,6 +136,8 @@ qt_add_qml_module(reeframe-fe-core
         qml/areas/CamerasArea.qml
         qml/areas/CameraInspector.qml
         qml/areas/CameraDialogs.qml
+        qml/areas/EventsArea.qml
+        qml/areas/EventsInspector.qml
         qml/shell/RailButton.qml
         qml/shell/IconRail.qml
         qml/shell/AreaLayout.qml
@@ -324,6 +326,8 @@ qt_add_qml_module(reeframe-fe-core
         src/viewmodels/CameraFormViewModel.cpp
         src/viewmodels/CameraDiscoveryViewModel.h
         src/viewmodels/CameraDiscoveryViewModel.cpp
+        src/viewmodels/EventsViewModel.h
+        src/viewmodels/EventsViewModel.cpp
         src/ui/Sparkline.h
         src/ui/Sparkline.cpp
         src/ui/RoleTableModel.h
@@ -382,6 +386,8 @@ qt_add_resources(reeframe-fe-core "tabler_icons"
     BASE "assets/icons/tabler"
     FILES
         assets/icons/tabler/activity.svg
+        assets/icons/tabler/checks.svg
+        assets/icons/tabler/walk.svg
         assets/icons/tabler/square-minus.svg
         assets/icons/tabler/square-check.svg
         assets/icons/tabler/square.svg

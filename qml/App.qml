@@ -75,11 +75,7 @@ Item {
         }
         AreaSlot {
             areaId: "events"
-            sourceComponent: PlaceholderArea {
-                iconName: "bell"
-                title: qsTr("Events")
-                message: qsTr("Alerts and system events that need attention.")
-            }
+            sourceComponent: EventsArea { objectName: "eventsArea" }
         }
         AreaSlot {
             areaId: "cameras"

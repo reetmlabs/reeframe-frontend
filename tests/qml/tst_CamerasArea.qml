@@ -17,6 +17,7 @@ TestCase {
     when: windowShown
 
     property string siteId: ""
+    property bool inspectorWas: false
 
     App { id: app; anchors.fill: parent }
 
@@ -30,14 +31,18 @@ TestCase {
         CameraModel.refresh()
         tryCompare(CameraModel, "count", 2, 5000)
         Shell.currentArea = "cameras"
+        inspectorWas = Shell.inspectorVisible
         Shell.inspectorVisible = true
     }
 
     function cleanupTestCase() {
         Cameras.status = "all"
         Cameras.query = ""
+        Shell.inspectorVisible = inspectorWas
         Shell.currentArea = "live"
         SiteManager.removeSite(siteId)
+        // The scenario's cameras would crowd the Live tests that follow.
+        CameraModel.clearTestCameras()
     }
 
     function table() { return findChild(findChild(app, "cameraTable"), "tableView") }

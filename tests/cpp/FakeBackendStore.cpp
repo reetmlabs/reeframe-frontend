@@ -413,7 +413,9 @@ FakeBackendStore::Response FakeBackendStore::handleEvents(const QStringList& par
                     continue;
                 if (e.value("acknowledgement").isNull() || !e.contains("acknowledgement"))
                     e["acknowledgement"] = ack;
-                e["camera_id"] = it.key();
+                e["camera_id"] = it.key() == "system" ? QJsonValue() : QJsonValue(it.key());
+                if (!e.contains("severity"))
+                    e["severity"] = "info";
                 it->replace(i, e);
                 if (found)
                     *found = e;
@@ -440,13 +442,20 @@ FakeBackendStore::Response FakeBackendStore::handleEvents(const QStringList& par
     if (parts.size() != 1)
         return notFound();
     const QStringList cameras = query.value("camera_id").split(',', Qt::SkipEmptyParts);
+    const QStringList types = query.value("type").split(',', Qt::SkipEmptyParts);
     QList<QJsonObject> all;
+    // Events under "system" are about no camera, such as a full disk.
     for (auto it = m_events.cbegin(); it != m_events.cend(); ++it) {
-        if (!cameras.isEmpty() && !cameras.contains(it.key()))
+        const bool system = it.key() == "system";
+        if (!cameras.isEmpty() && (system || !cameras.contains(it.key())))
             continue;
         for (const QJsonValue& v : inRange(*it, query, "occurred_at", "occurred_at")) {
             QJsonObject e = v.toObject();
-            e["camera_id"] = it.key();
+            if (!types.isEmpty() && !types.contains(e["event_type"].toString()))
+                continue;
+            e["camera_id"] = system ? QJsonValue() : QJsonValue(it.key());
+            if (!e.contains("severity"))
+                e["severity"] = "info";
             if (!e.contains("acknowledgement"))
                 e["acknowledgement"] = QJsonValue::Null;
             const bool acked = !e["acknowledgement"].isNull();

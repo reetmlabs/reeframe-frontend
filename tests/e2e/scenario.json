@@ -123,6 +123,15 @@
     ]
   },
   "events": {
+    "system": [
+      { "id": "evt-sys-disk", "event_type": "disk_low", "kind": "disk_low", "severity": "warning",
+        "message": "The recording disk is 92 % full.", "occurred_at": "{{now-300}}",
+        "payload": { "available_bytes": 40000000000, "total_bytes": 500000000000 } },
+      { "id": "evt-sys-run", "event_type": "pipeline_run_failed", "kind": "pipeline_run_failed",
+        "severity": "error", "message": "Night watch failed.", "occurred_at": "{{now-200}}",
+        "subject": { "type": "pipeline", "id": "pl-night", "name": "Night watch" },
+        "payload": { "error": "Transcoding to H.264 needs OpenH264, which is not installed." } }
+    ],
     "cam-front": [
       { "id": "evt-1", "event_type": "motion", "occurred_at": "{{now-5000}}", "payload": {} },
       { "id": "evt-front-2", "event_type": "motion_started", "occurred_at": "{{now-4500}}", "payload": {},
