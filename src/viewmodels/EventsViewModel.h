@@ -11,7 +11,7 @@
 
 class BackendClient;
 class CameraModel;
-class ExportModel;
+class ExportJobs;
 class ShellViewModel;
 class SiteManager;
 
@@ -108,8 +108,6 @@ class EventsViewModel : public QObject {
     Q_PROPERTY(bool canAcknowledge READ canAcknowledge NOTIFY selectionChanged)
     Q_PROPERTY(QString acknowledgeReason READ acknowledgeReason NOTIFY selectionChanged)
     Q_PROPERTY(bool canMarkAllSeen READ canMarkAllSeen NOTIFY countChanged)
-    Q_PROPERTY(QString exportText READ exportText NOTIFY exportChanged)
-    Q_PROPERTY(bool canSaveExport READ canSaveExport NOTIFY exportChanged)
 
   public:
     static EventsViewModel* create(QQmlEngine*, QJSEngine*) {
@@ -117,7 +115,7 @@ class EventsViewModel : public QObject {
     }
 
     EventsViewModel(SiteManager* sites, CameraModel* cameras, ShellViewModel* shell,
-                    ExportModel* exports, QObject* parent = nullptr);
+                    ExportJobs* jobs, QObject* parent = nullptr);
 
     EventList* events() { return &m_list; }
     int view() const { return m_view; }
@@ -154,8 +152,6 @@ class EventsViewModel : public QObject {
     bool canAcknowledge() const;
     QString acknowledgeReason() const;
     bool canMarkAllSeen() const;
-    QString exportText() const;
-    bool canSaveExport() const;
 
     Q_INVOKABLE void refresh();
     Q_INVOKABLE void loadMore();
@@ -173,8 +169,8 @@ class EventsViewModel : public QObject {
     Q_INVOKABLE void resetFilters();
     Q_INVOKABLE void acknowledge(const QString& note);
     Q_INVOKABLE void markAllSeen();
+    // Adds the selected event's clip, 10 s before to 30 s after, to Jobs.
     Q_INVOKABLE void exportClip();
-    Q_INVOKABLE void saveExport();
 
   signals:
     void filterChanged();
@@ -184,7 +180,6 @@ class EventsViewModel : public QObject {
     void camerasChanged();
     void selectionChanged();
     void playInstantChanged();
-    void exportChanged();
     void toast(const QString& message);
 
   private:
@@ -202,7 +197,7 @@ class EventsViewModel : public QObject {
     QPointer<CameraModel> m_cameras;
     CameraModel* m_camerasRaw = nullptr;
     QPointer<ShellViewModel> m_shell;
-    QPointer<ExportModel> m_exports;
+    QPointer<ExportJobs> m_jobs;
     QPointer<BackendClient> m_client;
     EventList m_list;
     QTimer m_poll;
@@ -219,5 +214,4 @@ class EventsViewModel : public QObject {
     QString m_playInstant;
     // Answers to an older query are dropped.
     int m_generation = 0;
-    QString m_exportEventId;
 };

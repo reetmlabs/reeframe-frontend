@@ -180,22 +180,5 @@ Flickable {
                 onClicked: Events.exportClip()
             }
         }
-        Row {
-            visible: Events.exportText.length > 0
-            spacing: Theme.spaceS
-            Text {
-                objectName: "eventExportState"
-                anchors.verticalCenter: parent.verticalCenter
-                text: Events.exportText
-                font.pixelSize: Theme.fontS
-                color: Theme.textSecondary
-            }
-            UiButton {
-                objectName: "eventExportSave"
-                visible: Events.canSaveExport
-                text: qsTr("Save file")
-                onClicked: Events.saveExport()
-            }
-        }
     }
 }

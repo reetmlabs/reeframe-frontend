@@ -126,10 +126,10 @@ void TestSetup::qmlEngineAvailable(QQmlEngine* engine) {
         QObject::connect(m_audit, &AuditViewModel::toast, m_toasts, &ToastHub::show);
         m_cameras = new CamerasViewModel(m_cameraModel, m_siteManager, m_commands, this);
         QObject::connect(m_cameras, &CamerasViewModel::toast, m_toasts, &ToastHub::show);
-        m_eventsView = new EventsViewModel(m_siteManager, m_cameraModel, m_shell, m_exportModel, this);
-        QObject::connect(m_eventsView, &EventsViewModel::toast, m_toasts, &ToastHub::show);
         m_jobs = new ExportJobs(m_siteManager, m_db, this);
         m_jobs->setFolder(m_dataDir.filePath(QStringLiteral("exports")));
+        m_eventsView = new EventsViewModel(m_siteManager, m_cameraModel, m_shell, m_jobs, this);
+        QObject::connect(m_eventsView, &EventsViewModel::toast, m_toasts, &ToastHub::show);
         m_search = new SearchViewModel(m_siteManager, m_cameraModel, m_shell, m_commands, m_jobs, this);
         m_appPrefs = new AppPrefs(m_db, ThemeManager::instance(), this);
         m_preferences = new PreferencesModel(m_appPrefs, m_overlayPrefs, m_siteManager, m_commands, this);

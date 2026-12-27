@@ -235,7 +235,7 @@ void StatusInfoViewModel::setJobs(ExportJobs* jobs) {
     emit exportChanged();
 }
 
-static bool eventsClipRunning(const ExportModel* exports) {
+static bool panelExportRunning(const ExportModel* exports) {
     if (!exports)
         return false;
     const QString s = exports->status();
@@ -243,17 +243,17 @@ static bool eventsClipRunning(const ExportModel* exports) {
 }
 
 bool StatusInfoViewModel::exportRunning() const {
-    return eventsClipRunning(m_exports) || (m_jobs && m_jobs->rowCount() > 0);
+    return panelExportRunning(m_exports) || (m_jobs && m_jobs->rowCount() > 0);
 }
 
 QString StatusInfoViewModel::exportText() const {
     if (m_jobs && m_jobs->rowCount() > 0)
         return m_jobs->statusText();
-    return eventsClipRunning(m_exports) ? tr("Export running") : QString();
+    return panelExportRunning(m_exports) ? tr("Export running") : QString();
 }
 
 QString StatusInfoViewModel::exportCommand() const {
-    return m_jobs && m_jobs->rowCount() > 0 ? QStringLiteral("jobs.open") : QStringLiteral("area.events");
+    return m_jobs && m_jobs->rowCount() > 0 ? QStringLiteral("jobs.open") : QStringLiteral("area.live");
 }
 
 QString StatusInfoViewModel::clockText() const {

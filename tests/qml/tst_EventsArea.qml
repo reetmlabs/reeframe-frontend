@@ -6,8 +6,8 @@ import QtTest
 import Reeframe
 
 // The Events area against the fake backend: the inbox and its count, the
-// type filter, the details of a system event with its error, and
-// acknowledging.
+// type filter, the details of a system event with its error, acknowledging,
+// and exporting a camera event's clip through Jobs.
 TestCase {
     id: testCase
     name: "EventsArea"
@@ -38,6 +38,7 @@ TestCase {
     }
 
     function cleanupTestCase() {
+        Jobs.clearFinished()
         Events.resetFilters()
         Events.view = 0
         Shell.inspectorVisible = inspectorWas
@@ -104,5 +105,22 @@ TestCase {
         const row = Events.selectedRow
         keyClick(Qt.Key_Up)
         compare(Events.selectedRow, Math.max(0, row - 1))
+    }
+
+    function test_6_exportingAClipAddsItToJobs() {
+        Jobs.clearFinished()
+        const before = Jobs.count
+        tryVerify(() => findChild(list(), "event_evt-1") !== null, 5000)
+        mouseClick(findChild(list(), "event_evt-1"))
+        compare(Events.playCameraId, "cam-front")
+        const button = findChild(app, "eventExport")
+        tryVerify(() => button.visible && button.width > 0)
+        waitForRendering(button)
+        mouseClick(button)
+        tryCompare(Jobs, "count", before + 1, 3000)
+        tryVerify(() => Jobs.data(Jobs.index(Jobs.count - 1, 0), 259) === "done", 8000)
+        verify(Jobs.data(Jobs.index(Jobs.count - 1, 0), 258).indexOf("Saved as Front Door") === 0)
+        // The status bar's Jobs item opens the Jobs popup.
+        compare(StatusInfo.exportCommand, "jobs.open")
     }
 }

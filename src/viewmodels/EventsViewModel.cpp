@@ -6,7 +6,7 @@
 #include "BackendClient.h"
 #include "CameraModel.h"
 #include "EventTypes.h"
-#include "ExportModel.h"
+#include "ExportJobs.h"
 #include "ShellViewModel.h"
 #include "SiteManager.h"
 #include <QDateTime>
@@ -183,9 +183,9 @@ int EventList::indexOf(const QString& id) const {
 // ---------------------------------------------------------------- view model
 
 EventsViewModel::EventsViewModel(SiteManager* sites, CameraModel* cameras, ShellViewModel* shell,
-                                 ExportModel* exports, QObject* parent)
+                                 ExportJobs* jobs, QObject* parent)
     : QObject(parent), m_sites(sites), m_cameras(cameras), m_camerasRaw(cameras), m_shell(shell),
-      m_exports(exports), m_list(&m_camerasRaw), m_types(EventTypes::allIds()) {
+      m_jobs(jobs), m_list(&m_camerasRaw), m_types(EventTypes::allIds()) {
     m_poll.setInterval(kPollMs);
     connect(&m_poll, &QTimer::timeout, this, &EventsViewModel::refresh);
     if (m_sites)
@@ -200,13 +200,6 @@ EventsViewModel::EventsViewModel(SiteManager* sites, CameraModel* cameras, Shell
         connect(m_cameras, &QAbstractItemModel::modelReset, this, &EventsViewModel::camerasChanged);
         connect(m_cameras, &QAbstractItemModel::rowsInserted, this, &EventsViewModel::camerasChanged);
         connect(m_cameras, &QAbstractItemModel::rowsRemoved, this, &EventsViewModel::camerasChanged);
-    }
-    if (m_exports) {
-        connect(m_exports, &ExportModel::statusChanged, this, &EventsViewModel::exportChanged);
-        connect(m_exports, &ExportModel::downloadCompleted, this, [this](const QString& path) {
-            emit toast(tr("Clip saved to %1").arg(path));
-        });
-        connect(m_exports, &ExportModel::downloadFailed, this, &EventsViewModel::toast);
     }
     watchClient();
 }
@@ -662,35 +655,12 @@ void EventsViewModel::markAllSeen() {
 
 void EventsViewModel::exportClip() {
     const QDateTime at = occurredAt(m_selected);
-    if (!m_exports || playCameraId().isEmpty() || !at.isValid())
+    const QString cameraId = playCameraId();
+    if (!m_jobs || cameraId.isEmpty() || !at.isValid())
         return;
-    m_exportEventId = m_selected["id"].toString();
-    m_exports->requestExport(playCameraId(), rfc3339(at.addSecs(-kClipBeforeSecs)),
-                             rfc3339(at.addSecs(kClipAfterSecs)));
-    emit exportChanged();
-}
-
-QString EventsViewModel::exportText() const {
-    if (!m_exports || m_exportEventId.isEmpty() || m_exportEventId != m_selected["id"].toString())
-        return {};
-    const QString s = m_exports->status();
-    if (s == QLatin1String("pending") || s == QLatin1String("processing"))
-        return tr("Preparing the clip");
-    if (s == QLatin1String("completed"))
-        return tr("The clip is ready.");
-    if (s == QLatin1String("failed"))
-        return m_exports->error().isEmpty() ? tr("The clip could not be made.") : m_exports->error();
-    return {};
-}
-
-bool EventsViewModel::canSaveExport() const {
-    return !exportText().isEmpty() && m_exports->status() == QLatin1String("completed");
-}
-
-void EventsViewModel::saveExport() {
-    if (!canSaveExport())
-        return;
-    const QString path = m_exports->chooseSaveLocation();
-    if (!path.isEmpty())
-        m_exports->downloadTo(path);
+    const QString name = m_cameras ? m_cameras->cameraById(cameraId).value("cameraName", cameraId).toString()
+                                   : cameraId;
+    m_jobs->add(cameraId, name, at.addSecs(-kClipBeforeSecs).toMSecsSinceEpoch(),
+                at.addSecs(kClipAfterSecs).toMSecsSinceEpoch());
+    emit toast(tr("Export started. It shows under Jobs in the status bar."));
 }

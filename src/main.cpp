@@ -179,14 +179,14 @@ int main(int argc, char* argv[]) {
     auto* cameras = new CamerasViewModel(cameraModel, siteManager, commands, &app);
     QObject::connect(cameras, &CamerasViewModel::toast, toasts, &ToastHub::show);
     QmlInstance<CamerasViewModel>::set(cameras);
-    auto* events = new EventsViewModel(siteManager, cameraModel, shell, exportModel, &app);
-    QObject::connect(events, &EventsViewModel::toast, toasts, &ToastHub::show);
-    QmlInstance<EventsViewModel>::set(events);
     auto* jobs = new ExportJobs(siteManager, db, &app);
     QObject::connect(jobs, &ExportJobs::finished, toasts, &ToastHub::show);
     QmlInstance<ExportJobs>::set(jobs);
     jobs->setCommands(commands);
     statusInfo->setJobs(jobs);
+    auto* events = new EventsViewModel(siteManager, cameraModel, shell, jobs, &app);
+    QObject::connect(events, &EventsViewModel::toast, toasts, &ToastHub::show);
+    QmlInstance<EventsViewModel>::set(events);
     auto* search = new SearchViewModel(siteManager, cameraModel, shell, commands, jobs, &app);
     QObject::connect(search, &SearchViewModel::toast, toasts, &ToastHub::show);
     QmlInstance<SearchViewModel>::set(search);

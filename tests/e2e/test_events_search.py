@@ -29,3 +29,16 @@ def test_search_lists_a_lane_per_camera(signed_in):
     app.find("list item", "Back Yard", within=lanes)
     app.find("page tab", "Today").click()
     app.find("tree", "Cameras to search")
+
+
+def test_an_events_clip_is_exported_through_jobs(signed_in):
+    app = signed_in
+    flows.go_to(app, "Events")
+    events = app.find("list", "Events")
+    app.find("list item", "Front Door", contains=True, within=events).click()
+    app.button("Export clip").click()
+    app.button("1 export saved", timeout=15).click()
+    jobs = app.find("list", "Exports", within=app.find("dialog", "Exports"))
+    # 10 s before the event to 30 s after it.
+    app.find("list item", "Front Door", contains=True, within=jobs)
+    assert app.find("list item", "(40 s)", contains=True, within=jobs)
