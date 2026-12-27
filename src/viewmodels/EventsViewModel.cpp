@@ -537,6 +537,16 @@ void EventsViewModel::replay() {
     emit playInstantChanged();
 }
 
+void EventsViewModel::showEvent(const QVariantMap& event) {
+    if (m_shell)
+        m_shell->setCurrentArea(QStringLiteral("events"));
+    m_selected = QJsonObject::fromVariantMap(event);
+    m_list.setSelectedId(m_selected["id"].toString());
+    emit selectionChanged();
+    replay();
+    refresh();
+}
+
 QString EventsViewModel::selectedTitle() const {
     return hasSelection() ? EventList::titleOf(m_selected) : QString();
 }

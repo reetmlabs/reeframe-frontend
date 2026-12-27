@@ -84,8 +84,10 @@ void ToastHub::showError(const QString& message) {
         push({0, QStringLiteral("error"), message, {}, {}, {}, 0}, kLifeMs);
 }
 
-void ToastHub::showAlert(const QString& title, const QString& detail, const QVariant& payload) {
-    push({0, QStringLiteral("alert"), title, detail, tr("Play"), payload, 0}, kLifeMs);
+void ToastHub::showAlert(const QString& title, const QString& detail, const QVariant& payload,
+                         const QString& actionText) {
+    push({0, QStringLiteral("alert"), title, detail, actionText.isEmpty() ? tr("Play") : actionText, payload, 0},
+         kLifeMs);
 }
 
 void ToastHub::showWithAction(const QString& message, const QString& actionText, const QVariant& data,

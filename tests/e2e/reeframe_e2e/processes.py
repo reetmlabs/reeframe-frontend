@@ -42,6 +42,15 @@ class FakeBackend:
             if (method is None or r["method"] == method) and r["path"].startswith(path_prefix)
         ]
 
+    def add_event(self, camera_id, event_type="motion_started"):
+        """A new event happening now on the fake server."""
+        request = urllib.request.Request(
+            self.url + "/__fake/events", method="POST",
+            data=json.dumps({"camera_id": camera_id, "event_type": event_type}).encode(),
+            headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(request, timeout=5) as reply:
+            return json.load(reply)
+
     def stop(self):
         self.proc.send_signal(signal.SIGTERM)
         self.proc.wait(timeout=5)

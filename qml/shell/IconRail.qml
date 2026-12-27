@@ -46,6 +46,7 @@ Rectangle {
                     iconName: entry.modelData.icon
                     shortcut: entry.modelData.shortcut
                     current: Shell.currentArea === entry.modelData.areaId
+                    badge: entry.modelData.areaId === "events" ? Alerts.count : 0
                     onClicked: Shell.currentArea = entry.modelData.areaId
                 }
             }

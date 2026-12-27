@@ -120,6 +120,30 @@ FakeBackendStore::Response FakeBackendStore::handle(const QByteArray& method,
     }
     if (m_coordinator && method == "POST" && (path == "/login" || path == "/refresh"))
         return coordinatorLogin(path, body);
+    // A new event now, for tests of what the app does when one arrives.
+    if (path == "/__fake/events" && method == "POST") {
+        QJsonObject e{{"id", QStringLiteral("evt-new-%1").arg(++m_newEvents)},
+                      {"event_type", body["event_type"].toString("motion_started")},
+                      {"severity", "info"},
+                      {"occurred_at", QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs)}};
+        e["kind"] = e["event_type"];
+        const QString key = body["camera_id"].isString() ? body["camera_id"].toString() : QStringLiteral("system");
+        QJsonArray list = m_events.value(key);
+        list.prepend(e);
+        m_events.insert(key, list);
+        return json(201, e);
+    }
+    // Takes the events added above away again.
+    if (path == "/__fake/events" && method == "DELETE") {
+        for (auto it = m_events.begin(); it != m_events.end(); ++it) {
+            QJsonArray kept;
+            for (const QJsonValue& v : std::as_const(*it))
+                if (!v["id"].toString().startsWith("evt-new-"))
+                    kept.append(v);
+            *it = kept;
+        }
+        return json(200, QJsonObject{});
+    }
     if (parts.value(0) == "__fake" && parts.value(1) == "exports")
         return {200, QByteArray("fake mp4 export data\n"), "video/mp4"};
     const QByteArray bearer = "Bearer ";

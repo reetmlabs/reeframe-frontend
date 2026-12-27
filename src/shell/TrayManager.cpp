@@ -3,6 +3,8 @@
 
 #include "TrayManager.h"
 
+#include <QPainter>
+
 #include <QAction>
 #include <QCoreApplication>
 #include <QEvent>
@@ -86,11 +88,32 @@ void TrayManager::updateIcon() {
     icon.addFile(":/icons/reframe-icon-256.png", {256, 256});
     if (icon.isNull())
         icon = QIcon::fromTheme("camera-video", QIcon::fromTheme("video-display"));
+    // A red dot in the corner while something needs attention.
+    if (m_alertBadge) {
+        QIcon dotted;
+        for (const int size : {16, 32, 48}) {
+            QPixmap pixmap = icon.pixmap(size, size);
+            QPainter painter(&pixmap);
+            painter.setRenderHint(QPainter::Antialiasing);
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(QColor(0xE5, 0x48, 0x4D));
+            const qreal r = size * 0.22;
+            painter.drawEllipse(QPointF(size - r - 1, r + 1), r, r);
+            painter.end();
+            dotted.addPixmap(pixmap);
+        }
+        icon = dotted;
+    }
     m_tray->setIcon(icon);
-    m_tray->setToolTip(m_alertBadge ? "Reeframe VMS — Alert" : "Reeframe VMS");
+    m_tray->setToolTip(m_alertBadge ? tr("Reeframe: events need attention") : QStringLiteral("Reeframe VMS"));
 }
 
 /* ----- Public API ----- */
+
+void TrayManager::notify(const QString& title, const QString& body) {
+    if (m_trayAvailable && QSystemTrayIcon::supportsMessages())
+        m_tray->showMessage(title, body, QSystemTrayIcon::Information, 6000);
+}
 
 void TrayManager::setAlertBadge(bool active) {
     if (m_alertBadge == active)

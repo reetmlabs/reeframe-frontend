@@ -33,6 +33,7 @@ Q_IMPORT_QML_PLUGIN(ReeframePlugin)
 #include "UsersViewModel.h"
 #include "HealthViewModel.h"
 #include "FirstRunViewModel.h"
+#include "AlertsViewModel.h"
 #include "PipelineGraphModel.h"
 #include "PipelineModel.h"
 #include "RecordingModel.h"
@@ -194,6 +195,9 @@ int main(int argc, char* argv[]) {
     QmlInstance<SearchViewModel>::set(search);
     auto* appPrefs = new AppPrefs(db, theme, &app);
     QmlInstance<AppPrefs>::set(appPrefs);
+    auto* alerts = new AlertsViewModel(siteManager, cameraModel, appPrefs, toasts, commands, &app);
+    alerts->setEvents(events, shell);
+    QmlInstance<AlertsViewModel>::set(alerts);
     auto* preferences = new PreferencesModel(appPrefs, overlayPrefs, siteManager, commands, &app);
     QObject::connect(preferences, &PreferencesModel::toast, toasts, &ToastHub::show);
     QmlInstance<PreferencesModel>::set(preferences);
@@ -241,7 +245,10 @@ int main(int argc, char* argv[]) {
                 theme->setScreenSize(screen->size());
         });
         auto* tray = new TrayManager(window, &app);
-        Q_UNUSED(tray)
+        alerts->setWindow(window);
+        QObject::connect(alerts, &AlertsViewModel::desktopNotify, tray, &TrayManager::notify);
+        QObject::connect(alerts, &AlertsViewModel::changed, tray,
+                         [tray, alerts] { tray->setAlertBadge(alerts->count() > 0); });
     }
 
     return app.exec();

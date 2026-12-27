@@ -23,6 +23,9 @@ TestCase {
     function idAt(row) { return Toasts.data(Toasts.index(row, 0), Qt.UserRole + 1) }
     function titleAt(row) { return Toasts.data(Toasts.index(row, 0), Qt.UserRole + 3) }
 
+    // Toasts from earlier test files may still be up.
+    function init() { cleanup() }
+
     function cleanup() {
         Toasts.held = false
         while (Toasts.count > 0)

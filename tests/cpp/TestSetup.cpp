@@ -25,6 +25,7 @@
 #include "UsersViewModel.h"
 #include "HealthViewModel.h"
 #include "FirstRunViewModel.h"
+#include "AlertsViewModel.h"
 #include "PipelineGraphModel.h"
 #include "PipelineModel.h"
 #include "RecordingModel.h"
@@ -132,6 +133,8 @@ void TestSetup::qmlEngineAvailable(QQmlEngine* engine) {
         m_search = new SearchViewModel(m_siteManager, m_cameraModel, m_shell, m_commands, m_jobs, this);
         m_appPrefs = new AppPrefs(m_db, ThemeManager::instance(), this);
         m_preferences = new PreferencesModel(m_appPrefs, m_overlayPrefs, m_siteManager, m_commands, this);
+        m_alerts = new AlertsViewModel(m_siteManager, m_cameraModel, m_appPrefs, m_toasts, m_commands, this);
+        m_alerts->setEvents(m_eventsView, m_shell);
         QObject::connect(m_preferences, &PreferencesModel::toast, m_toasts, &ToastHub::show);
         m_users = new UsersViewModel(m_siteManager, m_shell, m_commands, this);
         QObject::connect(m_users, &UsersViewModel::toast, m_toasts, &ToastHub::show);
@@ -170,6 +173,7 @@ void TestSetup::qmlEngineAvailable(QQmlEngine* engine) {
     QmlInstance<ExportJobs>::set(m_jobs);
     QmlInstance<SearchViewModel>::set(m_search);
     QmlInstance<AppPrefs>::set(m_appPrefs);
+    QmlInstance<AlertsViewModel>::set(m_alerts);
     QmlInstance<PreferencesModel>::set(m_preferences);
     QmlInstance<UsersViewModel>::set(m_users);
     QmlInstance<HealthViewModel>::set(m_health);

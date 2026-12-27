@@ -103,6 +103,14 @@ Rectangle {
             text: StatusInfo.streamsText
         }
         Item_ {
+            objectName: "statusAlerts"
+            visible: Alerts.count > 0
+            iconName: "bell"
+            text: Alerts.text
+            state_: "danger"
+            commandId: "alerts.open"
+        }
+        Item_ {
             objectName: "statusExport"
             visible: StatusInfo.exportRunning
             iconName: "download"

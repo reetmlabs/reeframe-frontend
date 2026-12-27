@@ -30,7 +30,8 @@ class ToastHub : public QAbstractListModel {
     static constexpr int kLifeMs = 6000;
 
     static ToastHub* create(QQmlEngine*, QJSEngine*) { return QmlInstance<ToastHub>::get(); }
-    explicit ToastHub(QObject* parent = nullptr);
+    // No default: QML would then make its own instance instead of create().
+    explicit ToastHub(QObject* parent);
 
     int rowCount(const QModelIndex& parent = {}) const override;
     QVariant data(const QModelIndex& index, int role) const override;
@@ -42,7 +43,8 @@ class ToastHub : public QAbstractListModel {
     Q_INVOKABLE void show(const QString& message);
     Q_INVOKABLE void showError(const QString& message);
     // An event: Play emits playRequested with the payload.
-    Q_INVOKABLE void showAlert(const QString& title, const QString& detail, const QVariant& payload);
+    Q_INVOKABLE void showAlert(const QString& title, const QString& detail, const QVariant& payload,
+                               const QString& actionText = {});
     // A message with one action that emits actionTriggered with data, such
     // as Undo after a delete, kept for lifeMs.
     Q_INVOKABLE void showWithAction(const QString& message, const QString& actionText,

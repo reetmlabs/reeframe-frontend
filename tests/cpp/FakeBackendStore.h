@@ -130,6 +130,7 @@ class FakeBackendStore {
     QHash<QString, QJsonArray> m_recordings;
     QHash<QString, QJsonArray> m_dailySummaries;
     QHash<QString, QJsonArray> m_events;
+    int m_newEvents = 0;
     // Per-camera retention overrides, by camera id.
     QHash<QString, QJsonObject> m_retention;
     // ONVIF devices the probe finds.

@@ -58,8 +58,9 @@ TestCase {
         verify(PendingDeletes.isPending(id));
 
         // Undo via the toast's own button.
-        compare(Toasts.count, 1);
-        Toasts.activate(Toasts.data(Toasts.index(0, 0), Qt.UserRole + 1));
+        // The newest toast is the last one.
+        verify(Toasts.count > 0);
+        Toasts.activate(Toasts.data(Toasts.index(Toasts.count - 1, 0), Qt.UserRole + 1));
 
         tryCompare(listRow, "visible", true);
         verify(!PendingDeletes.isPending(id));

@@ -16,6 +16,8 @@ class TrayManager : public QObject {
     explicit TrayManager(QQuickWindow* window, QObject* parent = nullptr);
 
     void setAlertBadge(bool active);
+    // A desktop notification, where the desktop offers a tray.
+    void notify(const QString& title, const QString& body);
 
   protected:
     bool eventFilter(QObject* obj, QEvent* event) override;

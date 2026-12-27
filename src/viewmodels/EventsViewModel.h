@@ -164,6 +164,9 @@ class EventsViewModel : public QObject {
     Q_INVOKABLE void selectPrevious();
     // Plays the selected event again from its start.
     Q_INVOKABLE void replay();
+    // Opens Events with this event (from GET /events) selected and playing,
+    // such as from an alert's Play.
+    Q_INVOKABLE void showEvent(const QVariantMap& event);
     Q_INVOKABLE void toggleType(const QString& type);
     // Removes one chip's filter: range, camera or types.
     Q_INVOKABLE void clearFilter(const QString& kind);

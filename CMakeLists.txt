@@ -354,6 +354,8 @@ qt_add_qml_module(reeframe-fe-core
         src/viewmodels/HealthViewModel.cpp
         src/viewmodels/FirstRunViewModel.h
         src/viewmodels/FirstRunViewModel.cpp
+        src/viewmodels/AlertsViewModel.h
+        src/viewmodels/AlertsViewModel.cpp
         src/ui/Sparkline.h
         src/ui/Sparkline.cpp
         src/ui/RoleTableModel.h

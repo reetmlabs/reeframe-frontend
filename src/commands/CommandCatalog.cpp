@@ -43,6 +43,7 @@ void addDefaultCommands(CommandRegistry* registry) {
     global.add("area.live", "Go to Live", "layout-grid", {QKeySequence(Qt::CTRL | Qt::Key_1)});
     global.add("area.search", "Go to Search", "history", {QKeySequence(Qt::CTRL | Qt::Key_2)});
     global.add("area.events", "Go to Events", "bell", {QKeySequence(Qt::CTRL | Qt::Key_3)});
+    global.add("alerts.open", "Show events that need attention", "bell", {});
     global.add("area.cameras", "Go to Cameras", "video", {QKeySequence(Qt::CTRL | Qt::Key_4)});
     global.add("area.automation", "Go to Automation", "route", {QKeySequence(Qt::CTRL | Qt::Key_5)});
     global.add("area.sites", "Go to Sites", "world", {QKeySequence(Qt::CTRL | Qt::Key_6)});
