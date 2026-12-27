@@ -96,11 +96,7 @@ Item {
         }
         AreaSlot {
             areaId: "health"
-            sourceComponent: PlaceholderArea {
-                iconName: "activity"
-                title: qsTr("System health")
-                message: qsTr("Servers, storage, streams and logs.")
-            }
+            sourceComponent: HealthArea { objectName: "healthArea" }
         }
     }
 

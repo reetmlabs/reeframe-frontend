@@ -34,6 +34,7 @@ class OverlayPrefs;
 class AppPrefs;
 class PreferencesModel;
 class UsersViewModel;
+class HealthViewModel;
 class SourceModel;
 class DestinationModel;
 class PipelineModel;
@@ -97,6 +98,7 @@ class TestSetup : public QObject {
     AppPrefs* m_appPrefs = nullptr;
     PreferencesModel* m_preferences = nullptr;
     UsersViewModel* m_users = nullptr;
+    HealthViewModel* m_health = nullptr;
     class ToastHub* m_toasts = nullptr;
     class LiveLayoutViewModel* m_liveLayout = nullptr;
     SitesViewModel* m_sitesView = nullptr;

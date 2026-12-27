@@ -23,6 +23,7 @@
 #include "AppPrefs.h"
 #include "PreferencesModel.h"
 #include "UsersViewModel.h"
+#include "HealthViewModel.h"
 #include "PipelineGraphModel.h"
 #include "PipelineModel.h"
 #include "RecordingModel.h"
@@ -133,6 +134,7 @@ void TestSetup::qmlEngineAvailable(QQmlEngine* engine) {
         QObject::connect(m_preferences, &PreferencesModel::toast, m_toasts, &ToastHub::show);
         m_users = new UsersViewModel(m_siteManager, m_shell, m_commands, this);
         QObject::connect(m_users, &UsersViewModel::toast, m_toasts, &ToastHub::show);
+        m_health = new HealthViewModel(m_siteManager, m_shell, this);
         m_liveLayout = new LiveLayoutViewModel(m_tileLayoutModel, m_commands, m_toasts, this);
         m_sitesView = new SitesViewModel(m_siteManager, m_coordinatorManager, this);
         m_connection = new ConnectionViewModel(m_db, m_siteManager, m_coordinatorManager, this);
@@ -166,6 +168,7 @@ void TestSetup::qmlEngineAvailable(QQmlEngine* engine) {
     QmlInstance<AppPrefs>::set(m_appPrefs);
     QmlInstance<PreferencesModel>::set(m_preferences);
     QmlInstance<UsersViewModel>::set(m_users);
+    QmlInstance<HealthViewModel>::set(m_health);
     QmlInstance<ToastHub>::set(m_toasts);
     QmlInstance<LiveLayoutViewModel>::set(m_liveLayout);
     QmlInstance<SitesViewModel>::set(m_sitesView);

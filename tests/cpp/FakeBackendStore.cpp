@@ -445,6 +445,8 @@ FakeBackendStore::Response FakeBackendStore::handleSystem(const QString& path,
             {"status", "ok"}, {"version", m_health.value("version").toString()},
             {"uptime_secs", m_startedAt.secsTo(QDateTime::currentDateTimeUtc())},
             {"database", QJsonObject{{"ok", true}, {"error", QJsonValue::Null}}},
+            {"memory", QJsonObject{{"total_bytes", 16LL << 30}, {"available_bytes", 6LL << 30}}},
+            {"process", QJsonObject{{"cpu_percent", 12.5}, {"rss_bytes", 310LL << 20}}},
             {"storage", m_storage.isEmpty() ? QJsonValue::Null : QJsonValue(m_storage)},
             {"timezone", m_systemTimezone.isEmpty() ? QJsonValue::Null : QJsonValue(m_systemTimezone)},
             {"cameras", cameras}});
