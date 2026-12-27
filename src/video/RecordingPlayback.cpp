@@ -13,6 +13,7 @@ RecordingPlayback::RecordingPlayback(QObject* parent) : QObject(parent) {
         setHardware(hw);
     });
     connect(&m_decoder, &RecordingDecoder::recovered, this, &RecordingPlayback::setHardware);
+    connect(&m_decoder, &RecordingDecoder::switched, this, &RecordingPlayback::setHardware);
     connect(&m_decoder, &RecordingDecoder::frameReady, this, [this] {
         const QVideoFrame frame = m_decoder.takeFrame();
         if (m_sink && frame.isValid())

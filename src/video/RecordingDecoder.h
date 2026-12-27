@@ -17,8 +17,10 @@ class RecordingDecoderRun;
 // Decoding runs on the GPU through VA-API when it can. When the decoder
 // reports an error (a VA-API surface that fails to sync, for example), the
 // decoder is opened again at the position last shown; when that happens a
-// second time in the same file, the file goes on in software. A position
-// past the end of the file shows its last frame.
+// second time in the same file, the file goes on in software. At 4x and
+// faster it decodes in software too: copying every GPU frame back to memory
+// is slower there than decoding on the processor. A position past the end of
+// the file shows its last frame.
 //
 // Signals arrive on the thread that owns the decoder. stop() and the
 // destructor return at once; the worker finishes on its own.
@@ -47,6 +49,12 @@ class RecordingDecoder : public QObject {
 
     // Decoder errors after which a file goes on in software.
     static constexpr int kErrorsBeforeSoftware = 2;
+    // Playback rates from which a file decodes in software.
+    static constexpr double kSoftwareFromRate = 4;
+    // Whether to decode on the GPU, given that it can decode the file.
+    static bool usesGpu(int errors, double rate) {
+        return errors < kErrorsBeforeSoftware && rate < kSoftwareFromRate;
+    }
     // Test hook: the next n decoded frames count as decoder errors.
     static void failNextFramesForTest(int n);
 
@@ -57,6 +65,9 @@ class RecordingDecoder : public QObject {
     // The decoder failed and was opened again at the last position, on the
     // GPU when hardware is true.
     void recovered(bool hardware);
+    // The rate crossed kSoftwareFromRate and the decoder was opened again at
+    // the last position, on the GPU when hardware is true.
+    void switched(bool hardware);
     // The last frame of the file is showing.
     void ended();
     // Opening or reading failed. The decoder has stopped.

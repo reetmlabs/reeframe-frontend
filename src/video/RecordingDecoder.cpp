@@ -62,6 +62,7 @@ class RecordingDecoderRun : public QObject {
     void opened(qint64 durationMs, bool hardware);
     void frameReady();
     void recovered(bool hardware);
+    void switched(bool hardware);
     void ended();
     void failed(const QString& message);
 
@@ -188,10 +189,20 @@ void play(RecordingDecoderRun* run, const RecordingDecoder::Source& source, qint
             QStringLiteral("no decoder for %1").arg(avcodec_get_name(params->codec_id)));
         return;
     }
-    const bool gpu = vaapiDevice() && decodesOnVaapi(codec);
+    double startRate = 1;
+    {
+        std::lock_guard lock(run->mutex);
+        startRate = run->rate > 0 ? run->rate : 1;
+    }
+    const bool gpuAvailable = vaapiDevice() && decodesOnVaapi(codec);
+    // False once the GPU decoder failed to open for this file.
+    bool gpuOpens = true;
+    const bool gpu = gpuAvailable && RecordingDecoder::usesGpu(0, startRate);
     d.codec = openDecoder(codec, params, gpu, &err);
-    if (!d.codec && gpu)
+    if (!d.codec && gpu) {
+        gpuOpens = false;
         d.codec = openDecoder(codec, params, false, &err);
+    }
     if (!d.codec) {
         emit run->failed(QStringLiteral("decoder: %1").arg(errorText(err)));
         return;
@@ -218,29 +229,38 @@ void play(RecordingDecoderRun* run, const RecordingDecoder::Source& source, qint
     qint64 anchorMs = 0;
     qint64 lastShownMs = target;
     int errors = 0;
+    bool switchDecoder = false;
 
-    // Opens the decoder again and goes back to the last frame shown.
+    // Opens the decoder again and goes back to the last frame shown. With
+    // next, the picture goes on with the frame after it.
+    const auto reopen = [&](bool hardware, bool next) -> bool {
+        avcodec_free_context(&d.codec);
+        d.codec = openDecoder(codec, params, hardware, &err);
+        if (!d.codec && hardware) {
+            gpuOpens = false;
+            d.codec = openDecoder(codec, params, false, &err);
+        }
+        if (!d.codec) {
+            emit run->failed(QStringLiteral("decoder: %1").arg(errorText(err)));
+            return false;
+        }
+        // A seek asked at the same time wins over the last position.
+        const bool resume = shown && !seekPending;
+        target = resume ? lastShownMs : target;
+        seekPending = true;
+        if (resume && next)
+            showFrom = lastShownMs + frameMs / 2;
+        return true;
+    };
+
     const auto recover = [&]() -> bool {
         ++errors;
         if (errors > RecordingDecoder::kErrorsBeforeSoftware)
             return true; // as LiveDecoder: a damaged packet only loses its frame
         const bool hardware =
-            d.codec->hw_device_ctx != nullptr && errors < RecordingDecoder::kErrorsBeforeSoftware;
-        avcodec_free_context(&d.codec);
-        d.codec = openDecoder(codec, params, hardware, &err);
-        if (!d.codec && hardware)
-            d.codec = openDecoder(codec, params, false, &err);
-        if (!d.codec) {
-            emit run->failed(QStringLiteral("decoder: %1").arg(errorText(err)));
+            d.codec->hw_device_ctx != nullptr && RecordingDecoder::usesGpu(errors, rate);
+        if (!reopen(hardware, true))
             return false;
-        }
-        const bool resume = shown;
-        target = resume ? lastShownMs : target;
-        seekPending = true;
-        if (resume) {
-            // Go on with the frame after the last one shown.
-            showFrom = lastShownMs + frameMs / 2;
-        }
         emit run->recovered(d.codec->hw_device_ctx != nullptr);
         return true;
     };
@@ -266,7 +286,15 @@ void play(RecordingDecoderRun* run, const RecordingDecoder::Source& source, qint
                 rate = run->rate > 0 ? run->rate : 1;
                 anchorWall = Clock::now();
                 anchorMs = lastShownMs;
+                switchDecoder = gpuAvailable && gpuOpens
+                    && RecordingDecoder::usesGpu(errors, rate) != (d.codec->hw_device_ctx != nullptr);
             }
+        }
+        if (switchDecoder) {
+            switchDecoder = false;
+            if (!reopen(d.codec->hw_device_ctx == nullptr, playing))
+                return;
+            emit run->switched(d.codec->hw_device_ctx != nullptr);
         }
         if (seekPending) {
             seekPending = false;
@@ -434,6 +462,10 @@ void RecordingDecoder::open(Source source, qint64 startMs, bool playing, double 
     connect(current, &RecordingDecoderRun::frameReady, this, [this, current] {
         if (m_run.get() == current)
             emit frameReady();
+    });
+    connect(current, &RecordingDecoderRun::switched, this, [this, current](bool hw) {
+        if (m_run.get() == current)
+            emit switched(hw);
     });
     connect(current, &RecordingDecoderRun::recovered, this, [this, current](bool hw) {
         if (m_run.get() == current)

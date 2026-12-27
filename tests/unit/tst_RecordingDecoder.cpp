@@ -57,7 +57,9 @@ class TestRecordingDecoder : public QObject {
         QCOMPARE(nextFrame(decoder), 2000);
         QTRY_COMPARE(opened.size(), 1);
         QCOMPARE(opened.first().at(0).toLongLong(), 4900);
-        QCOMPARE(opened.first().at(1).toBool(), false);
+        // Software, unless a real recording turned GPU decoding on.
+        if (qEnvironmentVariableIsEmpty("REEFRAME_TEST_RECORDING"))
+            QCOMPARE(opened.first().at(1).toBool(), false);
 
         QSignalSpy frames(&decoder, &RecordingDecoder::frameReady);
         QTest::qWait(300);
@@ -183,6 +185,60 @@ class TestRecordingDecoder : public QObject {
         qInfo() << "after 4 s at 8x" << decoder.positionMs() - duration / 2 << "ms of video,"
                 << recovered.size() << "recoveries";
         QVERIFY(decoder.positionMs() > duration / 2 + 4000);
+    }
+
+    void fastPlaybackAndRepeatedErrorsDecodeInSoftware() {
+        QVERIFY(RecordingDecoder::usesGpu(0, 1));
+        QVERIFY(RecordingDecoder::usesGpu(0, 2));
+        QVERIFY(!RecordingDecoder::usesGpu(0, 4));
+        QVERIFY(!RecordingDecoder::usesGpu(0, 16));
+        QVERIFY(RecordingDecoder::usesGpu(1, 1));
+        QVERIFY(!RecordingDecoder::usesGpu(2, 1));
+    }
+
+    // With a real recording on a machine with VA-API: 8x moves the file to
+    // software and 1x back to the GPU, and the picture goes on forward.
+    void aRealRecordingSwitchesToSoftwareAtHighRates() {
+        const QString path = qEnvironmentVariable("REEFRAME_TEST_RECORDING");
+        if (path.isEmpty())
+            QSKIP("set REEFRAME_TEST_RECORDING to a recorded MP4");
+        RecordingDecoder decoder;
+        QList<qint64> shown;
+        connect(&decoder, &RecordingDecoder::frameReady, this, [&] {
+            if (decoder.takeFrame().isValid())
+                shown.append(decoder.positionMs());
+        });
+        QSignalSpy opened(&decoder, &RecordingDecoder::opened);
+        QSignalSpy switched(&decoder, &RecordingDecoder::switched);
+        decoder.open([path] { return std::make_unique<QFile>(path); }, 0, true, 1);
+        QTRY_COMPARE(opened.size(), 1);
+        if (!opened.first().at(1).toBool())
+            QSKIP("no GPU decoding on this machine");
+        QTRY_VERIFY(shown.size() > 5);
+        decoder.setRate(8);
+        QVERIFY(switched.wait(2000));
+        QCOMPARE(switched.last().at(0).toBool(), false);
+        const int atSwitch = shown.size();
+        QTRY_VERIFY(shown.size() > atSwitch + 5);
+        decoder.setRate(1);
+        QVERIFY(switched.wait(2000));
+        QCOMPARE(switched.last().at(0).toBool(), true);
+        const int atBack = shown.size();
+        QTRY_VERIFY(shown.size() > atBack + 5);
+        decoder.setRate(2);
+        QTest::qWait(300);
+        QCOMPARE(switched.size(), 2);
+        // A seek and a new rate together: the seek is kept.
+        decoder.setPlaying(false);
+        decoder.seek(10000);
+        decoder.setRate(8);
+        QVERIFY(switched.wait(2000));
+        QTRY_VERIFY(qAbs(decoder.positionMs() - 10000) <= 300);
+        shown.clear();
+        decoder.setPlaying(true);
+        QTRY_VERIFY(shown.size() > 5);
+        for (int i = 1; i < shown.size(); ++i)
+            QVERIFY2(shown.at(i) > shown.at(i - 1), qPrintable(QString::number(shown.at(i))));
     }
 
     void anUnreadableFileFails() {
