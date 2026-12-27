@@ -21,7 +21,8 @@ class VideoSinkRegistry : public QObject {
     // QML's VideoSinkRegistry singleton is the instance main() created.
     static VideoSinkRegistry* create(QQmlEngine*, QJSEngine*) { return QmlInstance<VideoSinkRegistry>::get(); }
 
-    explicit VideoSinkRegistry(QObject* parent = nullptr);
+    // No default: QML would then make its own instance instead of create().
+    explicit VideoSinkRegistry(QObject* parent);
 
     Q_INVOKABLE void registerSink(const QString& cameraId, QObject* sink);
     Q_INVOKABLE void unregisterSink(const QString& cameraId, QObject* sink);
