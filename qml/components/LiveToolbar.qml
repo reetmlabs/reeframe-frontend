@@ -30,24 +30,10 @@ Row {
         Accessible.name: qsTr("Grid template, %1").arg(LiveLayout.templateText)
         Accessible.role: Accessible.ButtonMenu
 
-        UiMenu {
+        TemplateMenu {
             id: templateMenu
             objectName: "liveTemplateMenu"
             y: gridButton.height
-            visible: LiveLayout.templateMenuOpen
-            onClosed: LiveLayout.templateMenuOpen = false
-
-            Repeater {
-                model: LiveLayout.templates
-                UiMenuItem {
-                    required property var modelData
-                    objectName: "template_" + modelData.id
-                    text: modelData.label
-                    checkable: true
-                    checked: modelData.current
-                    onTriggered: LiveLayout.applyTemplate(modelData.id)
-                }
-            }
         }
     }
 

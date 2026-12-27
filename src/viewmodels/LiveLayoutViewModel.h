@@ -84,6 +84,10 @@ class LiveLayoutViewModel : public QObject {
     // share-with-site picker. QML binds its popups to these.
     Q_PROPERTY(bool templateMenuOpen READ templateMenuOpen WRITE setTemplateMenuOpen
                    NOTIFY dialogsChanged)
+    // The same menu in the floating window's toolbar. "layout.grid" opens
+    // the one in the window that has the focus.
+    Q_PROPERTY(bool floatTemplateMenuOpen READ floatTemplateMenuOpen WRITE setFloatTemplateMenuOpen
+                   NOTIFY dialogsChanged)
     // "", "create", "rename" or "saveAs".
     Q_PROPERTY(QString nameDialog READ nameDialog NOTIFY dialogsChanged)
     Q_PROPERTY(QString nameDialogTitle READ nameDialogTitle NOTIFY dialogsChanged)
@@ -115,6 +119,8 @@ class LiveLayoutViewModel : public QObject {
     ProfileListModel* profiles() const { return m_profiles; }
     bool templateMenuOpen() const { return m_templateMenuOpen; }
     void setTemplateMenuOpen(bool open);
+    bool floatTemplateMenuOpen() const { return m_floatTemplateMenuOpen; }
+    void setFloatTemplateMenuOpen(bool open);
     QString nameDialog() const { return m_nameDialog; }
     QString nameDialogTitle() const;
     QString nameDialogAction() const;
@@ -168,6 +174,7 @@ class LiveLayoutViewModel : public QObject {
     bool m_floating = false;
     bool m_floatFullScreen = false;
     bool m_templateMenuOpen = false;
+    bool m_floatTemplateMenuOpen = false;
     QString m_nameDialog;
     QString m_nameProfile;
     QString m_deleteId;

@@ -7,7 +7,9 @@
 #include "TileLayoutModel.h"
 #include "ToastHub.h"
 
+#include <QGuiApplication>
 #include <QVariantMap>
+#include <QWindow>
 
 // ---------------------------------------------------------------- list
 
@@ -270,8 +272,13 @@ void LiveLayoutViewModel::syncCommands() {
 void LiveLayoutViewModel::onCommand(const QString& id) {
     if (id == QLatin1String("layout.edit"))
         setEditMode(!m_editMode);
-    else if (id == QLatin1String("layout.grid"))
-        setTemplateMenuOpen(true);
+    else if (id == QLatin1String("layout.grid")) {
+        const QWindow* focus = QGuiApplication::focusWindow();
+        if (m_floating && focus && focus->objectName() == QLatin1String("floatWindow"))
+            setFloatTemplateMenuOpen(true);
+        else
+            setTemplateMenuOpen(true);
+    }
     else if (id == QLatin1String("layout.save"))
         save();
     else if (id == QLatin1String("layout.saveAs"))
@@ -292,8 +299,10 @@ void LiveLayoutViewModel::setFloating(bool floating) {
     if (floating == m_floating)
         return;
     m_floating = floating;
-    if (!floating)
+    if (!floating) {
         m_floatFullScreen = false;
+        setFloatTemplateMenuOpen(false);
+    }
     emit floatingChanged();
     syncCommands();
 }
@@ -318,6 +327,14 @@ void LiveLayoutViewModel::setTemplateMenuOpen(bool open) {
     if (open == m_templateMenuOpen)
         return;
     m_templateMenuOpen = open;
+    emit dialogsChanged();
+}
+
+void LiveLayoutViewModel::setFloatTemplateMenuOpen(bool open) {
+    open = open && hasProfile() && m_floating;
+    if (open == m_floatTemplateMenuOpen)
+        return;
+    m_floatTemplateMenuOpen = open;
     emit dialogsChanged();
 }
 

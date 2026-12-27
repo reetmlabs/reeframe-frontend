@@ -141,6 +141,8 @@ AreaLayout {
         }
     }
 
+    CommandAction { id: floatGridCommand; commandId: "layout.grid" }
+
     Window {
         id: floatWindow
         objectName: "floatWindow"
@@ -154,7 +156,7 @@ AreaLayout {
                   : LiveLayout.floatFullScreen ? Window.FullScreen : Window.Windowed
         onClosing: LiveLayout.floating = false
 
-        // Slim toolbar: the profile, full screen and dock back.
+        // Slim toolbar: the profile, its grid template, full screen and dock back.
         Rectangle {
             id: floatBar
             anchors { left: parent.left; right: parent.right; top: parent.top }
@@ -173,6 +175,20 @@ AreaLayout {
             Row {
                 anchors { right: parent.right; rightMargin: Theme.spaceS; verticalCenter: parent.verticalCenter }
                 spacing: Theme.spaceXs
+                ToolbarButton {
+                    id: floatGridButton
+                    objectName: "floatGridTemplate"
+                    command: floatGridCommand
+                    showText: true
+                    text: LiveLayout.templateText
+                    Accessible.name: qsTr("Grid template, %1").arg(LiveLayout.templateText)
+                    Accessible.role: Accessible.ButtonMenu
+                    TemplateMenu {
+                        objectName: "floatTemplateMenu"
+                        floating: true
+                        y: floatGridButton.height
+                    }
+                }
                 UiButton {
                     objectName: "floatFullScreen"
                     variant: "ghost"

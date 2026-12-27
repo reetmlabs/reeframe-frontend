@@ -71,6 +71,17 @@ class TestLiveLayoutViewModel : public QObject {
         QVERIFY(templates.at(2).toMap().value("current").toBool());
     }
 
+    void theFloatingMenuOpensOnlyWhileFloating() {
+        m_vm->setFloatTemplateMenuOpen(true);
+        QVERIFY(!m_vm->floatTemplateMenuOpen());
+        m_vm->setFloating(true);
+        m_vm->setFloatTemplateMenuOpen(true);
+        QVERIFY(m_vm->floatTemplateMenuOpen());
+        QVERIFY(!m_vm->templateMenuOpen());
+        m_vm->setFloating(false);
+        QVERIFY(!m_vm->floatTemplateMenuOpen());
+    }
+
     void commandsSaveEditAndAskForTheMenus() {
         m_commands->trigger("layout.edit");
         QVERIFY(m_vm->editMode());

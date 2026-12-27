@@ -122,6 +122,7 @@ qt_add_qml_module(reeframe-fe-core
         qml/ui/UiSplitButton.qml
         qml/components/ProfileList.qml
         qml/components/LiveToolbar.qml
+        qml/components/TemplateMenu.qml
         qml/dialogs/ProfileDialogs.qml
         qml/ui/UiSlider.qml
         qml/ui/UiSegmentedControl.qml

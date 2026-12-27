@@ -38,6 +38,7 @@ TestCase {
     }
 
     function cleanup() {
+        LiveLayout.templateMenuOpen = false
         LiveLayout.floating = false
     }
 
@@ -83,5 +84,33 @@ TestCase {
         verify(LiveLayout.floatFullScreen)
         LiveLayout.floating = false
         verify(!LiveLayout.floatFullScreen)
+    }
+
+    function test_5_theFloatingToolbarHasTheGridMenu() {
+        const before = LiveLayout.templateText
+        CommandRegistry.trigger("matrix.float")
+        const window = findChild(app, "floatWindow")
+        tryVerify(() => window.visible)
+        window.requestActivate()
+        tryVerify(() => window.active, 3000)
+        const button = findChild(window.contentItem, "floatGridTemplate")
+        verify(button)
+        tryVerify(() => button.width > 0)
+        waitForRendering(window.contentItem)
+        mouseClick(button)
+        // The floating window's own menu, not the main toolbar's.
+        tryVerify(() => LiveLayout.floatTemplateMenuOpen)
+        verify(!LiveLayout.templateMenuOpen)
+        const other = LiveLayout.templates.find(t => !t.current)
+        LiveLayout.applyTemplate(other.id)
+        LiveLayout.floatTemplateMenuOpen = false
+        compare(LiveLayout.templateText, other.label)
+        // Docking closes the menu.
+        LiveLayout.floatTemplateMenuOpen = true
+        LiveLayout.floating = false
+        verify(!LiveLayout.floatTemplateMenuOpen)
+        const first = LiveLayout.templates.find(t => t.label === before)
+        if (first)
+            LiveLayout.applyTemplate(first.id)
     }
 }
