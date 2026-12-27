@@ -35,6 +35,7 @@ class AppPrefs;
 class PreferencesModel;
 class UsersViewModel;
 class HealthViewModel;
+class FirstRunViewModel;
 class SourceModel;
 class DestinationModel;
 class PipelineModel;
@@ -99,6 +100,7 @@ class TestSetup : public QObject {
     PreferencesModel* m_preferences = nullptr;
     UsersViewModel* m_users = nullptr;
     HealthViewModel* m_health = nullptr;
+    FirstRunViewModel* m_firstRun = nullptr;
     class ToastHub* m_toasts = nullptr;
     class LiveLayoutViewModel* m_liveLayout = nullptr;
     SitesViewModel* m_sitesView = nullptr;

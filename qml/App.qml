@@ -100,6 +100,13 @@ Item {
         }
     }
 
+    // First run covers Live's work area while there is no site.
+    FirstRunPage {
+        objectName: "firstRunPage"
+        anchors { left: iconRail.right; right: parent.right; top: topBar.bottom; bottom: statusBar.top }
+        visible: FirstRun.active && Shell.currentArea === "live"
+    }
+
     function _showAutomationPage(section) {
         Shell.setSection("automation", section)
         Shell.currentArea = "automation"
@@ -301,7 +308,8 @@ Item {
         objectName: "loginView"
         anchors.fill: parent
         z: 2000
-        visible: root.needsLogin && !root._activeSiteIsCoordinator
+        // First run signs in as one of its steps.
+        visible: root.needsLogin && !root._activeSiteIsCoordinator && !FirstRun.active
         siteName: SiteManager.activeSiteName
         client: root._activeClient
     }

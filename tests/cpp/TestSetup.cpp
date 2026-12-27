@@ -24,6 +24,7 @@
 #include "PreferencesModel.h"
 #include "UsersViewModel.h"
 #include "HealthViewModel.h"
+#include "FirstRunViewModel.h"
 #include "PipelineGraphModel.h"
 #include "PipelineModel.h"
 #include "RecordingModel.h"
@@ -135,6 +136,9 @@ void TestSetup::qmlEngineAvailable(QQmlEngine* engine) {
         m_users = new UsersViewModel(m_siteManager, m_shell, m_commands, this);
         QObject::connect(m_users, &UsersViewModel::toast, m_toasts, &ToastHub::show);
         m_health = new HealthViewModel(m_siteManager, m_shell, this);
+        // Tests start without a site; only tst_FirstRun wants first run.
+        m_firstRun = new FirstRunViewModel(m_siteManager, m_coordinatorManager, this);
+        m_firstRun->skip();
         m_liveLayout = new LiveLayoutViewModel(m_tileLayoutModel, m_commands, m_toasts, this);
         m_sitesView = new SitesViewModel(m_siteManager, m_coordinatorManager, this);
         m_connection = new ConnectionViewModel(m_db, m_siteManager, m_coordinatorManager, this);
@@ -169,6 +173,7 @@ void TestSetup::qmlEngineAvailable(QQmlEngine* engine) {
     QmlInstance<PreferencesModel>::set(m_preferences);
     QmlInstance<UsersViewModel>::set(m_users);
     QmlInstance<HealthViewModel>::set(m_health);
+    QmlInstance<FirstRunViewModel>::set(m_firstRun);
     QmlInstance<ToastHub>::set(m_toasts);
     QmlInstance<LiveLayoutViewModel>::set(m_liveLayout);
     QmlInstance<SitesViewModel>::set(m_sitesView);

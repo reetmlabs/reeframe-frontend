@@ -144,6 +144,8 @@ qt_add_qml_module(reeframe-fe-core
         qml/areas/UsersInspector.qml
         qml/areas/HealthArea.qml
         qml/areas/HealthCard.qml
+        qml/areas/FirstRunPage.qml
+        qml/areas/CameraDiscoveryForm.qml
         qml/shell/RailButton.qml
         qml/shell/IconRail.qml
         qml/shell/AreaLayout.qml
@@ -348,6 +350,8 @@ qt_add_qml_module(reeframe-fe-core
         src/viewmodels/UsersViewModel.cpp
         src/viewmodels/HealthViewModel.h
         src/viewmodels/HealthViewModel.cpp
+        src/viewmodels/FirstRunViewModel.h
+        src/viewmodels/FirstRunViewModel.cpp
         src/ui/Sparkline.h
         src/ui/Sparkline.cpp
         src/ui/RoleTableModel.h
@@ -406,6 +410,7 @@ qt_add_resources(reeframe-fe-core "tabler_icons"
     BASE "assets/icons/tabler"
     FILES
         assets/icons/tabler/activity.svg
+        assets/icons/tabler/plug.svg
         assets/icons/tabler/circle-dot.svg
         assets/icons/tabler/device-desktop.svg
         assets/icons/tabler/sitemap.svg

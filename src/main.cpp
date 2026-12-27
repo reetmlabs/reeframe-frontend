@@ -32,6 +32,7 @@ Q_IMPORT_QML_PLUGIN(ReeframePlugin)
 #include "PreferencesModel.h"
 #include "UsersViewModel.h"
 #include "HealthViewModel.h"
+#include "FirstRunViewModel.h"
 #include "PipelineGraphModel.h"
 #include "PipelineModel.h"
 #include "RecordingModel.h"
@@ -202,6 +203,7 @@ int main(int argc, char* argv[]) {
     auto* health = new HealthViewModel(siteManager, shell, &app);
     QObject::connect(health, &HealthViewModel::toast, toasts, &ToastHub::show);
     QmlInstance<HealthViewModel>::set(health);
+    QmlInstance<FirstRunViewModel>::set(new FirstRunViewModel(siteManager, coordinatorManager, &app));
     QmlInstance<LiveLayoutViewModel>::set(
         new LiveLayoutViewModel(tileLayoutModel, commands, toasts, &app));
     QmlInstance<SitesViewModel>::set(new SitesViewModel(siteManager, coordinatorManager, &app));
