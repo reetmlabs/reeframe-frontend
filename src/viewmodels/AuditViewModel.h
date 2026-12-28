@@ -19,6 +19,7 @@ struct ApiError;
 // One page after another of the activity log, as table rows.
 class AuditEventModel : public QAbstractListModel {
     Q_OBJECT
+    QML_ANONYMOUS
   public:
     enum Role {
         EventIdRole = Qt::UserRole + 1,

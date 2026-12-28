@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Reeframe contributors
 // SPDX-License-Identifier: Apache-2.0
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls.Basic
 

@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Reeframe contributors
 // SPDX-License-Identifier: Apache-2.0
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls.Basic
 
@@ -54,19 +56,20 @@ ComboBox {
     }
 
     delegate: ItemDelegate {
+        id: entry
         required property var model
         required property int index
         width: ListView.view ? ListView.view.width : root.width
         height: Theme.rowHeight
-        highlighted: root.highlightedIndex === index
+        highlighted: root.highlightedIndex === entry.index
         contentItem: Text {
-            text: model[root.textRole]
+            text: entry.model[root.textRole]
             font.pixelSize: Theme.fontS
             color: Theme.textPrimary
             verticalAlignment: Text.AlignVCenter
             elide: Text.ElideRight
         }
-        background: Rectangle { color: highlighted ? Theme.bgHover : "transparent" }
+        background: Rectangle { color: entry.highlighted ? Theme.bgHover : "transparent" }
     }
 
     popup: Popup {

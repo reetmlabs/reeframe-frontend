@@ -26,7 +26,7 @@ QVariant CalendarDays::data(const QModelIndex& index, int role) const {
 QHash<int, QByteArray> CalendarDays::roleNames() const {
     return {{KeyRole, "key"},           {DayRole, "day"},         {InMonthRole, "inMonth"},
             {TodayRole, "today"},       {SelectedRole, "selected"}, {RecordedRole, "recorded"},
-            {EnabledRole, "enabled"},   {NameRole, "name"}};
+            {EnabledRole, "enabled"},   {NameRole, "name"},         {PickableRole, "pickable"}};
 }
 
 void CalendarDays::refresh() { emit dataChanged(index(0), index(41)); }
@@ -167,6 +167,7 @@ QVariant DateTimePickerModel::dayData(int index, int role) const {
     case CalendarDays::TodayRole: return d == today();
     case CalendarDays::SelectedRole: return d == m_date;
     case CalendarDays::RecordedRole: return m_recordedSet.contains(d.toString(Qt::ISODate));
+    case CalendarDays::PickableRole:
     case CalendarDays::EnabledRole: {
         const QDate last = latestDate();
         return !last.isValid() || d <= last;

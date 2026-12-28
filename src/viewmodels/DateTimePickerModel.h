@@ -23,7 +23,9 @@ class CalendarDays : public QAbstractListModel {
 
   public:
     enum Role { KeyRole = Qt::UserRole + 1, DayRole, InMonthRole, TodayRole, SelectedRole,
-                RecordedRole, EnabledRole, NameRole };
+                RecordedRole, EnabledRole, NameRole,
+                // "enabled" again, for delegates whose own enabled it would shadow.
+                PickableRole };
     explicit CalendarDays(DateTimePickerModel* picker);
     int rowCount(const QModelIndex& parent = {}) const override;
     QVariant data(const QModelIndex& index, int role) const override;

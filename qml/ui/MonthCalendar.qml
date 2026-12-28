@@ -111,14 +111,15 @@ FocusScope {
                     required property bool selected
                     required property bool recorded
                     required property string name
-                    required property var model
+                    required property int day
+                    required property bool pickable
                     objectName: "calendarDay_" + key
                     width: root.cell
                     height: root.cell
-                    enabled: model.enabled
+                    enabled: day.pickable
                     focusPolicy: Qt.NoFocus
                     hoverEnabled: true
-                    text: model.day
+                    text: day.day
 
                     Accessible.role: Accessible.Button
                     Accessible.name: name

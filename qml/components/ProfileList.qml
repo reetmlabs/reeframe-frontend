@@ -58,6 +58,8 @@ Item {
         Accessible.name: qsTr("Profiles")
         // F2 renames, Delete deletes and the menu key opens the menu here.
         readonly property var ownKeys: [Qt.Key_F2, Qt.Key_Delete, Qt.Key_Menu]
+        // The current row, with its profileId, shortcut and shared.
+        readonly property var currentRow: currentItem
 
         section.property: "section"
         section.delegate: Text {
@@ -161,14 +163,14 @@ Item {
             }
         }
 
-        Keys.onReturnPressed: if (currentItem) LiveLayout.load(currentItem.profileId)
+        Keys.onReturnPressed: if (currentRow) LiveLayout.load(currentRow.profileId)
         Keys.onPressed: (event) => {
-            if (!currentItem)
+            if (!currentRow)
                 return
             if (event.key === Qt.Key_F2)
-                LiveLayout.requestRename(currentItem.profileId)
+                LiveLayout.requestRename(currentRow.profileId)
             else if (event.key === Qt.Key_Delete)
-                LiveLayout.requestDelete(currentItem.profileId)
+                LiveLayout.requestDelete(currentRow.profileId)
             else if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && event.modifiers & Qt.ShiftModifier)) {
                 profileMenu.target = currentItem
                 profileMenu.popup(currentItem, 0, currentItem.height)
@@ -182,7 +184,8 @@ Item {
     UiMenu {
         id: profileMenu
         objectName: "profileMenu"
-        property Item target: null
+        // The row, with its profileId, shortcut and shared.
+        property var target: null
         readonly property string profileId: target ? target.profileId : ""
 
         UiMenuItem {

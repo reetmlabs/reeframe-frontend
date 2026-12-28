@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Reeframe contributors
 // SPDX-License-Identifier: Apache-2.0
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
@@ -80,15 +82,16 @@ Popup {
                     model: root.sheet.filter(g => g.active).concat(root.sheet.filter(g => !g.active))
 
                     delegate: Column {
+                        id: group
                         required property var modelData
                         width: (flow.width - flow.spacing) / 2
                         spacing: 2
-                        opacity: modelData.active ? 1 : 0.6
+                        opacity: group.modelData.active ? 1 : 0.6
                         Accessible.role: Accessible.Grouping
-                        Accessible.name: modelData.title
+                        Accessible.name: group.modelData.title
 
                         Text {
-                            text: modelData.title
+                            text: group.modelData.title
                             font.pixelSize: Theme.fontXs
                             font.weight: Font.DemiBold
                             font.capitalization: Font.AllUppercase
@@ -98,29 +101,31 @@ Popup {
                         }
 
                         Repeater {
-                            model: modelData.rows
+                            model: group.modelData.rows
                             delegate: RowLayout {
+                                id: line
                                 required property var modelData
-                                width: parent.width
+                                width: group.width
                                 height: Theme.rowHeight
                                 Accessible.role: Accessible.StaticText
-                                Accessible.name: modelData.text
+                                Accessible.name: line.modelData.text
 
                                 Text {
                                     Layout.fillWidth: true
-                                    text: modelData.text
+                                    text: line.modelData.text
                                     font.pixelSize: Theme.fontM
                                     color: Theme.textPrimary
                                     elide: Text.ElideRight
                                 }
                                 Repeater {
-                                    model: modelData.keys
+                                    model: line.modelData.keys
                                     delegate: Row {
+                                        id: choice
                                         required property var modelData
                                         required property int index
                                         spacing: 3
                                         Text {
-                                            visible: index > 0
+                                            visible: choice.index > 0
                                             anchors.verticalCenter: parent.verticalCenter
                                             text: qsTr("or")
                                             font.pixelSize: Theme.fontXs
@@ -128,7 +133,7 @@ Popup {
                                             rightPadding: 3
                                         }
                                         Repeater {
-                                            model: modelData
+                                            model: choice.modelData
                                             delegate: Keycap { required property string modelData; text: modelData }
                                         }
                                     }

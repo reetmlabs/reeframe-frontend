@@ -106,23 +106,24 @@ Flickable {
         Repeater {
             model: Events.selectedDetails
             Row {
+                id: detail
                 required property var modelData
                 width: column.width
                 spacing: Theme.spaceS
                 Accessible.role: Accessible.StaticText
-                Accessible.name: modelData.label + ": " + modelData.value
+                Accessible.name: detail.modelData.label + ": " + detail.modelData.value
                 Text {
                     width: parent.width * 0.32
-                    text: modelData.label
+                    text: detail.modelData.label
                     font.pixelSize: Theme.fontS
                     color: Theme.textSecondary
                 }
                 Text {
                     width: parent.width * 0.68 - parent.spacing
-                    text: modelData.value
+                    text: detail.modelData.value
                     wrapMode: Text.Wrap
                     font.pixelSize: Theme.fontS
-                    color: modelData.tone === "danger" ? Theme.danger : modelData.tone === "warning" ? Theme.warning : Theme.textPrimary
+                    color: detail.modelData.tone === "danger" ? Theme.danger : detail.modelData.tone === "warning" ? Theme.warning : Theme.textPrimary
                 }
             }
         }
