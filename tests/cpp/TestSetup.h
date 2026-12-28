@@ -44,7 +44,6 @@ class PipelineGraphModel;
 class RunModel;
 class RecordingModel;
 class EventModel;
-class ExportModel;
 class ThumbnailCache;
 class VideoSinkRegistry;
 class FakeBackendServer;
@@ -82,7 +81,6 @@ class TestSetup : public QObject {
     RunModel* m_runModel = nullptr;
     RecordingModel* m_recordingModel = nullptr;
     EventModel* m_eventModel = nullptr;
-    ExportModel* m_exportModel = nullptr;
     VideoSinkRegistry* m_videoSinkRegistry = nullptr;
     FakeBackendServer* m_emptyBackend = nullptr;
     FakeBackendServer* m_rejectingBackend = nullptr;

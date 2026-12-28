@@ -10,7 +10,6 @@
 
 #include "BackendClient.h"
 #include "CameraModel.h"
-#include "ExportModel.h"
 #include "SiteManager.h"
 #include "VideoSinkRegistry.h"
 
@@ -18,9 +17,8 @@
 #include <QLocale>
 
 StatusInfoViewModel::StatusInfoViewModel(SiteManager* sites, CameraModel* cameras,
-                                         VideoSinkRegistry* sinks, ExportModel* exports,
-                                         QObject* parent)
-    : QObject(parent), m_sites(sites), m_cameras(cameras), m_sinks(sinks), m_exports(exports) {
+                                         VideoSinkRegistry* sinks, QObject* parent)
+    : QObject(parent), m_sites(sites), m_cameras(cameras), m_sinks(sinks) {
     if (m_sites)
         connect(m_sites, &SiteManager::activeSiteChanged, this, &StatusInfoViewModel::siteChanged);
     if (m_cameras) {
@@ -31,8 +29,6 @@ StatusInfoViewModel::StatusInfoViewModel(SiteManager* sites, CameraModel* camera
     }
     if (m_sinks)
         connect(m_sinks, &VideoSinkRegistry::countChanged, this, &StatusInfoViewModel::streamsChanged);
-    if (m_exports)
-        connect(m_exports, &ExportModel::statusChanged, this, &StatusInfoViewModel::exportChanged);
 
     m_clock.setSingleShot(true);
     connect(&m_clock, &QTimer::timeout, this, [this] {
@@ -235,25 +231,16 @@ void StatusInfoViewModel::setJobs(ExportJobs* jobs) {
     emit exportChanged();
 }
 
-static bool panelExportRunning(const ExportModel* exports) {
-    if (!exports)
-        return false;
-    const QString s = exports->status();
-    return !s.isEmpty() && s != QLatin1String("completed") && s != QLatin1String("failed");
-}
-
 bool StatusInfoViewModel::exportRunning() const {
-    return panelExportRunning(m_exports) || (m_jobs && m_jobs->rowCount() > 0);
+    return m_jobs && m_jobs->rowCount() > 0;
 }
 
 QString StatusInfoViewModel::exportText() const {
-    if (m_jobs && m_jobs->rowCount() > 0)
-        return m_jobs->statusText();
-    return panelExportRunning(m_exports) ? tr("Export running") : QString();
+    return exportRunning() ? m_jobs->statusText() : QString();
 }
 
 QString StatusInfoViewModel::exportCommand() const {
-    return m_jobs && m_jobs->rowCount() > 0 ? QStringLiteral("jobs.open") : QStringLiteral("area.live");
+    return QStringLiteral("jobs.open");
 }
 
 QString StatusInfoViewModel::clockText() const {

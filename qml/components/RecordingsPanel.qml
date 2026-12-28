@@ -99,27 +99,6 @@ Rectangle {
         }
     }
 
-    // Range (a day's 00:00 ISO instant, or a session's startTime) that ExportModel
-    // is tracking. Only one export runs at a time, so other rows disable while set.
-    property string _exportingRangeStart: ""
-
-    Connections {
-        target: ExportModel
-        function onStatusChanged() {
-            if (ExportModel.status === "failed") {
-                toast.show(qsTr("Export failed: %1").arg(ExportModel.error))
-                root._exportingRangeStart = ""
-            }
-        }
-        function onDownloadCompleted(localPath) {
-            toast.show(qsTr("Saved to %1").arg(localPath))
-            root._exportingRangeStart = ""
-        }
-        function onDownloadFailed(message) {
-            toast.show(qsTr("Save failed: %1").arg(message))
-        }
-    }
-
     // Entry point for FullCameraView's "Recordings" button: jumps straight
     // to a specific camera without touching whatever view is on screen.
     function showCamera(id, name) {
@@ -438,8 +417,6 @@ Rectangle {
                     readonly property string dayStartIso: new Date(modelData.date + "T00:00:00").toISOString()
                     readonly property string dayEndIso:
                         new Date(new Date(modelData.date + "T00:00:00").getTime() + 24 * 60 * 60 * 1000).toISOString()
-                    readonly property bool exportBusy: root._exportingRangeStart === dayRow.dayStartIso
-                    readonly property bool exportBlocked: root._exportingRangeStart.length > 0 && !dayRow.exportBusy
 
                     objectName: "recordingsPanelDayRow_" + index
                     width: dayList.width
@@ -530,65 +507,21 @@ Rectangle {
                                 }
                             }
 
-                            Item {
-                                width: dayRow.exportBusy ? 70 : 20
-                                height: 20
+                            TblIcon {
+                                objectName: "recordingsPanelDayDownloadButton_" + dayRow.index
+                                Accessible.role: Accessible.Button
+                                Accessible.name: qsTr("Export day")
+                                Accessible.onPressAction: Jobs.addRange(root.activeCameraId, root.activeCameraName, dayRow.dayStartIso, dayRow.dayEndIso)
+                                source: "qrc:/tb/download.svg"
+                                size: 16
+                                color: dayExportMouse.containsMouse ? Theme.textPrimary : Theme.textSecondary
 
-                                TblIcon {
-                                    objectName: "recordingsPanelDayDownloadButton_" + dayRow.index
-                                    Accessible.role: Accessible.Button
-                                    Accessible.name: qsTr("Export day")
-                                    visible: !dayRow.exportBusy
-                                    source: "qrc:/tb/download.svg"
-                                    size: 16
-                                    color: dayRow.exportBlocked ? Theme.textDisabled
-                                         : (dayExportMouse.containsMouse ? Theme.textPrimary : Theme.textSecondary)
-                                    anchors.centerIn: parent
-
-                                    MouseArea {
-                                        id: dayExportMouse
-                                        anchors.fill: parent
-                                        hoverEnabled: true
-                                        enabled: !dayRow.exportBlocked
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: {
-                                            root._exportingRangeStart = dayRow.dayStartIso
-                                            ExportModel.requestExport(root.activeCameraId, dayRow.dayStartIso, dayRow.dayEndIso)
-                                        }
-                                    }
-                                }
-
-                                Text {
-                                    objectName: "recordingsPanelDayExportStatus_" + dayRow.index
-                                    Accessible.role: Accessible.StaticText
-                                    Accessible.name: text
-                                    visible: dayRow.exportBusy && ExportModel.status !== "completed"
-                                    anchors.centerIn: parent
-                                    text: ExportModel.status === "failed" ? qsTr("Failed") : qsTr("Exporting…")
-                                    font.pixelSize: Theme.fontXs - 1
-                                    color: ExportModel.status === "failed" ? Theme.error : Theme.textSecondary
-                                }
-
-                                Text {
-                                    objectName: "recordingsPanelDayExportSaveButton_" + dayRow.index
-                                    Accessible.role: Accessible.Button
-                                    Accessible.name: text
-                                    visible: dayRow.exportBusy && ExportModel.status === "completed"
-                                    anchors.centerIn: parent
-                                    text: qsTr("Save…")
-                                    font.pixelSize: Theme.fontXs
-                                    font.weight: Font.Medium
-                                    color: Theme.accent
-
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: {
-                                            const path = ExportModel.chooseSaveLocation()
-                                            if (path.length > 0)
-                                                ExportModel.downloadTo(path)
-                                        }
-                                    }
+                                MouseArea {
+                                    id: dayExportMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: Jobs.addRange(root.activeCameraId, root.activeCameraName, dayRow.dayStartIso, dayRow.dayEndIso)
                                 }
                             }
                         }
@@ -613,9 +546,7 @@ Rectangle {
                                 startTime: modelData.startTime
                                 endTime: modelData.endTime
                                 sizeBytes: modelData.sizeBytes
-                                exportBusy: root._exportingRangeStart === modelData.startTime
-                                exportBlocked: root._exportingRangeStart.length > 0 && !exportBusy
-                                onExportRequested: root._exportingRangeStart = modelData.startTime
+                                cameraName: root.activeCameraName
                             }
                         }
                     }

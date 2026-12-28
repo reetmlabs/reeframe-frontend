@@ -15,7 +15,7 @@ class SiteManager;
 
 // Clip exports of this session: each asks the server to cut the clip, waits
 // for it, and saves the file in the exports folder. The Jobs popup lists
-// them; Search and Events add to them.
+// them; Search, Events and the Recordings panel add to them.
 class ExportJobs : public QAbstractListModel {
     Q_OBJECT
     QML_NAMED_ELEMENT(Jobs)
@@ -55,6 +55,11 @@ class ExportJobs : public QAbstractListModel {
 
     // from and to are milliseconds since the epoch.
     Q_INVOKABLE void add(const QString& cameraId, const QString& cameraName, qint64 from, qint64 to);
+    // The same with ISO 8601 instants; an empty end means now.
+    Q_INVOKABLE void addRange(const QString& cameraId, const QString& cameraName, const QString& fromIso,
+                              const QString& toIso);
+    // "40 s", "12 min" or "2 h 5 min".
+    static QString durationText(qint64 ms);
     Q_INVOKABLE void openFolder(int row) const;
     // Stops following the job and takes it off the list.
     Q_INVOKABLE void remove(int row);

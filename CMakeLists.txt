@@ -290,8 +290,6 @@ qt_add_qml_module(reeframe-fe-core
         src/models/RecordingModel.cpp
         src/models/EventModel.h
         src/models/EventModel.cpp
-        src/models/ExportModel.h
-        src/models/ExportModel.cpp
         src/video/IVideoSink.h
         src/video/LiveViewLogging.h
         src/video/LiveViewLogging.cpp
@@ -740,6 +738,7 @@ reeframe_add_unit_test(tst_CameraTileState)
 reeframe_add_unit_test(tst_ShellViewModel)
 reeframe_add_unit_test(tst_CommandAction)
 reeframe_add_unit_test(tst_StatusInfoViewModel)
+reeframe_add_unit_test(tst_ExportJobs)
 reeframe_add_unit_test(tst_MatrixViewModel)
 reeframe_add_unit_test(tst_PipelineListViewModel
     tests/cpp/FakeBackendServer.cpp tests/cpp/FakeBackendStore.cpp)

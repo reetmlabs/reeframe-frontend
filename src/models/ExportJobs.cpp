@@ -141,6 +141,29 @@ void ExportJobs::setState(int row, const QString& state, const QString& error) {
         emit finished(tr("%1 saved.").arg(j.title));
 }
 
+QString ExportJobs::durationText(qint64 ms) {
+    const qint64 secs = ms / 1000;
+    if (secs < 60)
+        return tr("%1 s").arg(secs);
+    const qint64 mins = secs / 60;
+    if (mins < 60)
+        return tr("%1 min").arg(mins);
+    if (mins % 60 == 0)
+        return tr("%1 h").arg(mins / 60);
+    return tr("%1 h %2 min").arg(mins / 60).arg(mins % 60);
+}
+
+void ExportJobs::addRange(const QString& cameraId, const QString& cameraName, const QString& fromIso,
+                          const QString& toIso) {
+    const QDateTime from = QDateTime::fromString(fromIso, Qt::ISODateWithMs);
+    const QDateTime to = toIso.isEmpty() ? QDateTime::currentDateTime()
+                                         : QDateTime::fromString(toIso, Qt::ISODateWithMs);
+    if (cameraId.isEmpty() || !from.isValid() || !to.isValid() || to <= from)
+        return;
+    add(cameraId, cameraName.isEmpty() ? cameraId : cameraName, from.toMSecsSinceEpoch(),
+        to.toMSecsSinceEpoch());
+}
+
 void ExportJobs::add(const QString& cameraId, const QString& cameraName, qint64 from, qint64 to) {
     BackendClient* c = m_sites ? m_sites->clientForSite(m_sites->activeSiteId()) : nullptr;
     const QDateTime start = QDateTime::fromMSecsSinceEpoch(from);
@@ -150,7 +173,7 @@ void ExportJobs::add(const QString& cameraId, const QString& cameraName, qint64 
     job.from = from;
     job.title = tr("%1, %2 (%3)")
                     .arg(cameraName, start.toLocalTime().toString(QStringLiteral("d MMM HH:mm:ss")))
-                    .arg(QStringLiteral("%1 s").arg((to - from) / 1000));
+                    .arg(durationText(to - from));
     job.state = QStringLiteral("waiting");
     beginInsertRows({}, 0, 0);
     m_jobs.prepend(job);

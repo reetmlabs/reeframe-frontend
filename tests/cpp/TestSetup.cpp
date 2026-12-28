@@ -17,7 +17,6 @@
 #include "DestinationModel.h"
 #include "FakeBackendServer.h"
 #include "IconProvider.h"
-#include "ExportModel.h"
 #include "MatrixProfileModel.h"
 #include "OverlayPrefs.h"
 #include "AppPrefs.h"
@@ -103,7 +102,6 @@ void TestSetup::qmlEngineAvailable(QQmlEngine* engine) {
                          &RunModel::pipelineTriggered);
         m_recordingModel = new RecordingModel(m_siteManager, this);
         m_eventModel = new EventModel(m_siteManager, this);
-        m_exportModel = new ExportModel(m_siteManager, this);
         m_videoSinkRegistry = new VideoSinkRegistry(this);
         m_emptyBackend = new FakeBackendServer(true, this);
         m_rejectingBackend = new FakeBackendServer(false, this);
@@ -147,7 +145,7 @@ void TestSetup::qmlEngineAvailable(QQmlEngine* engine) {
         m_connection = new ConnectionViewModel(m_db, m_siteManager, m_coordinatorManager, this);
         m_multiSite = new MultiSiteViewModel(m_siteManager, m_coordinatorManager, this);
         m_multiSite->followLayout(m_tileLayoutModel);
-        m_statusInfo = new StatusInfoViewModel(m_siteManager, m_cameraModel, m_videoSinkRegistry, m_exportModel, this);
+        m_statusInfo = new StatusInfoViewModel(m_siteManager, m_cameraModel, m_videoSinkRegistry, this);
         m_jobs->setCommands(m_commands);
         m_statusInfo->setJobs(m_jobs);
         m_layoutSites = new LayoutSitesViewModel(m_tileLayoutModel, m_siteManager, m_siteCameras,
@@ -211,7 +209,6 @@ void TestSetup::qmlEngineAvailable(QQmlEngine* engine) {
     QmlInstance<RunModel>::set(m_runModel);
     QmlInstance<RecordingModel>::set(m_recordingModel);
     QmlInstance<EventModel>::set(m_eventModel);
-    QmlInstance<ExportModel>::set(m_exportModel);
     QmlInstance<VideoSinkRegistry>::set(m_videoSinkRegistry);
     if (!engine->imageProvider(QStringLiteral("icon")))
         engine->addImageProvider(QStringLiteral("icon"), new IconProvider);

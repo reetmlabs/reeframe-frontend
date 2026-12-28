@@ -25,7 +25,6 @@ Q_IMPORT_QML_PLUGIN(ReeframePlugin)
 #include "CommandRegistry.h"
 #include "CoordinatorManager.h"
 #include "DestinationModel.h"
-#include "ExportModel.h"
 #include "MatrixProfileModel.h"
 #include "OverlayPrefs.h"
 #include "AppPrefs.h"
@@ -106,7 +105,6 @@ int main(int argc, char* argv[]) {
     auto* runModel = new RunModel(siteManager, &app);
     auto* recordingModel = new RecordingModel(siteManager, &app);
     auto* eventModel = new EventModel(siteManager, &app);
-    auto* exportModel = new ExportModel(siteManager, &app);
     auto* videoSinkRegistry = new VideoSinkRegistry(&app);
     auto* windowPrefs = new WindowPrefs(db, &app);
     auto* commands = new CommandRegistry(&app);
@@ -114,7 +112,7 @@ int main(int argc, char* argv[]) {
     app.installEventFilter(new KeyRouter(commands, &app));
     auto* shell = new ShellViewModel(db, commands, &app);
     shell->followSite(siteManager);
-    auto* statusInfo = new StatusInfoViewModel(siteManager, cameraModel, videoSinkRegistry, exportModel, &app);
+    auto* statusInfo = new StatusInfoViewModel(siteManager, cameraModel, videoSinkRegistry, &app);
 
     QObject::connect(siteManager, &SiteManager::activeSiteChanged,
                      [siteManager, tileLayoutModel]() {
@@ -165,7 +163,6 @@ int main(int argc, char* argv[]) {
     QmlInstance<RunModel>::set(runModel);
     QmlInstance<RecordingModel>::set(recordingModel);
     QmlInstance<EventModel>::set(eventModel);
-    QmlInstance<ExportModel>::set(exportModel);
     QmlInstance<VideoSinkRegistry>::set(videoSinkRegistry);
     QmlInstance<WindowPrefs>::set(windowPrefs);
     QmlInstance<CommandRegistry>::set(commands);

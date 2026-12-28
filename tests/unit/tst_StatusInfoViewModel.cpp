@@ -28,7 +28,7 @@ class TestStatusInfoViewModel : public QObject {
         m_cameras = new CameraModel(m_sites, this);
         m_cameras->clearTestCameras();
         m_sinks = new VideoSinkRegistry(this);
-        m_vm = new StatusInfoViewModel(m_sites, m_cameras, m_sinks, nullptr, this);
+        m_vm = new StatusInfoViewModel(m_sites, m_cameras, m_sinks, this);
     }
 
     void cleanup() {
