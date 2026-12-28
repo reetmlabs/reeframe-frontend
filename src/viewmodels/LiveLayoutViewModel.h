@@ -10,6 +10,7 @@
 #include <QtQml/qqmlregistration.h>
 
 class CommandRegistry;
+class MatrixWindows;
 class TileLayoutModel;
 class ToastHub;
 
@@ -71,9 +72,10 @@ class LiveLayoutViewModel : public QObject {
     Q_PROPERTY(bool dirty READ dirty NOTIFY layoutChanged)
     Q_PROPERTY(bool hasProfile READ hasProfile NOTIFY layoutChanged)
     Q_PROPERTY(QString profileName READ profileName NOTIFY layoutChanged)
-    // The matrix in its own window (Ctrl+Shift+D), for another monitor; the
-    // same items move there, so video doesn't restart. Live then says where
-    // it went. Docking back, or closing the window, returns it.
+    // The profile's own matrix in its own window (Ctrl+Shift+D), for another
+    // monitor; the same items move there, so video doesn't restart. Live then
+    // says where it went. Docking back, or closing the window, returns it.
+    // Matrices keeps the windows; these follow its first matrix.
     Q_PROPERTY(bool floating READ floating WRITE setFloating NOTIFY floatingChanged)
     Q_PROPERTY(bool floatFullScreen READ floatFullScreen WRITE setFloatFullScreen NOTIFY floatingChanged)
     Q_PROPERTY(QString floatTitle READ floatTitle NOTIFY layoutChanged)
@@ -83,10 +85,6 @@ class LiveLayoutViewModel : public QObject {
     // profile, a rename or Save as, the delete confirmation and the
     // share-with-site picker. QML binds its popups to these.
     Q_PROPERTY(bool templateMenuOpen READ templateMenuOpen WRITE setTemplateMenuOpen
-                   NOTIFY dialogsChanged)
-    // The same menu in the floating window's toolbar. "layout.grid" opens
-    // the one in the window that has the focus.
-    Q_PROPERTY(bool floatTemplateMenuOpen READ floatTemplateMenuOpen WRITE setFloatTemplateMenuOpen
                    NOTIFY dialogsChanged)
     // "", "create", "rename" or "saveAs".
     Q_PROPERTY(QString nameDialog READ nameDialog NOTIFY dialogsChanged)
@@ -111,16 +109,15 @@ class LiveLayoutViewModel : public QObject {
     bool dirty() const;
     bool hasProfile() const;
     QString profileName() const;
-    bool floating() const { return m_floating; }
+    void setWindows(MatrixWindows* windows);
+    bool floating() const;
     void setFloating(bool floating);
-    bool floatFullScreen() const { return m_floatFullScreen; }
+    bool floatFullScreen() const;
     void setFloatFullScreen(bool fullScreen);
     QString floatTitle() const;
     ProfileListModel* profiles() const { return m_profiles; }
     bool templateMenuOpen() const { return m_templateMenuOpen; }
     void setTemplateMenuOpen(bool open);
-    bool floatTemplateMenuOpen() const { return m_floatTemplateMenuOpen; }
-    void setFloatTemplateMenuOpen(bool open);
     QString nameDialog() const { return m_nameDialog; }
     QString nameDialogTitle() const;
     QString nameDialogAction() const;
@@ -154,6 +151,10 @@ class LiveLayoutViewModel : public QObject {
     Q_INVOKABLE void remove(const QString& profileId);
     Q_INVOKABLE QString nameOf(const QString& profileId) const;
 
+    // The Grid template menu's rows and button text for a layout.
+    static QVariantList templatesFor(const TileLayoutModel* layout);
+    static QString templateTextFor(const TileLayoutModel* layout);
+
   signals:
     void floatingChanged();
     void layoutChanged();
@@ -171,10 +172,8 @@ class LiveLayoutViewModel : public QObject {
     QPointer<ToastHub> m_toasts;
     ProfileListModel* m_profiles;
     bool m_editMode = false;
-    bool m_floating = false;
-    bool m_floatFullScreen = false;
+    QPointer<MatrixWindows> m_windows;
     bool m_templateMenuOpen = false;
-    bool m_floatTemplateMenuOpen = false;
     QString m_nameDialog;
     QString m_nameProfile;
     QString m_deleteId;

@@ -7,25 +7,25 @@ import QtQuick
 
 import "../ui"
 
-// The grid templates of the Live profile. The main toolbar and the floating
-// window's toolbar each have one; floating picks which open flag it follows.
+// The grid templates of a matrix: the main toolbar's menu follows LiveLayout,
+// a floating window's menu its own matrix.
 UiMenu {
     id: menu
 
-    property bool floating: false
+    property MatrixEntry matrix: null
 
-    visible: floating ? LiveLayout.floatTemplateMenuOpen : LiveLayout.templateMenuOpen
-    onClosed: floating ? LiveLayout.floatTemplateMenuOpen = false : LiveLayout.templateMenuOpen = false
+    visible: menu.matrix ? menu.matrix.templateMenuOpen : LiveLayout.templateMenuOpen
+    onClosed: menu.matrix ? menu.matrix.templateMenuOpen = false : LiveLayout.templateMenuOpen = false
 
     Repeater {
-        model: LiveLayout.templates
+        model: menu.matrix ? menu.matrix.templates : LiveLayout.templates
         UiMenuItem {
             required property var modelData
-            objectName: (menu.floating ? "floatTemplate_" : "template_") + modelData.id
+            objectName: (menu.matrix ? "floatTemplate_" : "template_") + modelData.id
             text: modelData.label
             checkable: true
             checked: modelData.current
-            onTriggered: LiveLayout.applyTemplate(modelData.id)
+            onTriggered: menu.matrix ? menu.matrix.applyTemplate(modelData.id) : LiveLayout.applyTemplate(modelData.id)
         }
     }
 }

@@ -43,6 +43,8 @@ class TileActions : public QObject {
     // Plays the tile's camera from 30 seconds ago, the other tiles stay live.
     Q_INVOKABLE void replay(const QString& tileId);
     Q_INVOKABLE void remove(const QString& tileId);
+    // The tile's camera in a window of its own.
+    Q_INVOKABLE void openWindow(const QString& tileId);
 
     static constexpr int kReplaySecs = 30;
     // Pictures/Reeframe unless set, for tests.

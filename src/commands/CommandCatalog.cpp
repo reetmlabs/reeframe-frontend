@@ -93,6 +93,9 @@ void addDefaultCommands(CommandRegistry* registry) {
              {QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_S)});
     live.add("matrix.float", "Float or dock this matrix", "app-window",
              {QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_D)});
+    live.add("matrix.new", "New floating matrix", "app-window",
+             {QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_N)});
+    live.add("tile.window", "Open in new window", "external-link", {});
     live.add("tile.remove", "Remove from layout", "x", {QKeySequence(Qt::Key_Delete)});
     live.add("layout.sites", "Sites in this layout", "world", {});
 

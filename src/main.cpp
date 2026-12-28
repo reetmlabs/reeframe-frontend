@@ -47,6 +47,7 @@ Q_IMPORT_QML_PLUGIN(ReeframePlugin)
 #include "ExportJobs.h"
 #include "SearchViewModel.h"
 #include "LiveLayoutViewModel.h"
+#include "MatrixWindows.h"
 #include "ToastHub.h"
 #include "TimelineController.h"
 #include "TimelineViewModel.h"
@@ -202,8 +203,14 @@ int main(int argc, char* argv[]) {
     QObject::connect(health, &HealthViewModel::toast, toasts, &ToastHub::show);
     QmlInstance<HealthViewModel>::set(health);
     QmlInstance<FirstRunViewModel>::set(new FirstRunViewModel(siteManager, coordinatorManager, &app));
-    QmlInstance<LiveLayoutViewModel>::set(
-        new LiveLayoutViewModel(tileLayoutModel, commands, toasts, &app));
+    auto* matrices = new MatrixWindows(db, tileLayoutModel, &app);
+    matrices->setCommands(commands);
+    matrices->setToasts(toasts);
+    matrices->setCameras(cameraModel);
+    QmlInstance<MatrixWindows>::set(matrices);
+    auto* liveLayout = new LiveLayoutViewModel(tileLayoutModel, commands, toasts, &app);
+    liveLayout->setWindows(matrices);
+    QmlInstance<LiveLayoutViewModel>::set(liveLayout);
     QmlInstance<SitesViewModel>::set(new SitesViewModel(siteManager, coordinatorManager, &app));
     QmlInstance<ConnectionViewModel>::set(
         new ConnectionViewModel(db, siteManager, coordinatorManager, &app));

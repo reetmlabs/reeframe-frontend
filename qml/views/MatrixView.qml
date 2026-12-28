@@ -592,6 +592,7 @@ Item {
         objectName: "tileMenu"
 
         CommandMenuItem { commandId: "tile.enlarge" }
+        CommandMenuItem { commandId: "tile.window" }
         CommandMenuItem { commandId: "tile.snapshot" }
         UiMenuItem {
             text: tileActions.currentRecording ? qsTr("Stop recording") : qsTr("Start recording")

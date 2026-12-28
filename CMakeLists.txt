@@ -123,6 +123,8 @@ qt_add_qml_module(reeframe-fe-core
         qml/components/ProfileList.qml
         qml/components/LiveToolbar.qml
         qml/components/TemplateMenu.qml
+        qml/components/MatrixWindow.qml
+        qml/components/CameraWindow.qml
         qml/dialogs/ProfileDialogs.qml
         qml/ui/UiSlider.qml
         qml/ui/UiSegmentedControl.qml
@@ -329,6 +331,8 @@ qt_add_qml_module(reeframe-fe-core
         src/viewmodels/ToastHub.cpp
         src/viewmodels/LiveLayoutViewModel.h
         src/viewmodels/LiveLayoutViewModel.cpp
+        src/viewmodels/MatrixWindows.h
+        src/viewmodels/MatrixWindows.cpp
         src/viewmodels/TileActions.h
         src/viewmodels/TileActions.cpp
         src/viewmodels/CamerasViewModel.h
@@ -722,6 +726,8 @@ function(reeframe_add_unit_test name)
     target_include_directories(${name} PRIVATE tests/cpp)
     target_link_libraries(${name} PRIVATE reeframe-fe-core Qt6::Test)
     add_test(NAME ${name} COMMAND ${name})
+    # The tests that open windows need no display.
+    set_tests_properties(${name} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
     add_dependencies(reeframe-unit-tests ${name})
 endfunction()
 
@@ -739,6 +745,7 @@ reeframe_add_unit_test(tst_ShellViewModel)
 reeframe_add_unit_test(tst_CommandAction)
 reeframe_add_unit_test(tst_StatusInfoViewModel)
 reeframe_add_unit_test(tst_ExportJobs)
+reeframe_add_unit_test(tst_MatrixWindows)
 reeframe_add_unit_test(tst_MatrixViewModel)
 reeframe_add_unit_test(tst_PipelineListViewModel
     tests/cpp/FakeBackendServer.cpp tests/cpp/FakeBackendStore.cpp)

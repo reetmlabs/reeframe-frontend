@@ -7,6 +7,7 @@
 #include "CommandRegistry.h"
 #include "LiveVideoSink.h"
 #include "MatrixViewModel.h"
+#include "MatrixWindows.h"
 #include "QmlInstance.h"
 #include "TimelineController.h"
 #include "ToastHub.h"
@@ -18,7 +19,8 @@
 
 namespace {
 const QStringList kTileCommands{QStringLiteral("tile.enlarge"), QStringLiteral("tile.snapshot"),
-                                QStringLiteral("tile.record"), QStringLiteral("tile.remove")};
+                                QStringLiteral("tile.record"), QStringLiteral("tile.remove"),
+                                QStringLiteral("tile.window")};
 
 void toast(const QString& message) {
     if (auto* toasts = QmlInstance<ToastHub>::find())
@@ -29,6 +31,8 @@ void toast(const QString& message) {
 TileActions::TileActions(QObject* parent) : QObject(parent) {
     if (auto* commands = QmlInstance<CommandRegistry>::find())
         connect(commands, &CommandRegistry::triggered, this, &TileActions::onCommand);
+    if (auto* windows = QmlInstance<MatrixWindows>::find())
+        connect(windows, &MatrixWindows::windowsChanged, this, &TileActions::syncCommands);
     syncCommands();
 }
 
@@ -138,6 +142,12 @@ void TileActions::replay(const QString& tileId) {
         timeline->togglePlayPause();
 }
 
+void TileActions::openWindow(const QString& tileId) {
+    const QVariantMap params = camera(tileId);
+    if (auto* windows = QmlInstance<MatrixWindows>::find(); windows && !params.isEmpty())
+        windows->openCamera(params);
+}
+
 void TileActions::remove(const QString& tileId) {
     if (m_tiles && !tileId.isEmpty())
         m_tiles->closeTile(tileId);
@@ -169,6 +179,8 @@ void TileActions::onCommand(const QString& id) {
         toggleRecording(m_currentTileId);
     else if (id == QLatin1String("tile.remove"))
         remove(m_currentTileId);
+    else if (id == QLatin1String("tile.window"))
+        openWindow(m_currentTileId);
 }
 
 void TileActions::syncCommands() {
@@ -178,4 +190,7 @@ void TileActions::syncCommands() {
     const bool has = !camera(m_currentTileId).isEmpty();
     for (const QString& id : kTileCommands)
         commands->setEnabled(id, has, has ? QString() : tr("Click a tile first"));
+    auto* windows = QmlInstance<MatrixWindows>::find();
+    if (has && windows && !windows->canOpenWindow())
+        commands->setEnabled(QStringLiteral("tile.window"), false, windows->limitText());
 }

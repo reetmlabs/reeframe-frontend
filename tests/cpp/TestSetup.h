@@ -103,6 +103,7 @@ class TestSetup : public QObject {
     AlertsViewModel* m_alerts = nullptr;
     class ToastHub* m_toasts = nullptr;
     class LiveLayoutViewModel* m_liveLayout = nullptr;
+    class MatrixWindows* m_matrices = nullptr;
     SitesViewModel* m_sitesView = nullptr;
     ConnectionViewModel* m_connection = nullptr;
     MultiSiteViewModel* m_multiSite = nullptr;

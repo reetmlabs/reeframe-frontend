@@ -5,6 +5,7 @@
 #include "CommandCatalog.h"
 #include "CommandRegistry.h"
 #include "LiveLayoutViewModel.h"
+#include "MatrixWindows.h"
 #include "TileLayoutModel.h"
 #include "ToastHub.h"
 
@@ -22,6 +23,7 @@ class TestLiveLayoutViewModel : public QObject {
     CommandRegistry* m_commands = nullptr;
     ToastHub* m_toasts = nullptr;
     LiveLayoutViewModel* m_vm = nullptr;
+    MatrixWindows* m_windows = nullptr;
     QString m_site;
 
     void place(const QString& camera) {
@@ -44,7 +46,10 @@ class TestLiveLayoutViewModel : public QObject {
         addDefaultCommands(m_commands);
         m_commands->setActiveScopes({"live"});
         m_toasts = new ToastHub(this);
+        m_windows = new MatrixWindows(m_db, m_layout, this);
+        m_windows->setCommands(m_commands);
         m_vm = new LiveLayoutViewModel(m_layout, m_commands, m_toasts, this);
+        m_vm->setWindows(m_windows);
     }
 
     void init() {
@@ -71,15 +76,30 @@ class TestLiveLayoutViewModel : public QObject {
         QVERIFY(templates.at(2).toMap().value("current").toBool());
     }
 
-    void theFloatingMenuOpensOnlyWhileFloating() {
-        m_vm->setFloatTemplateMenuOpen(true);
-        QVERIFY(!m_vm->floatTemplateMenuOpen());
-        m_vm->setFloating(true);
-        m_vm->setFloatTemplateMenuOpen(true);
-        QVERIFY(m_vm->floatTemplateMenuOpen());
-        QVERIFY(!m_vm->templateMenuOpen());
+    void floatingFollowsTheProfilesOwnMatrix() {
+        QVERIFY(!m_vm->floating());
+        m_commands->trigger("matrix.float");
+        QVERIFY(m_vm->floating());
+        QVERIFY(m_windows->mainMatrix()->floating());
+        QVERIFY(m_commands->isChecked("matrix.float"));
+        m_vm->setFloatFullScreen(true);
+        QVERIFY(m_vm->floatFullScreen());
         m_vm->setFloating(false);
-        QVERIFY(!m_vm->floatTemplateMenuOpen());
+        QVERIFY(!m_vm->floating());
+        QVERIFY(!m_vm->floatFullScreen());
+    }
+
+    void saveAndDirtyCoverEveryMatrix() {
+        const QString extra = m_windows->newMatrix();
+        QVERIFY(!extra.isEmpty());
+        QVERIFY(!m_vm->dirty());
+        MatrixEntry* e = m_windows->entry(extra);
+        e->addCamera("cam-x");
+        QVERIFY(m_vm->dirty());
+        QVERIFY(m_commands->isEnabled("layout.save"));
+        QVERIFY(m_vm->profiles()->rows().first().dirty);
+        m_commands->trigger("layout.save");
+        QVERIFY(!m_vm->dirty());
     }
 
     void commandsSaveEditAndAskForTheMenus() {

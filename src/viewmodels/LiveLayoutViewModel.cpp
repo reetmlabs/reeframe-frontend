@@ -4,12 +4,11 @@
 #include "LiveLayoutViewModel.h"
 
 #include "CommandRegistry.h"
+#include "MatrixWindows.h"
 #include "TileLayoutModel.h"
 #include "ToastHub.h"
 
-#include <QGuiApplication>
 #include <QVariantMap>
-#include <QWindow>
 
 // ---------------------------------------------------------------- list
 
@@ -102,8 +101,12 @@ LiveLayoutViewModel::LiveLayoutViewModel(TileLayoutModel* layout, CommandRegistr
     syncCommands();
 }
 
-QVariantList LiveLayoutViewModel::templates() const {
-    const QString current = m_layout ? m_layout->templateId() : QString();
+QVariantList LiveLayoutViewModel::templates() const { return templatesFor(m_layout); }
+
+QString LiveLayoutViewModel::templateText() const { return templateTextFor(m_layout); }
+
+QVariantList LiveLayoutViewModel::templatesFor(const TileLayoutModel* layout) {
+    const QString current = layout ? layout->templateId() : QString();
     QVariantList out;
     for (const auto& t : TileLayoutModel::templates())
         out.append(QVariantMap{{"id", t.id}, {"label", t.label}, {"current", t.id == current}});
@@ -113,10 +116,34 @@ QVariantList LiveLayoutViewModel::templates() const {
     return out;
 }
 
-QString LiveLayoutViewModel::templateText() const {
-    if (!m_layout || m_layout->templateId() == QLatin1String("custom"))
+QString LiveLayoutViewModel::templateTextFor(const TileLayoutModel* layout) {
+    if (!layout || layout->templateId() == QLatin1String("custom"))
         return tr("Custom");
-    return TileLayoutModel::templateFor(m_layout->templateId()).label;
+    return TileLayoutModel::templateFor(layout->templateId()).label;
+}
+
+void LiveLayoutViewModel::setWindows(MatrixWindows* windows) {
+    m_windows = windows;
+    if (windows) {
+        connect(windows->mainMatrix(), &MatrixEntry::placeChanged, this, [this] {
+            emit floatingChanged();
+            syncCommands();
+        });
+        connect(windows, &MatrixWindows::dirtyChanged, this, [this] {
+            emit layoutChanged();
+            refreshActiveRow();
+            syncCommands();
+        });
+        connect(windows, &MatrixWindows::windowsChanged, this, &LiveLayoutViewModel::syncCommands);
+    }
+    emit floatingChanged();
+    syncCommands();
+}
+
+bool LiveLayoutViewModel::floating() const { return m_windows && m_windows->mainMatrix()->floating(); }
+
+bool LiveLayoutViewModel::floatFullScreen() const {
+    return m_windows && m_windows->mainMatrix()->fullScreen();
 }
 
 void LiveLayoutViewModel::setEditMode(bool on) {
@@ -127,7 +154,9 @@ void LiveLayoutViewModel::setEditMode(bool on) {
     syncCommands();
 }
 
-bool LiveLayoutViewModel::dirty() const { return m_layout && m_layout->dirty(); }
+bool LiveLayoutViewModel::dirty() const {
+    return m_windows ? m_windows->dirty() : m_layout && m_layout->dirty();
+}
 
 bool LiveLayoutViewModel::hasProfile() const {
     return m_layout && !m_layout->activeProfileId().isEmpty();
@@ -151,12 +180,20 @@ void LiveLayoutViewModel::applyTemplate(const QString& id) {
 }
 
 void LiveLayoutViewModel::save() {
-    if (hasProfile() && dirty())
+    if (!hasProfile() || !dirty())
+        return;
+    if (m_windows)
+        m_windows->saveAll();
+    else
         m_layout->save();
 }
 
 void LiveLayoutViewModel::revert() {
-    if (hasProfile())
+    if (!hasProfile())
+        return;
+    if (m_windows)
+        m_windows->revertAll();
+    else
         m_layout->revert();
 }
 
@@ -244,7 +281,7 @@ void LiveLayoutViewModel::refreshActiveRow() {
             rebuildProfiles();
             return;
         }
-        row.dirty = m_layout->dirty();
+        row.dirty = dirty();
         m_profiles->setRows(rows);
         return;
     }
@@ -261,8 +298,10 @@ void LiveLayoutViewModel::syncCommands() {
     m_commands->setEnabled(QStringLiteral("layout.save"), profile && dirty(),
                            profile ? tr("No unsaved changes") : noProfile);
     m_commands->setEnabled(QStringLiteral("layout.saveAs"), profile, noProfile);
-    m_commands->setEnabled(QStringLiteral("matrix.float"), profile || m_floating, noProfile);
-    m_commands->setChecked(QStringLiteral("matrix.float"), m_floating);
+    const bool canFloat = floating() || (m_windows && m_windows->canOpenWindow());
+    m_commands->setEnabled(QStringLiteral("matrix.float"), profile && canFloat,
+                           !profile ? noProfile : m_windows ? m_windows->limitText() : QString());
+    m_commands->setChecked(QStringLiteral("matrix.float"), floating());
     const auto& rows = m_profiles->rows();
     for (int i = 0; i < 9; ++i)
         m_commands->setEnabled(QStringLiteral("profile.load%1").arg(i + 1), i < rows.size(),
@@ -273,9 +312,9 @@ void LiveLayoutViewModel::onCommand(const QString& id) {
     if (id == QLatin1String("layout.edit"))
         setEditMode(!m_editMode);
     else if (id == QLatin1String("layout.grid")) {
-        const QWindow* focus = QGuiApplication::focusWindow();
-        if (m_floating && focus && focus->objectName() == QLatin1String("floatWindow"))
-            setFloatTemplateMenuOpen(true);
+        // The menu of the window that has the focus.
+        if (MatrixEntry* focused = m_windows ? m_windows->focusedFloating() : nullptr)
+            focused->setTemplateMenuOpen(true);
         else
             setTemplateMenuOpen(true);
     }
@@ -284,7 +323,7 @@ void LiveLayoutViewModel::onCommand(const QString& id) {
     else if (id == QLatin1String("layout.saveAs"))
         requestSaveAs();
     else if (id == QLatin1String("matrix.float"))
-        setFloating(!m_floating);
+        setFloating(!floating());
     else if (id.startsWith(QLatin1String("profile.load"))) {
         const int index = id.mid(12).toInt() - 1;
         if (index >= 0 && index < m_profiles->rows().size())
@@ -295,24 +334,13 @@ void LiveLayoutViewModel::onCommand(const QString& id) {
 // ---------------------------------------------------------------- window
 
 void LiveLayoutViewModel::setFloating(bool floating) {
-    floating = floating && (hasProfile() || m_floating);
-    if (floating == m_floating)
-        return;
-    m_floating = floating;
-    if (!floating) {
-        m_floatFullScreen = false;
-        setFloatTemplateMenuOpen(false);
-    }
-    emit floatingChanged();
-    syncCommands();
+    if (m_windows)
+        m_windows->setFloating(m_windows->mainMatrix(), floating);
 }
 
 void LiveLayoutViewModel::setFloatFullScreen(bool fullScreen) {
-    fullScreen = fullScreen && m_floating;
-    if (fullScreen == m_floatFullScreen)
-        return;
-    m_floatFullScreen = fullScreen;
-    emit floatingChanged();
+    if (m_windows)
+        m_windows->mainMatrix()->setFullScreen(fullScreen);
 }
 
 QString LiveLayoutViewModel::floatTitle() const {
@@ -327,14 +355,6 @@ void LiveLayoutViewModel::setTemplateMenuOpen(bool open) {
     if (open == m_templateMenuOpen)
         return;
     m_templateMenuOpen = open;
-    emit dialogsChanged();
-}
-
-void LiveLayoutViewModel::setFloatTemplateMenuOpen(bool open) {
-    open = open && hasProfile() && m_floating;
-    if (open == m_floatTemplateMenuOpen)
-        return;
-    m_floatTemplateMenuOpen = open;
     emit dialogsChanged();
 }
 

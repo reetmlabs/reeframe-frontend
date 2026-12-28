@@ -60,9 +60,14 @@ Row {
         }
     }
 
-    ToolbarButton {
+    UiSplitButton {
         objectName: "liveFloat"
         command: floatCommand
+        menuName: qsTr("Window options")
+        menu: UiMenu {
+            CommandMenuItem { commandId: "matrix.float" }
+            CommandMenuItem { commandId: "matrix.new" }
+        }
     }
 
     Rectangle {

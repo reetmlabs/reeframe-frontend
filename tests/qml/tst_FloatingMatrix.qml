@@ -5,9 +5,10 @@ import QtQuick
 import QtTest
 import Reeframe
 
-// The floating matrix window: Ctrl+Shift+D moves the matrix and timeline
-// (the same items) into their own window, Live says where they went, and
-// docking back or closing the window returns them.
+// Floating windows: Ctrl+Shift+D moves the profile's matrix (the same item)
+// into its own window while the timeline stays, Live says where it went, and
+// docking back or closing the window returns it. A profile can have more
+// matrices in windows of their own, and a camera can open in a window.
 TestCase {
     id: testCase
     name: "FloatingMatrix"
@@ -29,7 +30,12 @@ TestCase {
         tryCompare(client, "permissionsKnown", true, 5000)
         Shell.currentArea = "live"
         tryVerify(() => LiveLayout.hasProfile, 5000)
+        CameraModel.refresh()
+        tryCompare(CameraModel, "count", 2, 5000)
     }
+
+    // The extra matrices, as the rows of Matrices after the first.
+    function extra(i) { return Matrices.data(Matrices.index(i, 0), Qt.UserRole + 1) }
 
     function cleanupTestCase() {
         LiveLayout.floating = false
@@ -40,6 +46,12 @@ TestCase {
     function cleanup() {
         LiveLayout.templateMenuOpen = false
         LiveLayout.floating = false
+        LiveLayout.revert()
+        while (Matrices.rowCount() > 1)
+            extra(1).answerClose("discard") || wait(50)
+        for (let i = Matrices.cameraWindows.count - 1; i >= 0; --i)
+            Matrices.cameraWindows.close(Matrices.cameraWindows.data(Matrices.cameraWindows.index(i, 0), Qt.UserRole + 1))
+        tryCompare(Matrices.cameraWindows, "count", 0)
     }
 
     function test_1_floatMovesTheSameMatrixIntoItsWindow() {
@@ -99,18 +111,93 @@ TestCase {
         waitForRendering(window.contentItem)
         mouseClick(button)
         // The floating window's own menu, not the main toolbar's.
-        tryVerify(() => LiveLayout.floatTemplateMenuOpen)
+        const own = Matrices.mainMatrix
+        tryVerify(() => own.templateMenuOpen)
         verify(!LiveLayout.templateMenuOpen)
-        const other = LiveLayout.templates.find(t => !t.current)
-        LiveLayout.applyTemplate(other.id)
-        LiveLayout.floatTemplateMenuOpen = false
+        const other = own.templates.find(t => !t.current)
+        own.applyTemplate(other.id)
+        own.templateMenuOpen = false
         compare(LiveLayout.templateText, other.label)
         // Docking closes the menu.
-        LiveLayout.floatTemplateMenuOpen = true
+        own.templateMenuOpen = true
         LiveLayout.floating = false
-        verify(!LiveLayout.floatTemplateMenuOpen)
+        verify(!own.templateMenuOpen)
         const first = LiveLayout.templates.find(t => t.label === before)
         if (first)
             LiveLayout.applyTemplate(first.id)
+    }
+
+    function test_6_theTimelineStaysInTheMainWindow() {
+        const timeline = findChild(app, "timelineBar")
+        const main = timeline.Window.window
+        LiveLayout.floating = true
+        tryVerify(() => findChild(app, "floatWindow").visible)
+        compare(timeline.Window.window, main)
+        verify(timeline.visible)
+    }
+
+    function test_7_aNewMatrixFloatsAndTakesCameras() {
+        verify(CommandRegistry.isEnabled("matrix.new"))
+        CommandRegistry.trigger("matrix.new")
+        compare(Matrices.rowCount(), 2)
+        const window = findChild(app, "matrixWindow")
+        tryVerify(() => window && window.visible)
+        verify(window.title.indexOf("matrix 2") > 0, window.title)
+        const view = findChild(window.contentItem, "extraMatrixView")
+        compare(view.Window.window, window)
+        compare(view.layout.rowCount(), 4)
+        // Add camera puts it on the first empty tile, and the profile is unsaved.
+        const entry = extra(1)
+        mouseClick(findChild(window.contentItem, "floatAddCamera"))
+        tryVerify(() => entry.cameraMenuOpen)
+        compare(entry.cameraChoices.length, 2)
+        entry.addCamera("cam-front")
+        verify(view.layout.hasCameraAssigned("cam-front"))
+        verify(entry.dirty)
+        verify(LiveLayout.dirty)
+        verify(findChild(window.contentItem, "floatUnsaved").visible)
+        mouseClick(findChild(window.contentItem, "floatSave"))
+        verify(!LiveLayout.dirty)
+        // Saved, so closing doesn't ask; the matrix leaves the profile.
+        window.close()
+        tryCompare(Matrices, "windowCount", 0)
+        compare(Matrices.rowCount(), 1)
+    }
+
+    function test_8_closingWithUnsavedChangesAsks() {
+        CommandRegistry.trigger("matrix.new")
+        const window = findChild(app, "matrixWindow")
+        tryVerify(() => window && window.visible)
+        const entry = extra(1)
+        entry.addCamera("cam-back")
+        window.close()
+        verify(entry.closeAsked)
+        const dialog = findChild(window.contentItem, "floatCloseDialog")
+        tryVerify(() => dialog.opened)
+        mouseClick(findChild(dialog.contentItem, "floatCloseDiscard"))
+        tryCompare(Matrices, "windowCount", 0)
+        verify(!LiveLayout.dirty)
+    }
+
+    function test_9_aCameraOpensInItsOwnWindow() {
+        Matrices.openCamera({ cameraId: "cam-front", cameraName: "Front Door", subRestreamUrl: "" })
+        tryCompare(Matrices.cameraWindows, "count", 1)
+        const window = findChild(app, "cameraWindow")
+        tryVerify(() => window && window.visible)
+        compare(window.title, "Front Door · Reeframe")
+        compare(Matrices.windowCount, 1)
+        mouseClick(findChild(window.contentItem, "cameraWindowClose"))
+        tryCompare(Matrices.cameraWindows, "count", 0)
+    }
+
+    function test_10_atMostFourWindows() {
+        for (let i = 0; i < 3; ++i)
+            CommandRegistry.trigger("matrix.new")
+        LiveLayout.floating = true
+        compare(Matrices.windowCount, 4)
+        verify(!Matrices.canOpenWindow)
+        verify(!CommandRegistry.isEnabled("matrix.new"))
+        Matrices.openCamera({ cameraId: "cam-front", cameraName: "Front Door" })
+        compare(Matrices.cameraWindows.count, 0)
     }
 }

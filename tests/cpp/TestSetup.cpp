@@ -40,6 +40,7 @@
 #include "ExportJobs.h"
 #include "SearchViewModel.h"
 #include "LiveLayoutViewModel.h"
+#include "MatrixWindows.h"
 #include "ToastHub.h"
 #include "TimelineController.h"
 #include "TimelineViewModel.h"
@@ -140,7 +141,12 @@ void TestSetup::qmlEngineAvailable(QQmlEngine* engine) {
         // Tests start without a site; only tst_FirstRun wants first run.
         m_firstRun = new FirstRunViewModel(m_siteManager, m_coordinatorManager, this);
         m_firstRun->skip();
+        m_matrices = new MatrixWindows(m_db, m_tileLayoutModel, this);
+        m_matrices->setCommands(m_commands);
+        m_matrices->setToasts(m_toasts);
+        m_matrices->setCameras(m_cameraModel);
         m_liveLayout = new LiveLayoutViewModel(m_tileLayoutModel, m_commands, m_toasts, this);
+        m_liveLayout->setWindows(m_matrices);
         m_sitesView = new SitesViewModel(m_siteManager, m_coordinatorManager, this);
         m_connection = new ConnectionViewModel(m_db, m_siteManager, m_coordinatorManager, this);
         m_multiSite = new MultiSiteViewModel(m_siteManager, m_coordinatorManager, this);
@@ -179,6 +185,7 @@ void TestSetup::qmlEngineAvailable(QQmlEngine* engine) {
     QmlInstance<HealthViewModel>::set(m_health);
     QmlInstance<FirstRunViewModel>::set(m_firstRun);
     QmlInstance<ToastHub>::set(m_toasts);
+    QmlInstance<MatrixWindows>::set(m_matrices);
     QmlInstance<LiveLayoutViewModel>::set(m_liveLayout);
     QmlInstance<SitesViewModel>::set(m_sitesView);
     QmlInstance<ConnectionViewModel>::set(m_connection);
