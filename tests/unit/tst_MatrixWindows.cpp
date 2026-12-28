@@ -4,6 +4,7 @@
 #include "AppDatabase.h"
 #include "CommandCatalog.h"
 #include "CommandRegistry.h"
+#include "LiveLayoutViewModel.h"
 #include "MatrixWindows.h"
 #include "TileLayoutModel.h"
 
@@ -16,8 +17,8 @@
 #include <QWindow>
 
 // The matrices of a profile and their windows: extra matrices, where each
-// window goes and comes back, the four-window limit, docking, closing and
-// which matrix the keys reach.
+// window goes and comes back, the four-window limit, docking, closing,
+// Remove matrix, the unsaved prompt and which matrix the keys reach.
 class TestMatrixWindows : public QObject {
     Q_OBJECT
 
@@ -188,34 +189,89 @@ class TestMatrixWindows : public QObject {
         QVERIFY(m_windows->note().contains("2 windows"));
     }
 
-    void closingAnExtraMatrixRemovesIt() {
-        const QString id = m_windows->newMatrix();
-        QWindow* w = windowFor(m_windows->entry(id));
-        w->close();
-        QTRY_COMPARE(m_windows->rowCount(), 1);
-        QVERIFY(m_db->loadProfileMatrices(m_layout->activeProfileId()).isEmpty()
-                || m_db->loadProfileMatrices(m_layout->activeProfileId()).first().matrixId
-                       == m_layout->activeProfileId());
-        QVERIFY(m_layout->extraMatrixIds(m_layout->activeProfileId()).isEmpty());
-    }
-
-    void closingWithUnsavedChangesAsksFirst() {
+    void closingAnExtraMatrixDocksIt() {
+        MatrixEntry* own = m_windows->mainMatrix();
         MatrixEntry* e = m_windows->entry(m_windows->newMatrix());
         QWindow* w = windowFor(e);
         e->addCamera("cam-a");
         w->close();
-        QVERIFY(e->closeAsked());
-        QVERIFY(w->isVisible());
-        e->answerClose("cancel");
-        QVERIFY(!e->closeAsked());
+        // Nothing asked and nothing lost: it swaps with the profile's own.
         QCOMPARE(m_windows->rowCount(), 2);
-        // Don't save: the profile goes back to its last Save, then it closes.
-        m_layout->assignCamera(m_layout->addTile(), "cam-b");
-        e->close();
-        e->answerClose("discard");
+        QCOMPARE(m_windows->attached(), e);
+        QVERIFY(own->floating());
+        QVERIFY(m_windows->dirty());
+        QCOMPARE(e->cameraCount(), 1);
+    }
+
+    void removeMatrixAsksOnlyWhenItHasCameras() {
+        MatrixEntry* empty = m_windows->entry(m_windows->newMatrix());
+        empty->remove();
+        QVERIFY(!empty->removeAsked());
         QTRY_COMPARE(m_windows->rowCount(), 1);
-        QVERIFY(!m_windows->dirty());
-        QCOMPARE(m_layout->rowCount(), 0);
+
+        MatrixEntry* e = m_windows->entry(m_windows->newMatrix());
+        e->addCamera("cam-a");
+        e->remove();
+        QVERIFY(e->removeAsked());
+        QVERIFY(e->removeQuestion().contains("1 camera"));
+        e->answerRemove(false);
+        QVERIFY(!e->removeAsked());
+        QCOMPARE(m_windows->rowCount(), 2);
+        e->remove();
+        e->answerRemove(true);
+        QTRY_COMPARE(m_windows->rowCount(), 1);
+        QVERIFY(m_layout->extraMatrixIds(m_layout->activeProfileId()).isEmpty());
+    }
+
+    void theProfilesOwnMatrixCantBeRemoved() {
+        MatrixEntry* own = m_windows->mainMatrix();
+        m_layout->assignCamera(m_layout->addTile(), "cam-a");
+        own->remove();
+        QVERIFY(!own->removeAsked());
+        QTest::qWait(10);
+        QCOMPARE(m_windows->rowCount(), 1);
+    }
+
+    void switchingProfilesWithUnsavedChangesAsksFirst() {
+        const QString first = m_layout->activeProfileId();
+        const QString second = m_layout->createProfile("Second");
+        LiveLayoutViewModel live(m_layout, m_commands, nullptr);
+        live.setWindows(m_windows);
+        m_layout->assignCamera(m_layout->addTile(), "cam-a");
+
+        live.load(second);
+        QVERIFY(m_windows->leaveAsked());
+        QVERIFY(m_windows->leaveQuestion().contains("Second"));
+        QCOMPARE(m_layout->activeProfileId(), first);
+        m_windows->answerLeave("cancel");
+        QVERIFY(!m_windows->leaveAsked());
+        QCOMPARE(m_layout->activeProfileId(), first);
+
+        live.load(second);
+        m_windows->answerLeave("save");
+        QCOMPARE(m_layout->activeProfileId(), second);
+        QVERIFY(!m_layout->profileDirty(first));
+
+        // Don't save puts the profile back to its last Save.
+        m_layout->assignCamera(m_layout->addTile(), "cam-b");
+        live.load(first);
+        m_windows->answerLeave("discard");
+        QCOMPARE(m_layout->activeProfileId(), first);
+        QVERIFY(!m_layout->profileDirty(second));
+        // Saved: nothing to ask.
+        live.load(second);
+        QVERIFY(!m_windows->leaveAsked());
+        QCOMPARE(m_layout->activeProfileId(), second);
+    }
+
+    void quittingWithUnsavedChangesAsksFirst() {
+        QVERIFY(m_windows->requestQuit());
+        m_layout->assignCamera(m_layout->addTile(), "cam-a");
+        QVERIFY(!m_windows->requestQuit());
+        QVERIFY(m_windows->leaveAsked());
+        QVERIFY(m_windows->leaveQuestion().contains("quitting"));
+        m_windows->answerLeave("cancel");
+        QVERIFY(m_windows->dirty());
     }
 
     void closingTheProfilesOwnMatrixDocksIt() {

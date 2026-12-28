@@ -37,7 +37,7 @@ bool TrayManager::eventFilter(QObject* obj, QEvent* event) {
             m_window->hide();
             syncShowHideLabel();
         } else {
-            qApp->quit();
+            requestQuit();
         }
         return true;
     }
@@ -51,9 +51,20 @@ void TrayManager::buildMenu() {
 
     m_showHideAction = m_menu->addAction("Hide", this, &TrayManager::onShowHide);
     m_menu->addSeparator();
-    m_menu->addAction("Quit", qApp, &QCoreApplication::quit);
+    m_menu->addAction("Quit", this, &TrayManager::requestQuit);
 
     m_tray->setContextMenu(m_menu);
+}
+
+void TrayManager::requestQuit() {
+    if (!m_quitGuard || m_quitGuard()) {
+        qApp->quit();
+        return;
+    }
+    m_window->show();
+    m_window->raise();
+    m_window->requestActivate();
+    syncShowHideLabel();
 }
 
 /* ----- Slots ----- */

@@ -126,6 +126,8 @@ qt_add_qml_module(reeframe-fe-core
         qml/components/MatrixWindow.qml
         qml/components/CameraWindow.qml
         qml/dialogs/ProfileDialogs.qml
+        qml/dialogs/RemoveMatrixDialog.qml
+        qml/dialogs/LeaveProfileDialog.qml
         qml/ui/UiSlider.qml
         qml/ui/UiSegmentedControl.qml
         qml/ui/UiChip.qml

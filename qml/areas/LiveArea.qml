@@ -149,6 +149,12 @@ AreaLayout {
     /* New profile, rename, Save as, delete and share. */
     ProfileDialogs {}
 
+    /* Remove matrix, for an extra matrix shown in the main window. */
+    RemoveMatrixDialog {
+        matrix: Matrices.attached
+        visible: Matrices.attached !== null && Matrices.attached.removeAsked
+    }
+
     /* The selected camera, or all cameras when none is. */
     Binding {
         target: Timeline

@@ -67,6 +67,7 @@ Row {
         menu: UiMenu {
             CommandMenuItem { commandId: "matrix.float" }
             CommandMenuItem { commandId: "matrix.new" }
+            CommandMenuItem { commandId: "matrix.remove" }
         }
     }
 

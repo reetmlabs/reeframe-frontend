@@ -12,8 +12,8 @@ import "../ui"
 // hides the window. The matrix view stays in the window while the matrix
 // floats and moves into the main window (mainHost) while it doesn't; it is
 // the same item, so video keeps running. The toolbar has the matrix's grid
-// template, Add camera, Save, full screen and dock back; closing the window
-// asks first while the profile is unsaved.
+// template, Add camera, Save, full screen, dock back and, for an extra
+// matrix, Remove matrix. Closing the window docks the matrix.
 Window {
     id: win
 
@@ -127,6 +127,14 @@ Window {
                 onClicked: win.matrix.save()
             }
             UiButton {
+                objectName: "floatRemove"
+                visible: !win.matrix.main
+                variant: "ghost"
+                iconName: "trash"
+                toolTip: qsTr("Remove matrix")
+                onClicked: win.matrix.remove()
+            }
+            UiButton {
                 objectName: "floatFullScreen"
                 variant: "ghost"
                 iconName: "maximize"
@@ -161,34 +169,9 @@ Window {
         onRequestFullScreen: (params) => win.requestFullScreen(params)
     }
 
-    UiDialog {
-        objectName: "floatCloseDialog"
-        title: qsTr("Unsaved changes")
-        iconName: "device-floppy"
-        visible: win.matrix.closeAsked
-        onClosed: if (win.matrix.closeAsked) win.matrix.answerClose("cancel")
-        Text {
-            width: parent.width
-            text: win.matrix.closeQuestion
-            wrapMode: Text.Wrap
-            font.pixelSize: Theme.fontS
-            color: Theme.textPrimary
-        }
-        buttons: [
-            UiButton { text: qsTr("Cancel"); onClicked: win.matrix.answerClose("cancel") },
-            UiButton {
-                objectName: "floatCloseDiscard"
-                text: qsTr("Don't save")
-                onClicked: win.matrix.answerClose("discard")
-            },
-            UiButton {
-                objectName: "floatCloseSave"
-                variant: "primary"
-                iconName: "device-floppy"
-                text: qsTr("Save")
-                onClicked: win.matrix.answerClose("save")
-            }
-        ]
+    RemoveMatrixDialog {
+        matrix: win.matrix
+        visible: win.matrix.floating && win.matrix.removeAsked
     }
 
     // Escape leaves full screen.

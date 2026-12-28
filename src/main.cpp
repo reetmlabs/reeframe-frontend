@@ -246,6 +246,7 @@ int main(int argc, char* argv[]) {
                 theme->setScreenSize(screen->size());
         });
         auto* tray = new TrayManager(window, &app);
+        tray->setQuitGuard([matrices] { return matrices->requestQuit(); });
         alerts->setWindow(window);
         QObject::connect(alerts, &AlertsViewModel::desktopNotify, tray, &TrayManager::notify);
         QObject::connect(alerts, &AlertsViewModel::changed, tray,

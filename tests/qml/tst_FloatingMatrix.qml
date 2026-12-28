@@ -8,7 +8,8 @@ import Reeframe
 // Floating windows: Ctrl+Shift+D moves the profile's matrix (the same item)
 // into its own window while the timeline stays, Live says where it went, and
 // docking back or closing the window returns it. A profile can have more
-// matrices in windows of their own, and a camera can open in a window.
+// matrices in windows of their own, removed only by Remove matrix, and a
+// camera can open in a window. Leaving an unsaved profile asks first.
 TestCase {
     id: testCase
     name: "FloatingMatrix"
@@ -47,8 +48,13 @@ TestCase {
         LiveLayout.templateMenuOpen = false
         LiveLayout.floating = false
         LiveLayout.revert()
-        while (Matrices.rowCount() > 1)
-            extra(1).answerClose("discard") || wait(50)
+        while (Matrices.rowCount() > 1) {
+            const e = extra(1)
+            e.remove()
+            if (e.removeAsked)
+                e.answerRemove(true)
+            tryVerify(() => Matrices.rowCount() === 1 || extra(1) !== e)
+        }
         for (let i = Matrices.cameraWindows.count - 1; i >= 0; --i)
             Matrices.cameraWindows.close(Matrices.cameraWindows.data(Matrices.cameraWindows.index(i, 0), Qt.UserRole + 1))
         tryCompare(Matrices.cameraWindows, "count", 0)
@@ -158,25 +164,28 @@ TestCase {
         verify(findChild(window.contentItem, "floatUnsaved").visible)
         mouseClick(findChild(window.contentItem, "floatSave"))
         verify(!LiveLayout.dirty)
-        // Saved, so closing doesn't ask; the matrix leaves the profile.
+        // Closing docks it: it swaps with the profile's own matrix.
         window.close()
-        tryCompare(Matrices, "windowCount", 0)
-        compare(Matrices.rowCount(), 1)
+        compare(Matrices.rowCount(), 2)
+        compare(Matrices.attached, entry)
+        tryVerify(() => view.Window.window !== window)
+        verify(LiveLayout.floating)
+        verify(!LiveLayout.dirty)
     }
 
-    function test_8_closingWithUnsavedChangesAsks() {
+    function test_8_removeMatrixAsksWhileItHasCameras() {
         CommandRegistry.trigger("matrix.new")
         const window = findChild(app, "matrixWindow")
         tryVerify(() => window && window.visible)
         const entry = extra(1)
         entry.addCamera("cam-back")
-        window.close()
-        verify(entry.closeAsked)
-        const dialog = findChild(window.contentItem, "floatCloseDialog")
+        mouseClick(findChild(window.contentItem, "floatRemove"))
+        verify(entry.removeAsked)
+        const dialog = findChild(window.contentItem, "removeMatrixDialog")
         tryVerify(() => dialog.opened)
-        mouseClick(findChild(dialog.contentItem, "floatCloseDiscard"))
+        mouseClick(findChild(dialog.contentItem, "removeMatrixConfirm"))
         tryCompare(Matrices, "windowCount", 0)
-        verify(!LiveLayout.dirty)
+        compare(Matrices.rowCount(), 1)
     }
 
     function test_9_aCameraOpensInItsOwnWindow() {
@@ -199,5 +208,44 @@ TestCase {
         verify(!CommandRegistry.isEnabled("matrix.new"))
         Matrices.openCamera({ cameraId: "cam-front", cameraName: "Front Door" })
         compare(Matrices.cameraWindows.count, 0)
+    }
+
+    function test_11_removeMatrixInTheMainWindow() {
+        CommandRegistry.trigger("matrix.new")
+        const entry = extra(1)
+        entry.addCamera("cam-back")
+        entry.dock()
+        compare(Matrices.attached, entry)
+        // The swapped matrix's window may take the focus; act from the main window.
+        testCase.Window.window.requestActivate()
+        tryVerify(() => CommandRegistry.isEnabled("matrix.remove"))
+        CommandRegistry.trigger("matrix.remove")
+        verify(entry.removeAsked)
+        const dialog = findChild(app, "removeMatrixDialog")
+        tryVerify(() => dialog.opened)
+        compare(dialog.matrix, entry)
+        mouseClick(findChild(dialog.contentItem, "removeMatrixConfirm"))
+        tryVerify(() => Matrices.rowCount() === 1)
+        // The profile's own matrix stays in its window until docked.
+        verify(LiveLayout.floating)
+        verify(!CommandRegistry.isEnabled("matrix.remove"))
+    }
+
+    function test_12_leavingAnUnsavedProfileAsks() {
+        const first = TileLayoutModel.activeProfileId
+        const view = findChild(app, "matrixView")
+        view.layout.assignCamera(view.layout.addTile(), "cam-front")
+        verify(LiveLayout.dirty)
+        verify(LiveLayout.createProfile("Float other " + Date.now()))
+        verify(Matrices.leaveAsked)
+        compare(TileLayoutModel.activeProfileId, first)
+        const dialog = findChild(app, "leaveProfileDialog")
+        tryVerify(() => dialog.opened)
+        mouseClick(findChild(dialog.contentItem, "leaveDiscard"))
+        verify(!Matrices.leaveAsked)
+        verify(TileLayoutModel.activeProfileId !== first)
+        verify(!LiveLayout.dirty)
+        LiveLayout.load(first)
+        compare(TileLayoutModel.activeProfileId, first)
     }
 }

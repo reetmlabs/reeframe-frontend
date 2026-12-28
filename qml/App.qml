@@ -321,6 +321,9 @@ Item {
     LayoutSitesPopup {}
     LayoutSignInDialog {}
 
+    // Switching profiles or quitting with unsaved changes.
+    LeaveProfileDialog {}
+
     // Checks CoordinatorManager directly rather than SiteManager's active site:
     // SiteManager only learns about a Coordinator site via GET /me/sites, which
     // itself requires the Coordinator session that's missing here.

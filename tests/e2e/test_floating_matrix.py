@@ -21,7 +21,7 @@ def test_the_matrix_floats_into_its_own_window_and_docks_back(signed_in):
                    message="the matrix is back in Live")
 
 
-def test_a_second_matrix_takes_a_camera_and_swaps_with_the_first(signed_in):
+def test_a_second_matrix_takes_a_camera_swaps_and_is_removed(signed_in):
     app = signed_in
     app.button("Window options").click()
     app.find("menu item", "New floating matrix").click()
@@ -35,6 +35,14 @@ def test_a_second_matrix_takes_a_camera_and_swaps_with_the_first(signed_in):
     app.find("push button", "Dock back", within=bar).click()
     app.find("tool bar", "Floating matrix: Default")
     app.wait_gone("tool bar", "matrix 2", contains=True)
+    # Docking Default back floats matrix 2 again; Remove matrix asks first,
+    # since it has a camera.
+    app.find("push button", "Dock back", within=app.find("tool bar", "Floating matrix: Default")).click()
+    bar = app.find("tool bar", "matrix 2", contains=True)
+    app.find("push button", "Remove matrix", within=bar).click()
+    app.find("push button", "Remove", within=app.find("dialog", "Remove matrix")).click()
+    app.wait_gone("tool bar", "matrix 2", contains=True)
+    assert not app.exists("label", "is in its own window.", contains=True)
 
 
 def test_a_camera_opens_in_its_own_window(signed_in):

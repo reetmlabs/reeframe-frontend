@@ -12,6 +12,8 @@
 #include <QWindow>
 #include <QtQml/qqmlregistration.h>
 
+#include <functional>
+
 class CommandRegistry;
 class MatrixWindows;
 class TileLayoutModel;
@@ -20,13 +22,14 @@ class ToastHub;
 // One matrix of the loaded profile: the profile's own, which the main window
 // shows unless it floats, or an extra one. Where its window is, and whether
 // it floats, is remembered at once; its tiles are saved with the profile.
+// Closing its window docks it; only Remove matrix takes an extra one away.
 class MatrixEntry : public QObject {
     Q_OBJECT
     QML_NAMED_ELEMENT(MatrixEntry)
     QML_UNCREATABLE("Matrices makes them")
     Q_PROPERTY(QString matrixId READ matrixId NOTIFY nameChanged)
     Q_PROPERTY(TileLayoutModel* layout READ layout CONSTANT)
-    // The profile's own matrix; closing its window docks it.
+    // The profile's own matrix, which can't be removed.
     Q_PROPERTY(bool main READ isMain CONSTANT)
     Q_PROPERTY(bool floating READ floating NOTIFY placeChanged)
     Q_PROPERTY(bool fullScreen READ fullScreen WRITE setFullScreen NOTIFY placeChanged)
@@ -44,9 +47,9 @@ class MatrixEntry : public QObject {
     Q_PROPERTY(bool cameraMenuOpen READ cameraMenuOpen WRITE setCameraMenuOpen NOTIFY menusChanged)
     // [{cameraId, name}] the active site's cameras not on this matrix.
     Q_PROPERTY(QVariantList cameraChoices READ cameraChoices NOTIFY menusChanged)
-    // Closing the window waits for Save, Don't save or Cancel.
-    Q_PROPERTY(bool closeAsked READ closeAsked NOTIFY closeAskedChanged)
-    Q_PROPERTY(QString closeQuestion READ closeQuestion NOTIFY nameChanged)
+    // Remove matrix waits for a yes while the matrix has cameras.
+    Q_PROPERTY(bool removeAsked READ removeAsked NOTIFY removeAskedChanged)
+    Q_PROPERTY(QString removeQuestion READ removeQuestion NOTIFY removeAskedChanged)
 
   public:
     MatrixEntry(MatrixWindows* owner, TileLayoutModel* layout, const ProfileMatrixRecord& record,
@@ -69,20 +72,21 @@ class MatrixEntry : public QObject {
     bool cameraMenuOpen() const { return m_cameraMenuOpen; }
     void setCameraMenuOpen(bool open);
     QVariantList cameraChoices() const;
-    bool closeAsked() const { return m_closeAsked; }
-    QString closeQuestion() const;
+    bool removeAsked() const { return m_removeAsked; }
+    QString removeQuestion() const;
+    int cameraCount() const;
 
     Q_INVOKABLE void applyTemplate(const QString& id);
     // Saves the whole profile.
     Q_INVOKABLE void save();
     // Into the main window; a matrix already there takes this one's window.
     Q_INVOKABLE void dock();
-    // The window's close button: the profile's own matrix docks, an extra
-    // one leaves the profile, asking first while the profile is unsaved.
+    // The window's close button: docks it, like dock().
     Q_INVOKABLE void close();
-    // "save" or "discard" closes after saving or reverting the profile;
-    // anything else keeps the window.
-    Q_INVOKABLE void answerClose(const QString& answer);
+    // Takes an extra matrix out of the profile, asking first while it has
+    // cameras. The profile's own matrix stays.
+    Q_INVOKABLE void remove();
+    Q_INVOKABLE void answerRemove(bool remove);
     // Onto the first empty tile, or a new one.
     Q_INVOKABLE void addCamera(const QString& cameraId);
     // The window QML made for this matrix: it is placed, shown and followed
@@ -104,7 +108,7 @@ class MatrixEntry : public QObject {
     void dirtyChanged();
     void activeChanged();
     void menusChanged();
-    void closeAskedChanged();
+    void removeAskedChanged();
 
   protected:
     bool eventFilter(QObject* watched, QEvent* event) override;
@@ -119,7 +123,7 @@ class MatrixEntry : public QObject {
     bool m_active = false;
     bool m_templateMenuOpen = false;
     bool m_cameraMenuOpen = false;
-    bool m_closeAsked = false;
+    bool m_removeAsked = false;
     QPointer<QWindow> m_window;
     QTimer m_placeTimer;
 };
@@ -172,6 +176,10 @@ class MatrixWindows : public QAbstractListModel {
     Q_PROPERTY(bool canOpenWindow READ canOpenWindow NOTIFY windowsChanged)
     Q_PROPERTY(CameraWindowList* cameraWindows READ cameraWindows CONSTANT)
     Q_PROPERTY(bool dirty READ dirty NOTIFY dirtyChanged)
+    // Switching profiles or quitting waits for Save, Don't save or Cancel
+    // while the profile is unsaved.
+    Q_PROPERTY(bool leaveAsked READ leaveAsked NOTIFY leaveAskedChanged)
+    Q_PROPERTY(QString leaveQuestion READ leaveQuestion NOTIFY leaveAskedChanged)
 
   public:
     static MatrixWindows* create(QQmlEngine*, QJSEngine*) { return QmlInstance<MatrixWindows>::get(); }
@@ -201,6 +209,21 @@ class MatrixWindows : public QAbstractListModel {
     bool dirty() const;
     // The floating matrix whose window has the focus, else null.
     MatrixEntry* focusedFloating() const;
+    // What the tile keys and Remove matrix act on: the focused floating
+    // matrix, else the one in the main window.
+    MatrixEntry* activeMatrix() const;
+    bool leaveAsked() const { return bool(m_leave); }
+    QString leaveQuestion() const { return m_leaveQuestion; }
+
+    // Runs then at once, or, while the profile is unsaved, after Save or
+    // Don't save; Cancel drops it. question says what then does.
+    void leaveProfile(const QString& question, std::function<void()> then);
+    // "save" or "discard" saves or reverts the profile and goes on; anything
+    // else stays.
+    Q_INVOKABLE void answerLeave(const QString& answer);
+    // True when the app may quit now; otherwise it asks first and quits
+    // after Save or Don't save.
+    bool requestQuit();
 
     // A new matrix of the profile, empty on a 2x2 grid, in its own window.
     Q_INVOKABLE QString newMatrix();
@@ -218,6 +241,7 @@ class MatrixWindows : public QAbstractListModel {
     void attachedChanged();
     void windowsChanged();
     void dirtyChanged();
+    void leaveAskedChanged();
 
   private:
     void rebuild();
@@ -232,4 +256,6 @@ class MatrixWindows : public QAbstractListModel {
     QPointer<QAbstractItemModel> m_cameras;
     QList<MatrixEntry*> m_entries;
     CameraWindowList* m_cameraWindows;
+    std::function<void()> m_leave;
+    QString m_leaveQuestion;
 };

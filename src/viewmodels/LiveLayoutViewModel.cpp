@@ -207,13 +207,24 @@ bool LiveLayoutViewModel::createProfile(const QString& name) {
     const QString id = m_layout->createProfile(name.trimmed());
     if (id.isEmpty())
         return false;
-    m_layout->setActiveProfileId(id);
+    load(id);
     return true;
 }
 
 void LiveLayoutViewModel::load(const QString& profileId) {
-    if (m_layout && !profileId.isEmpty())
-        m_layout->setActiveProfileId(profileId);
+    if (!m_layout || profileId.isEmpty() || profileId == m_layout->activeProfileId())
+        return;
+    QPointer<TileLayoutModel> layout = m_layout;
+    auto open = [layout, profileId] {
+        if (layout)
+            layout->setActiveProfileId(profileId);
+    };
+    if (m_windows)
+        m_windows->leaveProfile(tr("Save the changes to %1 before opening %2?")
+                                    .arg(nameOf(m_layout->activeProfileId()), nameOf(profileId)),
+                                open);
+    else
+        open();
 }
 
 void LiveLayoutViewModel::rename(const QString& profileId, const QString& name) {

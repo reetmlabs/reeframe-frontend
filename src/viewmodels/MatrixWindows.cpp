@@ -107,9 +107,16 @@ QVariantList MatrixEntry::cameraChoices() const {
     return out;
 }
 
-QString MatrixEntry::closeQuestion() const {
-    return tr("Save the changes to %1 before closing this matrix?")
-        .arg(m_owner->mainMatrix()->name());
+int MatrixEntry::cameraCount() const {
+    int n = 0;
+    if (m_layout)
+        for (int i = 0; i < m_layout->rowCount(); ++i)
+            n += m_layout->tileById(m_layout->tileIdAt(i)).value(QStringLiteral("cameraId")).toString().isEmpty() ? 0 : 1;
+    return n;
+}
+
+QString MatrixEntry::removeQuestion() const {
+    return tr("Remove %1 and its %n camera(s) from the profile?", "", cameraCount()).arg(name());
 }
 
 void MatrixEntry::applyTemplate(const QString& id) {
@@ -125,29 +132,26 @@ void MatrixEntry::save() { m_owner->saveAll(); }
 
 void MatrixEntry::dock() { m_owner->setFloating(this, false); }
 
-void MatrixEntry::close() {
-    if (m_main) {
-        m_owner->setFloating(this, false);
-    } else if (m_owner->dirty()) {
-        m_closeAsked = true;
-        emit closeAskedChanged();
-        if (m_window)
-            m_window->requestActivate();
-    } else {
+void MatrixEntry::close() { m_owner->setFloating(this, false); }
+
+void MatrixEntry::remove() {
+    if (m_main)
+        return;
+    if (cameraCount() == 0) {
         m_owner->removeMatrix(this);
+        return;
     }
+    m_removeAsked = true;
+    emit removeAskedChanged();
+    if (m_window && m_record.floating)
+        m_window->requestActivate();
 }
 
-void MatrixEntry::answerClose(const QString& answer) {
-    m_closeAsked = false;
-    emit closeAskedChanged();
-    if (answer == QLatin1String("save"))
-        m_owner->saveAll();
-    else if (answer == QLatin1String("discard"))
-        m_owner->revertAll();
-    else
-        return;
-    m_owner->removeMatrix(this);
+void MatrixEntry::answerRemove(bool remove) {
+    m_removeAsked = false;
+    emit removeAskedChanged();
+    if (remove)
+        m_owner->removeMatrix(this);
 }
 
 void MatrixEntry::addCamera(const QString& cameraId) {
@@ -413,6 +417,47 @@ MatrixEntry* MatrixWindows::focusedFloating() const {
     return nullptr;
 }
 
+MatrixEntry* MatrixWindows::activeMatrix() const {
+    if (MatrixEntry* e = focusedFloating())
+        return e;
+    return attached();
+}
+
+void MatrixWindows::leaveProfile(const QString& question, std::function<void()> then) {
+    if (!then)
+        return;
+    if (!dirty()) {
+        then();
+        return;
+    }
+    m_leave = std::move(then);
+    m_leaveQuestion = question;
+    emit leaveAskedChanged();
+}
+
+void MatrixWindows::answerLeave(const QString& answer) {
+    std::function<void()> then = std::move(m_leave);
+    m_leave = nullptr;
+    emit leaveAskedChanged();
+    if (!then)
+        return;
+    if (answer == QLatin1String("save"))
+        saveAll();
+    else if (answer == QLatin1String("discard"))
+        revertAll();
+    else
+        return;
+    then();
+}
+
+bool MatrixWindows::requestQuit() {
+    if (!dirty())
+        return true;
+    leaveProfile(tr("Save the changes to %1 before quitting?").arg(mainMatrix()->name()),
+                 [] { QCoreApplication::quit(); });
+    return false;
+}
+
 QString MatrixWindows::limitText() const {
     return tr("At most %1 windows can float at once.").arg(kMaxWindows);
 }
@@ -603,6 +648,7 @@ void MatrixWindows::updateFocus() {
         active = attached();
     for (MatrixEntry* e : std::as_const(m_entries))
         e->setActive(e == active);
+    syncCommands();
 }
 
 void MatrixWindows::syncCommands() {
@@ -611,9 +657,15 @@ void MatrixWindows::syncCommands() {
     const bool profile = m_main && !m_main->activeProfileId().isEmpty();
     m_commands->setEnabled(QStringLiteral("matrix.new"), profile && canOpenWindow(),
                            profile ? limitText() : tr("Choose a profile first"));
+    const MatrixEntry* target = activeMatrix();
+    m_commands->setEnabled(QStringLiteral("matrix.remove"), target && !target->isMain(),
+                           tr("The profile's own matrix stays"));
 }
 
 void MatrixWindows::onCommand(const QString& id) {
     if (id == QLatin1String("matrix.new"))
         newMatrix();
+    else if (id == QLatin1String("matrix.remove"))
+        if (MatrixEntry* target = activeMatrix())
+            target->remove();
 }
