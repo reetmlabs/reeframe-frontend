@@ -21,6 +21,9 @@ class TileActions : public QObject {
     Q_PROPERTY(QString currentTileId READ currentTileId WRITE setCurrentTileId NOTIFY currentChanged)
     // The current tile's camera is recording, for the menu's wording.
     Q_PROPERTY(bool currentRecording READ currentRecording NOTIFY currentChanged)
+    // With several matrices open, only the focused one answers the tile
+    // commands and sets what they offer.
+    Q_PROPERTY(bool active READ active WRITE setActive NOTIFY activeChanged)
 
   public:
     explicit TileActions(QObject* parent = nullptr);
@@ -30,6 +33,8 @@ class TileActions : public QObject {
     QString currentTileId() const { return m_currentTileId; }
     void setCurrentTileId(const QString& id);
     bool currentRecording() const;
+    bool active() const { return m_active; }
+    void setActive(bool active);
 
     Q_INVOKABLE void enlarge(const QString& tileId);
     // Saves the picture on screen to the snapshot folder and says where.
@@ -49,6 +54,7 @@ class TileActions : public QObject {
   signals:
     void tilesChanged();
     void currentChanged();
+    void activeChanged();
     // The full camera view should open with these parameters.
     void fullScreenRequested(const QVariantMap& params);
 
@@ -60,4 +66,5 @@ class TileActions : public QObject {
     QPointer<MatrixViewModel> m_tiles;
     QString m_currentTileId;
     QString m_snapshotDir;
+    bool m_active = true;
 };

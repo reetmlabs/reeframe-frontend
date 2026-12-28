@@ -91,6 +91,19 @@ class TestTileActions : public QObject {
         QVERIFY(!m_commands->isEnabled(QStringLiteral("tile.remove")));
     }
 
+    void onlyTheActiveMatrixAnswersTheTileKeys() {
+        QSignalSpy enlarge(m_actions, &TileActions::fullScreenRequested);
+        m_actions->setCurrentTileId(m_tile);
+        m_actions->setActive(false);
+        m_commands->trigger(QStringLiteral("tile.enlarge"));
+        m_commands->trigger(QStringLiteral("tile.remove"));
+        QCOMPARE(enlarge.size(), 0);
+        QCOMPARE(m_layout->rowCount(), 1);
+        m_actions->setActive(true);
+        m_commands->trigger(QStringLiteral("tile.enlarge"));
+        QCOMPARE(enlarge.size(), 1);
+    }
+
     void replayPlaysOnlyThisCameraFromThirtySecondsAgo() {
         const QDateTime before = QDateTime::currentDateTimeUtc();
         m_actions->replay(m_tile);

@@ -27,16 +27,26 @@ Item {
     // This is the reverse direction of cameraTileSelected above.
     property string selectedCameraId: ""
 
+    // The matrix it shows: the profile's own, or one of its extra matrices
+    // in a floating window.
+    property TileLayoutModel layout: TileLayoutModel
+    // Only the matrix in the focused window answers the tile keys.
+    property bool active: true
+    // The site bands belong to the main window's matrix.
+    property bool showBands: true
+
     /* ----- Mixed grid: the testing label and the inline refusal ----- */
     MixedGridBand {
         id: mixedGridBand
         objectName: "mixedGridBand"
+        visible: root.showBands
         anchors { left: parent.left; right: parent.right; top: parent.top }
     }
 
     SiteBanners {
         id: siteBanners
         objectName: "siteBanners"
+        visible: root.showBands
         anchors { left: parent.left; right: parent.right; top: mixedGridBand.bottom }
     }
 
@@ -61,14 +71,14 @@ Item {
         // Grows to fit the ghost row during a drag, so the ghost and the
         // dragged tile are never clipped.
         readonly property real rowHeight: tiles.rowHeight(width, height, _dragActive
-            ? Math.max(TileLayoutModel.maxOccupiedRow, _ghostRow) : TileLayoutModel.maxOccupiedRow,
-            TileLayoutModel.columns, TileLayoutModel.rows)
+            ? Math.max(root.layout.maxOccupiedRow, _ghostRow) : root.layout.maxOccupiedRow,
+            root.layout.columns, root.layout.rows)
         // A template's 16:9 cells sit in the middle of the area.
         readonly property real colWidth: tiles.columnWidth(width, rowHeight,
-            TileLayoutModel.columns, TileLayoutModel.rows)
-        readonly property real originX: Math.max(0, (width - colWidth * TileLayoutModel.columns) / 2)
-        readonly property real originY: TileLayoutModel.rows > 0
-            ? Math.max(0, (height - rowHeight * TileLayoutModel.rows) / 2) : 0
+            root.layout.columns, root.layout.rows)
+        readonly property real originX: Math.max(0, (width - colWidth * root.layout.columns) / 2)
+        readonly property real originY: root.layout.rows > 0
+            ? Math.max(0, (height - rowHeight * root.layout.rows) / 2) : 0
 
         property bool _dragActive: false
         property int  _dragOrigCol: 0
@@ -84,7 +94,7 @@ Item {
         EmptyState {
             objectName: "matrixNoSiteEmptyState"
             anchors.centerIn: parent
-            visible: TileLayoutModel.activeSiteId.length === 0
+            visible: root.layout.activeSiteId.length === 0
             icon: "qrc:/tb/layout-grid.svg"
             title: qsTr("No site connected")
             message: qsTr("Connect a site to start building a camera view.")
@@ -95,8 +105,8 @@ Item {
         EmptyState {
             objectName: "matrixNoProfileEmptyState"
             anchors.centerIn: parent
-            visible: TileLayoutModel.maxOccupiedRow < 0 && TileLayoutModel.activeSiteId.length > 0
-                     && TileLayoutModel.activeProfileId.length === 0
+            visible: root.layout.maxOccupiedRow < 0 && root.layout.activeSiteId.length > 0
+                     && root.layout.activeProfileId.length === 0
             icon: "qrc:/tb/layout-grid.svg"
             title: qsTr("No profile selected")
             message: qsTr("Create a tile profile to start building a camera view.")
@@ -106,7 +116,7 @@ Item {
 
         EmptyState {
             anchors.centerIn: parent
-            visible: TileLayoutModel.maxOccupiedRow < 0 && TileLayoutModel.activeProfileId.length > 0
+            visible: root.layout.maxOccupiedRow < 0 && root.layout.activeProfileId.length > 0
             icon: "qrc:/tb/camera-filled.svg"
             title: qsTr("No cameras added")
             message: qsTr("Use the camera panel to add cameras to this view.")
@@ -141,7 +151,7 @@ Item {
             id: tileRepeater
             model: MatrixViewModel {
                 id: tiles
-                tileLayout: TileLayoutModel
+                tileLayout: root.layout
                 cameras: CameraModel
                 siteCameras: SiteCameras
                 multiSite: MultiSite
@@ -186,7 +196,7 @@ Item {
                 z: dragHandler.active ? 10 : 0
 
                 /* Snapped drop-target grid cell */
-                readonly property int snappedCol: Math.max(0, Math.min(TileLayoutModel.columns - 1,
+                readonly property int snappedCol: Math.max(0, Math.min(root.layout.columns - 1,
                     Math.round((tile.x - gridArea.originX) / gridArea.colWidth)))
                 readonly property int snappedRow: Math.max(0,
                     Math.round((tile.y - gridArea.originY) / gridArea.rowHeight))
@@ -358,7 +368,7 @@ Item {
                     color: "transparent"
                     visible: tileDropArea.containsDrag
                     border.width: 2
-                    border.color: TileLayoutModel.hasCameraAssigned(DragSession.cameraId, DragSession.siteId)
+                    border.color: root.layout.hasCameraAssigned(DragSession.cameraId, DragSession.siteId)
                         ? Theme.error : Theme.accent
                 }
 
@@ -393,7 +403,7 @@ Item {
                         const cur = mapToItem(gridArea, mouseX, 0).x
                         const delta = Math.round((cur - pressGlobalX) / gridArea.colWidth)
                         const newSpan = Math.max(1, pressColSpan + delta)
-                        TileLayoutModel.resizeTile(tile.tileId, newSpan, tile.tileRowSpan)
+                        root.layout.resizeTile(tile.tileId, newSpan, tile.tileRowSpan)
                     }
 
                     /* Subtle accent line on hover / press */
@@ -433,7 +443,7 @@ Item {
                     onReleased: {
                         const newSpan = tile.tileRowSpan + tile.resizeRowDelta
                         tile.resizeRowDelta = 0
-                        TileLayoutModel.resizeTile(tile.tileId, tile.tileColSpan, newSpan)
+                        root.layout.resizeTile(tile.tileId, tile.tileColSpan, newSpan)
                     }
 
                     /* Subtle accent line on hover / press */
@@ -486,7 +496,7 @@ Item {
                         const newRowSpan = tile.tileRowSpan + tile.resizeRowDelta
                         tile.resizeColDelta = 0
                         tile.resizeRowDelta = 0
-                        TileLayoutModel.resizeTile(tile.tileId, newColSpan, newRowSpan)
+                        root.layout.resizeTile(tile.tileId, newColSpan, newRowSpan)
                     }
 
                     /* Subtle accent corner mark on hover / press */
@@ -532,7 +542,7 @@ Item {
                             gridArea._ghostRowSpan = tile.tileRowSpan
                         } else {
                             gridArea._dragActive = false
-                            TileLayoutModel.moveOrSwap(tile.tileId, tile._snapCol, tile._snapRow)
+                            root.layout.moveOrSwap(tile.tileId, tile._snapCol, tile._snapRow)
                         }
                     }
                 }
@@ -563,7 +573,7 @@ Item {
             color: "transparent"
             visible: gridDropArea.containsDrag
             border.width: 2
-            border.color: TileLayoutModel.hasCameraAssigned(DragSession.cameraId, DragSession.siteId)
+            border.color: root.layout.hasCameraAssigned(DragSession.cameraId, DragSession.siteId)
                 ? Theme.error : Theme.accent
         }
     }
@@ -572,6 +582,7 @@ Item {
     TileActions {
         id: tileActions
         tiles: tiles
+        active: root.active
         onFullScreenRequested: (params) => root.requestFullScreen(params)
     }
 

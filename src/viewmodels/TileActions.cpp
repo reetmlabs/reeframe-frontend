@@ -58,6 +58,14 @@ void TileActions::setCurrentTileId(const QString& id) {
     emit currentChanged();
 }
 
+void TileActions::setActive(bool active) {
+    if (m_active == active)
+        return;
+    m_active = active;
+    emit activeChanged();
+    syncCommands();
+}
+
 bool TileActions::currentRecording() const {
     return camera(m_currentTileId).value(QStringLiteral("isRecording")).toBool();
 }
@@ -151,7 +159,7 @@ QString TileActions::snapshotName(const QString& cameraName, const QDateTime& at
 }
 
 void TileActions::onCommand(const QString& id) {
-    if (!kTileCommands.contains(id) || camera(m_currentTileId).isEmpty())
+    if (!m_active || !kTileCommands.contains(id) || camera(m_currentTileId).isEmpty())
         return;
     if (id == QLatin1String("tile.enlarge"))
         enlarge(m_currentTileId);
@@ -165,7 +173,7 @@ void TileActions::onCommand(const QString& id) {
 
 void TileActions::syncCommands() {
     auto* commands = QmlInstance<CommandRegistry>::find();
-    if (!commands)
+    if (!commands || !m_active)
         return;
     const bool has = !camera(m_currentTileId).isEmpty();
     for (const QString& id : kTileCommands)
