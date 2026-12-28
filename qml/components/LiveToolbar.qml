@@ -4,7 +4,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Controls.Basic
 
 // The Live area's toolbar in the top bar: Grid template (G), Edit layout
 // (E), Save / Save as with the unsaved dot (Ctrl+S, Ctrl+Shift+S), Float

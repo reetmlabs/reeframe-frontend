@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import QtQuick
-import QtQuick.Controls.Basic
 
 // A server's refusal, shown where the user clicked: its message as sent,
 // with Learn more for a Pro feature when the server sent a link, and a

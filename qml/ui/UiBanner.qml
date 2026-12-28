@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import QtQuick
-import QtQuick.Controls.Basic
 
 // A message across the top of an area: info, warning or error, with an
 // optional action and close. For states that last (connection lost, a

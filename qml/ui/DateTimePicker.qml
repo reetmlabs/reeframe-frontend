@@ -4,7 +4,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Controls.Basic
 
 // Picks one moment: quick picks on the left; the month calendar, the time
 // fields with the zone, and Cancel / the action on the right. Enter in the

@@ -4,7 +4,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Controls.Basic
 
 // Picks a time range: presets on the left; "Custom range" shows From and
 // To, each edited with the DateTimePicker's calendar and time fields. The

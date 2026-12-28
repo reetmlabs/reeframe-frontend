@@ -4,7 +4,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Controls.Basic
 
 // The cameras of the other sites, grouped by site, under the active site's
 // list. Each camera can be dragged onto the grid like an active-site one;

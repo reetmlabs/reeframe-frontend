@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import QtQuick
-import QtQuick.Controls.Basic
 
 // Over a grid that mixes sites: the non-closable "Pro Feature, for testing
 // only" label while the sites involved don't all report Pro, and the inline
