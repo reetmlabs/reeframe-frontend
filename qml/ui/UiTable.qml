@@ -179,10 +179,11 @@ FocusScope {
                 color: Theme.textPrimary
             }
             TapHandler {
+                id: tap
                 acceptedModifiers: Qt.KeyboardModifierMask
-                onTapped: (point) => {
+                onTapped: {
                     view.forceActiveFocus()
-                    table.clickRow(selectionModel, cell.row, point.modifiers)
+                    table.clickRow(selectionModel, cell.row, tap.point.modifiers)
                 }
                 onDoubleTapped: root.activated(table.sourceRow(cell.row))
             }

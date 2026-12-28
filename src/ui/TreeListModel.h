@@ -21,6 +21,7 @@ class TreeListModel : public QAbstractItemModel {
 
   public:
     enum Roles { IdRole = Qt::UserRole + 1, IconRole, CheckableRole, CheckStateRole, CheckTextRole };
+    Q_ENUM(Roles)
 
     explicit TreeListModel(QObject* parent = nullptr);
     ~TreeListModel() override;

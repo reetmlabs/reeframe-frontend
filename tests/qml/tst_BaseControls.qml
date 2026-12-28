@@ -54,6 +54,7 @@ TestCase {
 
     SignalSpy { id: chipRemoved; target: chip; signalName: "removed" }
     SignalSpy { id: bannerAction; target: banner; signalName: "actionClicked" }
+    SignalSpy { id: treeActivated; target: tree; signalName: "activated" }
 
     function test_sliderSteps() {
         slider.forceActiveFocus()
@@ -111,6 +112,16 @@ TestCase {
         })
     }
 
+    function test_tableCtrlClickAddsARow() {
+        const view = findChild(tableControl, "tableView")
+        tryVerify(() => view.itemAtCell(0, 0) !== null && view.itemAtCell(0, 1) !== null)
+        mouseClick(view.itemAtCell(0, 0))
+        compare(tableControl.selection.selectedIndexes.length, 2)
+        mouseClick(view.itemAtCell(0, 1), undefined, undefined, Qt.LeftButton, Qt.ControlModifier)
+        // Both rows, each with its two cells.
+        compare(tableControl.selection.selectedIndexes.length, 4)
+    }
+
     function test_treeChecksWithSpace() {
         tree.forceActiveFocus()
         const view = findChild(tree, "treeView")
@@ -119,5 +130,15 @@ TestCase {
         compare(tree.model.checkedIds, ["lobby"])
         tryVerify(() => findChild(tree, "treeItem_hq") !== null)
         compare(findChild(tree, "treeItem_hq").Accessible.description, "collapsed, checked")
+    }
+
+    function test_treeEnterActivatesTheItemsId() {
+        tree.forceActiveFocus()
+        const view = findChild(tree, "treeView")
+        view.selectionModel.setCurrentIndex(view.index(0, 0), 0x0001)
+        treeActivated.clear()
+        keyClick(Qt.Key_Return)
+        compare(treeActivated.count, 1)
+        compare(treeActivated.signalArguments[0][0], "hq")
     }
 }
