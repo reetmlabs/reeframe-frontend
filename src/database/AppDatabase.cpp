@@ -86,6 +86,18 @@ void AppDatabase::createSchema() {
                     template     TEXT NOT NULL DEFAULT 'custom',
                     saved_layout TEXT NOT NULL DEFAULT ''
                 ))");
+        exec(R"(CREATE TABLE IF NOT EXISTS profile_matrices (
+                    matrix_id   TEXT PRIMARY KEY,
+                    profile_id  TEXT NOT NULL REFERENCES tile_profiles(id) ON DELETE CASCADE,
+                    position    INTEGER NOT NULL DEFAULT 0,
+                    floating    INTEGER NOT NULL DEFAULT 0,
+                    x           INTEGER NOT NULL DEFAULT 0,
+                    y           INTEGER NOT NULL DEFAULT 0,
+                    width       INTEGER NOT NULL DEFAULT 0,
+                    height      INTEGER NOT NULL DEFAULT 0,
+                    screen      TEXT NOT NULL DEFAULT '',
+                    full_screen INTEGER NOT NULL DEFAULT 0
+                ))");
         exec(R"(CREATE TABLE IF NOT EXISTS profile_site_assignments (
                     profile_id TEXT NOT NULL REFERENCES tile_profiles(id) ON DELETE CASCADE,
                     site_id    TEXT NOT NULL,
@@ -215,8 +227,9 @@ QList<TileProfileRecord> AppDatabase::loadTileProfilesForSite(const QString& sit
     QSqlQuery q(m_db);
     q.prepare(R"(
         SELECT id, name, site_id FROM tile_profiles
-          WHERE site_id = ?
-             OR id IN (SELECT profile_id FROM profile_site_assignments WHERE site_id = ?)
+          WHERE (site_id = ?
+                 OR id IN (SELECT profile_id FROM profile_site_assignments WHERE site_id = ?))
+            AND id NOT IN (SELECT matrix_id FROM profile_matrices WHERE matrix_id != profile_id)
           ORDER BY rowid
     )");
     q.addBindValue(siteId);
@@ -230,7 +243,8 @@ QList<TileProfileRecord> AppDatabase::loadTileProfilesForSite(const QString& sit
 
 QList<TileProfileRecord> AppDatabase::loadAllTileProfiles() const {
     QSqlQuery q(m_db);
-    q.exec("SELECT id, name, site_id FROM tile_profiles ORDER BY rowid");
+    q.exec("SELECT id, name, site_id FROM tile_profiles WHERE id NOT IN "
+           "(SELECT matrix_id FROM profile_matrices WHERE matrix_id != profile_id) ORDER BY rowid");
     QList<TileProfileRecord> rows;
     while (q.next())
         rows.append({q.value(0).toString(), q.value(1).toString(), q.value(2).toString()});
@@ -278,9 +292,74 @@ void AppDatabase::renameTileProfile(const QString& id, const QString& name) {
 
 void AppDatabase::deleteTileProfile(const QString& id) {
     QSqlQuery q(m_db);
+    // The profile's extra matrices are tile profiles too.
+    q.prepare("DELETE FROM tile_profiles WHERE id IN (SELECT matrix_id FROM profile_matrices "
+              "WHERE profile_id = ? AND matrix_id != profile_id)");
+    q.addBindValue(id);
+    q.exec();
+    q.prepare("DELETE FROM profile_matrices WHERE matrix_id = ?");
+    q.addBindValue(id);
+    q.exec();
     q.prepare("DELETE FROM tile_profiles WHERE id = ?");
     q.addBindValue(id);
     q.exec();
+}
+
+// - A profile's matrices -
+
+QList<ProfileMatrixRecord> AppDatabase::loadProfileMatrices(const QString& profileId) const {
+    QSqlQuery q(m_db);
+    q.prepare("SELECT matrix_id, position, floating, x, y, width, height, screen, full_screen "
+              "FROM profile_matrices WHERE profile_id = ? ORDER BY position, rowid");
+    q.addBindValue(profileId);
+    q.exec();
+    QList<ProfileMatrixRecord> rows;
+    while (q.next()) {
+        ProfileMatrixRecord r;
+        r.matrixId = q.value(0).toString();
+        r.profileId = profileId;
+        r.position = q.value(1).toInt();
+        r.floating = q.value(2).toBool();
+        r.geometry = QRect(q.value(3).toInt(), q.value(4).toInt(), q.value(5).toInt(), q.value(6).toInt());
+        r.screen = q.value(7).toString();
+        r.fullScreen = q.value(8).toBool();
+        rows.append(r);
+    }
+    return rows;
+}
+
+void AppDatabase::saveProfileMatrix(const ProfileMatrixRecord& m) {
+    QSqlQuery q(m_db);
+    q.prepare("INSERT OR REPLACE INTO profile_matrices "
+              "(matrix_id, profile_id, position, floating, x, y, width, height, screen, full_screen) "
+              "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+    q.addBindValue(m.matrixId);
+    q.addBindValue(m.profileId);
+    q.addBindValue(m.position);
+    q.addBindValue(m.floating ? 1 : 0);
+    q.addBindValue(m.geometry.x());
+    q.addBindValue(m.geometry.y());
+    q.addBindValue(m.geometry.width());
+    q.addBindValue(m.geometry.height());
+    q.addBindValue(m.screen);
+    q.addBindValue(m.fullScreen ? 1 : 0);
+    q.exec();
+}
+
+void AppDatabase::deleteProfileMatrix(const QString& matrixId) {
+    QSqlQuery q(m_db);
+    q.prepare("SELECT profile_id FROM profile_matrices WHERE matrix_id = ?");
+    q.addBindValue(matrixId);
+    q.exec();
+    const bool extra = q.next() && q.value(0).toString() != matrixId;
+    q.prepare("DELETE FROM profile_matrices WHERE matrix_id = ?");
+    q.addBindValue(matrixId);
+    q.exec();
+    if (extra) {
+        q.prepare("DELETE FROM tile_profiles WHERE id = ?");
+        q.addBindValue(matrixId);
+        q.exec();
+    }
 }
 
 // - Tile formations -

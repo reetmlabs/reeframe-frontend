@@ -5,6 +5,7 @@
 #include "TileLayoutModel.h"
 
 #include <QCoreApplication>
+#include <QRect>
 #include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTest>
@@ -172,6 +173,90 @@ class TestTileLayoutModel : public QObject {
         m_model->makePersonal(profile);
         QVERIFY(!m_model->isSharedProfile(profile));
         QCOMPARE(profiles.count(), 2);
+    }
+
+    // An extra matrix of the loaded profile, floating, with one camera.
+    QString addExtraMatrix(const QString& cameraId) {
+        const QString profile = m_model->activeProfileId();
+        const QString id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+        m_db->insertTileProfile(id, QStringLiteral(""), m_model->activeSiteId());
+        ProfileMatrixRecord m;
+        m.matrixId = id;
+        m.profileId = profile;
+        m.position = 1;
+        m.floating = true;
+        m.geometry = QRect(100, 50, 800, 450);
+        m.screen = QStringLiteral("HDMI-1");
+        m_db->saveProfileMatrix(m);
+        TileLayoutModel extra(m_db);
+        extra.showMatrix(m_model->activeSiteId(), id);
+        extra.assignCamera(extra.addTile(), cameraId);
+        extra.save();
+        return id;
+    }
+
+    void extraMatricesStayOutOfTheProfileList() {
+        const QStringList before = m_model->profileIds();
+        const QString extra = addExtraMatrix("cam-x");
+        QCOMPARE(m_model->profileIds(), before);
+        QCOMPARE(m_model->extraMatrixIds(m_model->activeProfileId()), QStringList{extra});
+        const auto rows = m_db->loadProfileMatrices(m_model->activeProfileId());
+        QCOMPARE(rows.size(), 1);
+        QCOMPARE(rows.first().geometry, QRect(100, 50, 800, 450));
+        QCOMPARE(rows.first().screen, QStringLiteral("HDMI-1"));
+        QVERIFY(rows.first().floating);
+    }
+
+    void anExtraMatrixMakesItsProfileUnsaved() {
+        const QString profile = m_model->activeProfileId();
+        const QString id = addExtraMatrix("cam-x");
+        QVERIFY(!m_model->profileDirty(profile));
+        TileLayoutModel extra(m_db);
+        extra.showMatrix(m_model->activeSiteId(), id);
+        extra.assignCamera(extra.addTile(), "cam-y");
+        QVERIFY(extra.dirty());
+        QVERIFY(m_model->profileDirty(profile));
+        extra.save();
+        QVERIFY(!m_model->profileDirty(profile));
+    }
+
+    void saveAsCopiesTheExtraMatricesAndRevertsTheOriginal() {
+        const QString original = m_model->activeProfileId();
+        const QString id = addExtraMatrix("cam-x");
+        {
+            TileLayoutModel extra(m_db);
+            extra.showMatrix(m_model->activeSiteId(), id);
+            extra.assignCamera(extra.addTile(), "cam-y");
+        }
+        const QString copy = m_model->saveAs("Two screens");
+        const QStringList copied = m_model->extraMatrixIds(copy);
+        QCOMPARE(copied.size(), 1);
+        TileLayoutModel check(m_db);
+        check.showMatrix(m_model->activeSiteId(), copied.first());
+        QCOMPARE(check.rowCount(), 2);
+        QVERIFY(!check.dirty());
+        check.showMatrix(m_model->activeSiteId(), id);
+        QCOMPARE(check.rowCount(), 1);
+        QVERIFY(!m_model->profileDirty(original));
+        QCOMPARE(m_db->loadProfileMatrices(copy).first().screen, QStringLiteral("HDMI-1"));
+    }
+
+    void deletingAProfileTakesItsMatrices() {
+        const QString profile = m_model->activeProfileId();
+        const QString id = addExtraMatrix("cam-x");
+        m_model->deleteProfile(profile);
+        QVERIFY(m_db->loadProfileMatrices(profile).isEmpty());
+        QVERIFY(m_db->loadTileProfile(id).id.isEmpty());
+        QVERIFY(m_db->loadTileFormations(id).isEmpty());
+    }
+
+    void deletingAnExtraMatrixKeepsTheProfile() {
+        const QString profile = m_model->activeProfileId();
+        const QString id = addExtraMatrix("cam-x");
+        m_db->deleteProfileMatrix(id);
+        QVERIFY(m_model->extraMatrixIds(profile).isEmpty());
+        QVERIFY(m_db->loadTileFormations(id).isEmpty());
+        QCOMPARE(m_db->loadTileProfile(profile).id, profile);
     }
 };
 

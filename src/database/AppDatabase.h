@@ -4,6 +4,7 @@
 #pragma once
 #include <QList>
 #include <QObject>
+#include <QRect>
 #include <QSqlDatabase>
 #include <QString>
 
@@ -55,6 +56,20 @@ struct TileProfileState {
     int columns = 8;
     QString templateId = QStringLiteral("custom");
     QString savedLayout;
+};
+
+// One matrix of a profile and its window. The profile's own matrix has
+// matrixId == profileId; each extra one is a tile profile of its own that the
+// profile lists hide. A floating matrix keeps its window's place: geometry
+// (empty until the window first shows) and the screen's name.
+struct ProfileMatrixRecord {
+    QString matrixId;
+    QString profileId;
+    int position = 0;
+    bool floating = false;
+    QRect geometry;
+    QString screen;
+    bool fullScreen = false;
 };
 
 class AppDatabase : public QObject {
@@ -109,6 +124,13 @@ class AppDatabase : public QObject {
     void insertProfileSiteAssignment(const QString& profileId, const QString& siteId);
     QStringList profileSiteAssignments(const QString& profileId) const;
     void deleteProfileSiteAssignments(const QString& profileId);
+
+    // - A profile's matrices and their windows -
+    // In position order; the profile's own matrix only once it has a row.
+    QList<ProfileMatrixRecord> loadProfileMatrices(const QString& profileId) const;
+    void saveProfileMatrix(const ProfileMatrixRecord& matrix);
+    // An extra matrix goes with its tiles; the profile's own keeps them.
+    void deleteProfileMatrix(const QString& matrixId);
 
     // - Profile grid and saved layout -
     TileProfileState loadTileProfileState(const QString& profileId) const;

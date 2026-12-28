@@ -8,6 +8,7 @@
 #include <QAbstractListModel>
 #include <QList>
 #include <QString>
+#include <QJsonObject>
 #include <QVariantMap>
 #include <functional>
 
@@ -121,6 +122,12 @@ class TileLayoutModel : public QAbstractListModel {
     // A profile other than the loaded one differs from its last Save.
     Q_INVOKABLE bool profileDirty(const QString& profileId) const;
 
+    // Shows one matrix of a profile without the profile list's checks: the
+    // models of a profile's extra matrices use this.
+    void showMatrix(const QString& siteId, const QString& matrixId);
+    // The profile's extra matrices, in order.
+    QStringList extraMatrixIds(const QString& profileId) const;
+
     Q_INVOKABLE QString addTile();
     Q_INVOKABLE void removeTile(const QString& tileId);
     Q_INVOKABLE void moveTile(const QString& tileId, int col, int row);
@@ -175,6 +182,12 @@ class TileLayoutModel : public QAbstractListModel {
     // Replaces the loaded profile's tiles in the database and the model.
     void replaceTiles(const QList<TileItem>& tiles);
     void copyProfile(const QString& fromLayout, const QString& toProfileId);
+    // Gives toProfileId copies of fromProfileId's extra matrices as they are
+    // now, and the same window places.
+    void copyMatrices(const QString& fromProfileId, const QString& toProfileId);
+    // Puts a matrix that is not loaded back to its last Save.
+    void revertStored(const QString& matrixId);
+    static QList<TileItem> tilesOf(const QJsonObject& layout);
     void updateDirty();
     void onEdited();
     bool wouldOverlap(const QString& excludeId, int col, int row, int colSpan, int rowSpan) const;

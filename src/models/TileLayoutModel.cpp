@@ -100,6 +100,22 @@ void TileLayoutModel::setActiveSiteId(const QString& id) {
     emit activeProfileChanged();
 }
 
+void TileLayoutModel::showMatrix(const QString& siteId, const QString& matrixId) {
+    m_activeSiteId = siteId;
+    m_activeProfileId = matrixId;
+    loadTiles();
+    emit activeSiteChanged();
+    emit activeProfileChanged();
+}
+
+QStringList TileLayoutModel::extraMatrixIds(const QString& profileId) const {
+    QStringList ids;
+    for (const ProfileMatrixRecord& m : m_db->loadProfileMatrices(profileId))
+        if (m.matrixId != profileId)
+            ids.append(m.matrixId);
+    return ids;
+}
+
 void TileLayoutModel::loadTiles() {
     beginResetModel();
     m_tiles.clear();
@@ -660,10 +676,14 @@ QString TileLayoutModel::storedLayout(const QString& profileId) const {
 }
 
 bool TileLayoutModel::profileDirty(const QString& profileId) const {
-    if (profileId == m_activeProfileId)
-        return m_dirty;
-    const TileProfileState state = m_db->loadTileProfileState(profileId);
-    return !state.savedLayout.isEmpty() && storedLayout(profileId) != state.savedLayout;
+    auto stored = [this](const QString& id) {
+        const TileProfileState state = m_db->loadTileProfileState(id);
+        return !state.savedLayout.isEmpty() && storedLayout(id) != state.savedLayout;
+    };
+    if (profileId == m_activeProfileId ? m_dirty : stored(profileId))
+        return true;
+    const QStringList extras = extraMatrixIds(profileId);
+    return std::any_of(extras.cbegin(), extras.cend(), stored);
 }
 
 void TileLayoutModel::updateDirty() {
@@ -730,12 +750,50 @@ void TileLayoutModel::revert() {
     m_state.columns = root["columns"].toInt(kCustomColumns);
     m_state.templateId = root["template"].toString(QStringLiteral("custom"));
     m_db->saveTileProfileState(m_activeProfileId, m_state);
+    replaceTiles(tilesOf(root));
+    emit profilesChanged();
+}
+
+QList<TileItem> TileLayoutModel::tilesOf(const QJsonObject& layout) {
     QList<TileItem> tiles;
-    for (const QJsonValue& v : root["tiles"].toArray())
+    for (const QJsonValue& v : layout["tiles"].toArray())
         tiles.append({{}, v["col"].toInt(), v["row"].toInt(), v["colSpan"].toInt(1),
                       v["rowSpan"].toInt(1), v["cameraId"].toString(), v["siteId"].toString()});
-    replaceTiles(tiles);
-    emit profilesChanged();
+    return tiles;
+}
+
+void TileLayoutModel::revertStored(const QString& matrixId) {
+    TileProfileState state = m_db->loadTileProfileState(matrixId);
+    if (state.savedLayout.isEmpty() || storedLayout(matrixId) == state.savedLayout)
+        return;
+    const QJsonObject root = QJsonDocument::fromJson(state.savedLayout.toUtf8()).object();
+    state.columns = root["columns"].toInt(kCustomColumns);
+    state.templateId = root["template"].toString(QStringLiteral("custom"));
+    m_db->saveTileProfileState(matrixId, state);
+    for (const TileFormationRecord& f : m_db->loadTileFormations(matrixId))
+        m_db->deleteTileFormation(f.id);
+    for (const TileItem& t : tilesOf(root)) {
+        const QString id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+        m_db->insertTileFormation(id, matrixId, t.col, t.row, t.colSpan, t.rowSpan);
+        if (!t.siteId.isEmpty())
+            m_db->upsertTileCameraBinding(matrixId, id, t.siteId, t.cameraId);
+    }
+}
+
+void TileLayoutModel::copyMatrices(const QString& fromProfileId, const QString& toProfileId) {
+    const QString site = profileSiteId(toProfileId);
+    for (ProfileMatrixRecord m : m_db->loadProfileMatrices(fromProfileId)) {
+        if (m.matrixId != fromProfileId) {
+            const QString id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+            m_db->insertTileProfile(id, QStringLiteral(""), site);
+            copyProfile(storedLayout(m.matrixId), id);
+            m.matrixId = id;
+        } else {
+            m.matrixId = toProfileId;
+        }
+        m.profileId = toProfileId;
+        m_db->saveProfileMatrix(m);
+    }
 }
 
 void TileLayoutModel::copyProfile(const QString& fromLayout, const QString& toProfileId) {
@@ -763,7 +821,10 @@ QString TileLayoutModel::saveAs(const QString& name) {
     if (id.isEmpty())
         return {};
     copyProfile(layout, id);
+    copyMatrices(m_activeProfileId, id);
     revert();
+    for (const QString& extra : extraMatrixIds(m_activeProfileId))
+        revertStored(extra);
     setActiveProfileId(id);
     emit profilesChanged();
     return id;
@@ -774,8 +835,10 @@ QString TileLayoutModel::duplicateProfile(const QString& profileId, const QStrin
         return {};
     const QString layout = profileId == m_activeProfileId ? serialize() : storedLayout(profileId);
     const QString id = createProfile(name.trimmed());
-    if (!id.isEmpty())
+    if (!id.isEmpty()) {
         copyProfile(layout, id);
+        copyMatrices(profileId, id);
+    }
     emit profilesChanged();
     return id;
 }
