@@ -8,21 +8,35 @@ VideoSinkRegistry::VideoSinkRegistry(QObject* parent) : QObject(parent) {}
 void VideoSinkRegistry::registerSink(const QString& cameraId, QObject* sink) {
     if (cameraId.isEmpty() || !sink)
         return;
-    const bool added = !m_sinks.contains(cameraId);
-    m_sinks[cameraId] = sink;
-    if (added)
-        emit countChanged();
+    QList<QPointer<QObject>>& list = m_sinks[cameraId];
+    if (list.contains(sink))
+        return;
+    list.append(sink);
+    emit countChanged();
+}
+
+int VideoSinkRegistry::count() const {
+    int n = 0;
+    for (const auto& list : m_sinks)
+        n += int(list.size());
+    return n;
 }
 
 void VideoSinkRegistry::unregisterSink(const QString& cameraId, QObject* sink) {
-    if (m_sinks.value(cameraId) == sink) {
-        m_sinks.remove(cameraId);
-        emit countChanged();
-    }
+    auto it = m_sinks.find(cameraId);
+    if (it == m_sinks.end() || !it->removeAll(sink))
+        return;
+    if (it->isEmpty())
+        m_sinks.erase(it);
+    emit countChanged();
 }
 
 QObject* VideoSinkRegistry::sinkFor(const QString& cameraId) const {
-    return m_sinks.value(cameraId);
+    const auto list = m_sinks.value(cameraId);
+    for (auto it = list.crbegin(); it != list.crend(); ++it)
+        if (*it)
+            return *it;
+    return nullptr;
 }
 
 void VideoSinkRegistry::notifyReleased(const QString& cameraId) {

@@ -71,6 +71,20 @@ class TestStatusInfoViewModel : public QObject {
         QCOMPARE(spy.count(), 2);
     }
 
+    void aCameraInTwoWindowsCountsTwice() {
+        QObject tile, window;
+        m_sinks->registerSink(QStringLiteral("a"), &tile);
+        m_sinks->registerSink(QStringLiteral("a"), &window);
+        QCOMPARE(m_vm->streamsText(), QStringLiteral("2 / 32 streams"));
+        QCOMPARE(m_sinks->sinkFor(QStringLiteral("a")), &window);
+        // Closing the window leaves the tile's stream registered.
+        m_sinks->unregisterSink(QStringLiteral("a"), &window);
+        QCOMPARE(m_sinks->sinkFor(QStringLiteral("a")), &tile);
+        QCOMPARE(m_vm->streamsText(), QStringLiteral("1 / 32 streams"));
+        m_sinks->unregisterSink(QStringLiteral("a"), &tile);
+        QVERIFY(!m_sinks->sinkFor(QStringLiteral("a")));
+    }
+
     void noExportWithoutModel() {
         QVERIFY(!m_vm->exportRunning());
         QVERIFY(m_vm->exportText().isEmpty());
