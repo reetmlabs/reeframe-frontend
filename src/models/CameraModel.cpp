@@ -48,7 +48,9 @@ void CameraModel::onRefreshTimer() {
 
 void CameraModel::onActiveSiteChanged() {
     auto* client = m_siteManager->clientForSite(m_siteManager->activeSiteId());
-    if (client == m_statusConnectedClient) {
+    // A client that was destroyed leaves a null pointer, which must not
+    // match "no client" and skip the reset below.
+    if (client && client == m_statusConnectedClient) {
         refresh();
         return;
     }
