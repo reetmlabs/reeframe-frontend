@@ -62,7 +62,7 @@ Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             font.pixelSize: Theme.fontM
 
-            onActivated: SiteManager.activeSiteIndex = currentIndex
+            onActivated: SiteManager.requestActiveSite(currentIndex)
 
             background: Rectangle {
                 radius: Theme.radiusS

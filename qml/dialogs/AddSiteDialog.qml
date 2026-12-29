@@ -209,7 +209,7 @@ Popup {
                             // prompts for credentials: App.qml's sign-in
                             // gate reacts to whichever site is active, and
                             // a brand new node never has a session yet.
-                            SiteManager.activeSiteIndex = SiteManager.siteIndexById(siteId)
+                            SiteManager.requestActiveSite(SiteManager.siteIndexById(siteId))
                             root.close()
                         }
                     }

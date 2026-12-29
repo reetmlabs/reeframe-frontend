@@ -261,4 +261,25 @@ TestCase {
         LiveLayout.load(first)
         compare(TileLayoutModel.activeProfileId, first)
     }
+
+    function test_13_switchingSitesWithUnsavedChangesAsks() {
+        const other = SiteManager.addSite("Float other site " + Date.now())
+        const here = SiteManager.activeSiteIndex
+        const view = findChild(app, "matrixView")
+        view.layout.assignCamera(view.layout.addTile(), "cam-front")
+        SiteManager.requestActiveSite(SiteManager.siteIndexById(other))
+        verify(Matrices.leaveAsked)
+        verify(Matrices.leaveQuestion.indexOf("Float other site") > 0, Matrices.leaveQuestion)
+        compare(SiteManager.activeSiteIndex, here)
+        Matrices.answerLeave("cancel")
+        compare(SiteManager.activeSiteIndex, here)
+        verify(LiveLayout.dirty)
+        SiteManager.requestActiveSite(SiteManager.siteIndexById(other))
+        Matrices.answerLeave("discard")
+        compare(SiteManager.activeSiteIndex, SiteManager.siteIndexById(other))
+        SiteManager.activeSiteIndex = SiteManager.siteIndexById(siteId)
+        SiteManager.removeSite(other)
+        tryVerify(() => LiveLayout.hasProfile, 5000)
+        verify(!LiveLayout.dirty)
+    }
 }

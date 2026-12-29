@@ -67,7 +67,7 @@ void SitesViewModel::openSite(const QString& siteId) {
     closeProSite();
     const int row = m_sites->siteIndexById(siteId);
     if (row >= 0)
-        m_sites->setActiveSiteIndex(row);
+        m_sites->requestActiveSite(row);
 }
 
 void SitesViewModel::closeProSite() {

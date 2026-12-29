@@ -459,30 +459,40 @@ MatrixEntry* MatrixWindows::activeMatrix() const {
     return attached();
 }
 
-void MatrixWindows::leaveProfile(const QString& question, std::function<void()> then) {
+void MatrixWindows::leaveProfile(const QString& question, std::function<void()> then,
+                                 std::function<void()> cancelled) {
     if (!then)
         return;
     if (!dirty()) {
         then();
         return;
     }
+    // A question still open is cancelled by the new one.
+    if (m_leaveCancelled)
+        m_leaveCancelled();
     m_leave = std::move(then);
+    m_leaveCancelled = std::move(cancelled);
     m_leaveQuestion = question;
     emit leaveAskedChanged();
 }
 
 void MatrixWindows::answerLeave(const QString& answer) {
     std::function<void()> then = std::move(m_leave);
+    std::function<void()> cancelled = std::move(m_leaveCancelled);
     m_leave = nullptr;
+    m_leaveCancelled = nullptr;
     emit leaveAskedChanged();
     if (!then)
         return;
-    if (answer == QLatin1String("save"))
+    if (answer == QLatin1String("save")) {
         saveAll();
-    else if (answer == QLatin1String("discard"))
+    } else if (answer == QLatin1String("discard")) {
         revertAll();
-    else
+    } else {
+        if (cancelled)
+            cancelled();
         return;
+    }
     then();
 }
 

@@ -32,6 +32,7 @@ constexpr auto kDefaultSitesImportedKey = "default_sites_imported";
 SiteManager::SiteManager(AppDatabase* db, CoordinatorManager* coordinatorManager, QObject* parent)
     : QAbstractListModel(parent), m_db(db), m_coordinatorManager(coordinatorManager) {
     connect(this, &QAbstractListModel::rowsInserted, this, &SiteManager::countChanged);
+    connect(this, &SiteManager::activeSiteChanged, this, &SiteManager::activeSiteIndexChanged);
     connect(this, &QAbstractListModel::rowsRemoved, this, &SiteManager::countChanged);
     // Only a mode change rebuilds: adding or removing an endpoint of the
     // deployment keeps the same sites.
@@ -125,6 +126,21 @@ void SiteManager::setActiveSiteIndex(int i) {
         return;
     m_activeSiteIndex = i;
     emit activeSiteChanged();
+}
+
+void SiteManager::requestActiveSite(int i) {
+    if (i == m_activeSiteIndex || i < 0 || i >= m_sites.size() || m_sites.at(i).proRequired) {
+        emit activeSiteIndexChanged();
+        return;
+    }
+    const QString id = m_sites.at(i).id;
+    auto go = [this, id] { setActiveSiteIndex(siteIndexById(id)); };
+    if (!m_switchGuard) {
+        go();
+        return;
+    }
+    m_switchGuard(tr("Save the changes to the layout before switching to %1?").arg(m_sites.at(i).name),
+                  go, [this] { emit activeSiteIndexChanged(); });
 }
 
 QString SiteManager::activeSiteId() const {

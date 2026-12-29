@@ -13,6 +13,8 @@
 #include <QString>
 #include <QTimer>
 
+#include <functional>
+
 class AppDatabase;
 class CoordinatorManager;
 class CoordinatorClient;
@@ -42,7 +44,7 @@ class SiteManager : public QAbstractListModel {
 
     Q_PROPERTY(int count READ rowCount NOTIFY countChanged)
     Q_PROPERTY(
-        int activeSiteIndex READ activeSiteIndex WRITE setActiveSiteIndex NOTIFY activeSiteChanged)
+        int activeSiteIndex READ activeSiteIndex WRITE setActiveSiteIndex NOTIFY activeSiteIndexChanged)
     Q_PROPERTY(QString activeSiteId READ activeSiteId NOTIFY activeSiteChanged)
     Q_PROPERTY(QString activeSiteName READ activeSiteName NOTIFY activeSiteChanged)
     Q_PROPERTY(int activeSiteStatus READ activeSiteStatus NOTIFY activeSiteChanged)
@@ -77,6 +79,13 @@ class SiteManager : public QAbstractListModel {
 
     int activeSiteIndex() const { return m_activeSiteIndex; }
     void setActiveSiteIndex(int i);
+    // What the user picks: asks first through the guard, while the layout
+    // has unsaved changes. Cancel leaves the active site, and pickers
+    // showing it, as they were.
+    Q_INVOKABLE void requestActiveSite(int i);
+    using SwitchGuard = std::function<void(const QString& question, std::function<void()> go,
+                                           std::function<void()> cancelled)>;
+    void setSwitchGuard(SwitchGuard guard) { m_switchGuard = std::move(guard); }
     QString activeSiteId() const;
     QString activeSiteName() const;
     int activeSiteStatus() const;
@@ -140,6 +149,8 @@ class SiteManager : public QAbstractListModel {
     }
 
   signals:
+    // activeSiteChanged, and a cancelled switch, so pickers show the site.
+    void activeSiteIndexChanged();
     void countChanged();
     void activeSiteChanged();
     void testConnectionResult(bool success, const QString& version);
@@ -174,6 +185,7 @@ class SiteManager : public QAbstractListModel {
     QList<RemoteSiteDto> m_remoteSites; // the deployment's last GET /me/sites answer
     BackendClient* m_testClient = nullptr;
     int m_activeSiteIndex = 0;
+    SwitchGuard m_switchGuard;
     // Retries GET /me/sites on a timer, but only while the visible site list
     // is still empty (see the constructor for why). Otherwise a Coordinator
     // that isn't reachable yet at FE startup leaves the site list empty

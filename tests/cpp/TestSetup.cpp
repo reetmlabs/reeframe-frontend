@@ -142,6 +142,10 @@ void TestSetup::qmlEngineAvailable(QQmlEngine* engine) {
         m_firstRun = new FirstRunViewModel(m_siteManager, m_coordinatorManager, this);
         m_firstRun->skip();
         m_matrices = new MatrixWindows(m_db, m_tileLayoutModel, this);
+        m_siteManager->setSwitchGuard([this](const QString& question, std::function<void()> go,
+                                             std::function<void()> cancelled) {
+            m_matrices->leaveProfile(question, std::move(go), std::move(cancelled));
+        });
         m_matrices->setCommands(m_commands);
         m_matrices->setToasts(m_toasts);
         m_matrices->setCameras(m_cameraModel);

@@ -239,7 +239,8 @@ class MatrixWindows : public QAbstractListModel {
 
     // Runs then at once, or, while the profile is unsaved, after Save or
     // Don't save; Cancel drops it. question says what then does.
-    void leaveProfile(const QString& question, std::function<void()> then);
+    void leaveProfile(const QString& question, std::function<void()> then,
+                      std::function<void()> cancelled = {});
     // "save" or "discard" saves or reverts the profile and goes on; anything
     // else stays.
     Q_INVOKABLE void answerLeave(const QString& answer);
@@ -280,6 +281,7 @@ class MatrixWindows : public QAbstractListModel {
     QList<MatrixEntry*> m_entries;
     CameraWindowList* m_cameraWindows;
     std::function<void()> m_leave;
+    std::function<void()> m_leaveCancelled;
     QString m_leaveQuestion;
     bool m_listOpen = false;
 };

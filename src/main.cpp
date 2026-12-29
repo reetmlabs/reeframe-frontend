@@ -208,6 +208,10 @@ int main(int argc, char* argv[]) {
     matrices->setToasts(toasts);
     matrices->setCameras(cameraModel);
     QmlInstance<MatrixWindows>::set(matrices);
+    siteManager->setSwitchGuard([matrices](const QString& question, std::function<void()> go,
+                                           std::function<void()> cancelled) {
+        matrices->leaveProfile(question, std::move(go), std::move(cancelled));
+    });
     auto* liveLayout = new LiveLayoutViewModel(tileLayoutModel, commands, toasts, &app);
     liveLayout->setWindows(matrices);
     QmlInstance<LiveLayoutViewModel>::set(liveLayout);
