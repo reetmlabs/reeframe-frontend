@@ -18,7 +18,8 @@
 namespace {
 
 QByteArray httpResponse(int status, const QByteArray& body,
-                        const QByteArray& contentType = "application/json") {
+                        const QByteArray& contentType = "application/json",
+                        const QByteArray& location = {}) {
     static const QHash<int, QByteArray> reasons{
         {200, "OK"},          {201, "Created"},  {204, "No Content"},
         {401, "Unauthorized"}, {404, "Not Found"}, {405, "Method Not Allowed"},
@@ -27,6 +28,8 @@ QByteArray httpResponse(int status, const QByteArray& body,
                       reasons.value(status, "Error") + "\r\n";
     if (!contentType.isEmpty())
         head += "Content-Type: " + contentType + "\r\n";
+    if (!location.isEmpty())
+        head += "Location: " + location + "\r\n";
     return head + "Content-Length: " + QByteArray::number(body.size()) +
            "\r\n"
            "Connection: close\r\n"
@@ -126,6 +129,7 @@ void FakeBackendServer::onNewConnection() {
             const QList<QByteArray> requestLine = request.left(request.indexOf("\r\n")).split(' ');
             const QByteArray path = requestLine.value(1);
             if (m_store) {
+                ++m_requestCountByPath[QString::fromUtf8(path)];
                 QByteArray authorization;
                 for (const QByteArray& line : request.left(headersEnd).split('\n')) {
                     if (line.trimmed().toLower().startsWith("authorization:"))
@@ -134,7 +138,8 @@ void FakeBackendServer::onNewConnection() {
                 const auto response =
                     m_store->handle(requestLine.value(0), path,
                                     request.mid(headersEnd + 4, bodyLength), authorization);
-                socket->write(httpResponse(response.status, response.body, response.contentType));
+                socket->write(httpResponse(response.status, response.body, response.contentType,
+                                          response.location));
             } else {
                 socket->write(respond(path));
             }

@@ -38,6 +38,8 @@ class FakeBackendStore {
         int status = 200;
         QByteArray body;
         QByteArray contentType = "application/json";
+        // A Location header, for a created resource.
+        QByteArray location = {};
     };
 
     // Returns false and sets error if the file can't be read or parsed.
@@ -56,6 +58,11 @@ class FakeBackendStore {
     // While set, restream/start answers rtsps:// URLs with this certificate
     // fingerprint, as a backend serving HTTPS does.
     void setRestreamFingerprint(const QString& fingerprint) { m_restreamFingerprint = fingerprint; }
+    // WHEP at POST /whep/<stream>: "none" (the default) answers 404, like a
+    // backend without WebRTC; "silent" takes the offer and answers 201 with
+    // an answer that names no address, so the media connection never comes
+    // up. DELETE /whep/session/<n> ends a session either way.
+    void setWhep(const QString& mode) { m_whep = mode; }
     // Puts prefix before every camera name, to tell sites apart.
     void setCameraPrefix(const QString& prefix);
     // The site's recordings.timezone setting at /system/settings.
@@ -112,6 +119,7 @@ class FakeBackendStore {
 
     static Response json(int status, const QJsonValue& value);
     static Response notFound();
+    Response handleWhep(const QByteArray& method, const QStringList& parts, const QByteArray& offer);
     // Replaces {{now}}, {{now-SECONDS}}, {{now+SECONDS}} and {{date-DAYS}}
     // in every string, so recordings and runs stay recent.
     static QJsonValue resolveTimes(const QJsonValue& value);
@@ -120,6 +128,8 @@ class FakeBackendStore {
 
     QString m_baseUrl;
     QString m_setupToken;
+    QString m_whep = QStringLiteral("none");
+    int m_whepSessions = 0;
     QString m_restreamFingerprint;
     QString m_username;
     QString m_password;

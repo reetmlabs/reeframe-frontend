@@ -164,6 +164,8 @@ FakeBackendStore::Response FakeBackendStore::handle(const QByteArray& method,
         return handleAudit(method, path, query, body);
     if (path == "/restream/credentials")
         return json(404, QJsonObject{{"error", "not found"}});
+    if (parts.value(0) == "whep")
+        return handleWhep(method, parts, rawBody);
     if (path == "/system/settings")
         return json(200, m_settings);
     if (path == "/system/license")
@@ -194,6 +196,30 @@ FakeBackendStore::Response FakeBackendStore::handle(const QByteArray& method,
          (parts.value(2) == "runs" && parts.size() == 4)))
         return handlePipeline(method, parts, body);
     return handleCollection(method, path, body);
+}
+
+FakeBackendStore::Response FakeBackendStore::handleWhep(const QByteArray& method,
+                                                        const QStringList& parts,
+                                                        const QByteArray& offer) {
+    if (method == "DELETE" && parts.value(1) == "session")
+        return {200, "closed", "text/plain"};
+    if (method != "POST" || m_whep != QLatin1String("silent") || parts.size() < 2)
+        return {404, "not found", "text/plain"};
+    // The offer turned around: the same media, sent instead of received, and
+    // no candidates, so ICE has nowhere to go.
+    QStringList answer;
+    for (QString line : QString::fromUtf8(offer).split(QRegularExpression("\r?\n"))) {
+        if (line.isEmpty() || line.startsWith("a=candidate") || line.startsWith("a=end-of-candidates"))
+            continue;
+        if (line == "a=setup:actpass")
+            line = "a=setup:active";
+        else if (line == "a=recvonly")
+            line = "a=sendonly";
+        answer.append(line);
+    }
+    Response r{201, (answer.join("\r\n") + "\r\n").toUtf8(), "application/sdp"};
+    r.location = QStringLiteral("/whep/session/%1").arg(++m_whepSessions).toUtf8();
+    return r;
 }
 
 FakeBackendStore::Response FakeBackendStore::handleAuth(const QString& path,
