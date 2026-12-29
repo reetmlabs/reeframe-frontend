@@ -48,8 +48,9 @@ Requirements:
 - Qt 6.8 or newer, with the Qt Multimedia module
 - CMake 3.22 or newer
 - A C++17 compiler (GCC, Clang or MSVC)
-- On Linux: OpenGL and xkbcommon development packages (for example
-  `libgl1-mesa-dev libxkbcommon-dev` on Debian and Ubuntu)
+- On Linux: OpenGL, xkbcommon, libsecret and OpenSSL development packages
+  (`libgl1-mesa-dev libxkbcommon-dev libsecret-1-dev libssl-dev` on Debian
+  and Ubuntu)
 
 ```sh
 cmake -S . -B build -DCMAKE_PREFIX_PATH=/path/to/Qt/6.8.x/gcc_64
@@ -62,6 +63,11 @@ Qt does not ship their headers, so the first configure downloads the FFmpeg
 release Qt builds from (pinned by checksum in `cmake/QtFFmpeg.cmake`) into
 the build folder. To configure offline, pass that tarball with
 `-DREEFRAME_FFMPEG_TARBALL=<path>`.
+
+Live video can also come over WebRTC, with libdatachannel built in on
+OpenSSL. The first configure downloads its pinned release archive too (see
+`cmake/LibDataChannel.cmake`); offline, pass it with
+`-DREEFRAME_LIBDATACHANNEL_ARCHIVE=<path>`.
 
 ## Running the tests
 

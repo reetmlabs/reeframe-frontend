@@ -49,6 +49,7 @@ qt_standard_project_setup(REQUIRES 6.8)
 
 include(cmake/QtFFmpeg.cmake)
 include(cmake/QtKeychain.cmake)
+include(cmake/LibDataChannel.cmake)
 
 # With REEFRAME_BUNDLE_QT, `cmake --install` also copies the Qt libraries,
 # plugins and QML modules the app uses next to it (see packaging/deb).
@@ -420,6 +421,7 @@ target_link_libraries(reeframe-fe-core PUBLIC
     Qt6::Widgets
     QtFFmpeg::libs
     Reeframe::keychain
+    Reeframe::datachannel
 )
 
 # -- Brand logos and app icons -- (logos for the QML, icons for windows and the tray)
