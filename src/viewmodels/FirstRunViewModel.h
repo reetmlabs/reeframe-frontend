@@ -40,6 +40,10 @@ class FirstRunViewModel : public QObject {
     Q_PROPERTY(QString siteName READ siteName NOTIFY changed)
     Q_PROPERTY(CameraDiscoveryViewModel* discovery READ discovery CONSTANT)
     Q_PROPERTY(QString doneText READ doneText NOTIFY changed)
+    // The tested server's certificate fingerprint while it isn't trusted
+    // yet, else "". trustServer() trusts it and goes on.
+    Q_PROPERTY(QString fingerprint READ fingerprint NOTIFY changed)
+    Q_PROPERTY(QString fingerprintText READ fingerprintText CONSTANT)
 
   public:
     static FirstRunViewModel* create(QQmlEngine*, QJSEngine*) { return QmlInstance<FirstRunViewModel>::get(); }
@@ -64,6 +68,8 @@ class FirstRunViewModel : public QObject {
     QString siteName() const;
     CameraDiscoveryViewModel* discovery() { return &m_discovery; }
     QString doneText() const;
+    QString fingerprint() const;
+    QString fingerprintText() const;
 
     // Starts again from Connect while there is no site.
     Q_INVOKABLE void start();
@@ -72,6 +78,7 @@ class FirstRunViewModel : public QObject {
     Q_INVOKABLE void back();
     Q_INVOKABLE void skip();
     Q_INVOKABLE void signIn(const QString& username, const QString& password);
+    Q_INVOKABLE void trustServer();
 
   signals:
     void changed();

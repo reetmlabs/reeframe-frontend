@@ -165,7 +165,7 @@ Rectangle {
                         objectName: "firstRunServerUrl"
                         width: parent.width
                         label: qsTr("Server address")
-                        placeholderText: "http://192.168.1.10:8080"
+                        placeholderText: "https://192.168.1.10:8080"
                         text: FirstRun.serverUrl
                         onEdited: (t) => { FirstRun.connectMode = "server"; FirstRun.serverUrl = t }
                         onAccepted: FirstRun.next()
@@ -184,10 +184,21 @@ Rectangle {
                             anchors.verticalCenter: parent.verticalCenter
                             text: FirstRun.testText
                             font.pixelSize: Theme.fontXs
-                            color: FirstRun.testTone === "ok" ? Theme.ok : FirstRun.testTone === "danger" ? Theme.danger : Theme.textSecondary
+                            color: FirstRun.testTone === "ok" ? Theme.ok : FirstRun.testTone === "danger" ? Theme.danger
+                                 : FirstRun.testTone === "warning" ? Theme.warning : Theme.textSecondary
                             Accessible.role: Accessible.StaticText
                             Accessible.name: text
                         }
+                    }
+                    ServerFingerprint {
+                        objectName: "firstRunFingerprint"
+                        visible: FirstRun.fingerprint.length > 0
+                        width: parent.width
+                        title: qsTr("Check the server's certificate")
+                        text: FirstRun.fingerprintText
+                        fingerprint: FirstRun.fingerprint
+                        canTrust: !FirstRun.busy
+                        onTrust: FirstRun.trustServer()
                     }
                 }
                 Card {

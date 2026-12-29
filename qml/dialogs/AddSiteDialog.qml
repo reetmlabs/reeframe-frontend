@@ -111,7 +111,7 @@ Popup {
                     width: parent.width - testBtn.width - Theme.spaceS
                     height: 36
                     Accessible.name: qsTr("URL")
-                    placeholderText: "http://192.168.1.100:8080"
+                    placeholderText: "https://192.168.1.100:8080"
                     color: Theme.textPrimary
                     placeholderTextColor: Theme.textDisabled
                     font.pixelSize: Theme.fontS
@@ -168,9 +168,25 @@ Popup {
                 Accessible.name: text
                 text: root.testState === "ok"
                     ? (qsTr("✓ Connected") + (root.testVersion.length ? " · " + root.testVersion : ""))
+                    : SiteManager.testFingerprint.length > 0 ? qsTr("A server answers. Check its certificate below.")
                     : qsTr("✗ Could not connect")
                 font.pixelSize: Theme.fontXs
-                color: root.testState === "ok" ? Theme.success : Theme.error
+                color: root.testState === "ok" ? Theme.success
+                     : SiteManager.testFingerprint.length > 0 ? Theme.warning : Theme.error
+            }
+
+            ServerFingerprint {
+                objectName: "addSiteFingerprint"
+                visible: root.testState === "fail" && SiteManager.testFingerprint.length > 0
+                width: parent.width
+                title: qsTr("Check the server's certificate")
+                text: SiteManager.trustText
+                fingerprint: SiteManager.testFingerprint
+                canTrust: true
+                onTrust: {
+                    root.testState = "testing"
+                    SiteManager.trustTestedServer()
+                }
             }
 
             Item { width: 1; height: Theme.spaceXs }

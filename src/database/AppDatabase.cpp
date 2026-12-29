@@ -66,6 +66,10 @@ void AppDatabase::createSchema() {
                     url        TEXT NOT NULL,
                     created_at INTEGER NOT NULL
                 ))");
+        exec(R"(CREATE TABLE IF NOT EXISTS node_pins (
+                    node_id     TEXT PRIMARY KEY REFERENCES nodes(id) ON DELETE CASCADE,
+                    fingerprint TEXT NOT NULL
+                ))");
         exec(R"(CREATE TABLE IF NOT EXISTS matrix_profiles (
                     id         TEXT PRIMARY KEY,
                     name       TEXT NOT NULL,
@@ -172,6 +176,22 @@ void AppDatabase::insertNode(const QString& id, const QString& siteId, const QSt
     q.addBindValue(siteId);
     q.addBindValue(url);
     q.addBindValue(createdAt);
+    q.exec();
+}
+
+QString AppDatabase::nodePin(const QString& nodeId) const {
+    QSqlQuery q(m_db);
+    q.prepare("SELECT fingerprint FROM node_pins WHERE node_id = ?");
+    q.addBindValue(nodeId);
+    q.exec();
+    return q.next() ? q.value(0).toString() : QString();
+}
+
+void AppDatabase::setNodePin(const QString& nodeId, const QString& fingerprint) {
+    QSqlQuery q(m_db);
+    q.prepare("INSERT OR REPLACE INTO node_pins (node_id, fingerprint) VALUES (?, ?)");
+    q.addBindValue(nodeId);
+    q.addBindValue(fingerprint);
     q.exec();
 }
 

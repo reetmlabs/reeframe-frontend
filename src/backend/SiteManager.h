@@ -46,6 +46,8 @@ class SiteManager : public QAbstractListModel {
     Q_PROPERTY(
         int activeSiteIndex READ activeSiteIndex WRITE setActiveSiteIndex NOTIFY activeSiteIndexChanged)
     Q_PROPERTY(QString activeSiteId READ activeSiteId NOTIFY activeSiteChanged)
+    Q_PROPERTY(QString testFingerprint READ testFingerprint NOTIFY testFingerprintChanged)
+    Q_PROPERTY(QString trustText READ trustText CONSTANT)
     Q_PROPERTY(QString activeSiteName READ activeSiteName NOTIFY activeSiteChanged)
     Q_PROPERTY(int activeSiteStatus READ activeSiteStatus NOTIFY activeSiteChanged)
     Q_PROPERTY(QString activeSiteVersion READ activeSiteVersion NOTIFY activeSiteChanged)
@@ -100,6 +102,16 @@ class SiteManager : public QAbstractListModel {
     Q_INVOKABLE void removeNode(const QString& nodeId);
     Q_INVOKABLE void checkHealth(const QString& siteId);
     Q_INVOKABLE void testConnection(const QString& url);
+    // An HTTPS server the test reached but doesn't trust yet: the user
+    // compares testFingerprint with the one the server printed, then
+    // trustTestedServer() pins it for the node addNode() adds at that URL,
+    // and tests again.
+    Q_INVOKABLE void trustTestedServer();
+    QString testFingerprint() const { return m_testFingerprint; }
+    QString trustText() const;
+    // url as a server address: https:// when it names no scheme, and no
+    // trailing slash.
+    static QString normalisedUrl(const QString& url);
     Q_INVOKABLE int siteIndexById(const QString& siteId) const;
     Q_INVOKABLE QString siteName(const QString& siteId) const;
     // Names of the direct sites stored on this computer.
@@ -154,6 +166,7 @@ class SiteManager : public QAbstractListModel {
     void countChanged();
     void activeSiteChanged();
     void testConnectionResult(bool success, const QString& version);
+    void testFingerprintChanged();
 
   private:
     // coordinatorUrl empty (default) means a local site, with its session
@@ -184,6 +197,10 @@ class SiteManager : public QAbstractListModel {
     QHash<QString, BackendClient*> m_clients; // nodeId → client (owned)
     QList<RemoteSiteDto> m_remoteSites; // the deployment's last GET /me/sites answer
     BackendClient* m_testClient = nullptr;
+    QString m_testUrl;
+    QString m_testFingerprint;
+    // Fingerprints accepted for a URL, until its node is added.
+    QHash<QString, QString> m_trustedUrls;
     int m_activeSiteIndex = 0;
     SwitchGuard m_switchGuard;
     // Retries GET /me/sites on a timer, but only while the visible site list

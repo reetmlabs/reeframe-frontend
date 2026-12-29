@@ -306,8 +306,20 @@ Item {
         anchors.fill: parent
         z: 2000
         // First run signs in as one of its steps.
+        // An untrusted server is ServerTrustView's, which lets Sites through.
         visible: root.needsLogin && !root._activeSiteIsCoordinator && !FirstRun.active
+                 && !root._activeClient.trustBlocked
         siteName: SiteManager.activeSiteName
+        client: root._activeClient
+    }
+
+    // Above the sign-in gate: a server that isn't trusted gets no password.
+    ServerTrustView {
+        objectName: "serverTrustView"
+        anchors.fill: parent
+        z: 2001
+        visible: root._activeClient !== null && root._activeClient.trustBlocked
+                 && !FirstRun.active && Shell.currentArea !== "sites"
         client: root._activeClient
     }
 

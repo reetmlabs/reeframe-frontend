@@ -281,7 +281,8 @@ void SiteManager::removeSite(const QString& siteId) {
     emit activeSiteChanged();
 }
 
-void SiteManager::addNode(const QString& siteId, const QString& url) {
+void SiteManager::addNode(const QString& siteId, const QString& address) {
+    const QString url = normalisedUrl(address);
     if (m_coordinatorManager->isCoordinatorMode())
         return;
     const int i = siteIndexById(siteId);
@@ -289,6 +290,9 @@ void SiteManager::addNode(const QString& siteId, const QString& url) {
         return;
     const QString id = QUuid::createUuid().toString(QUuid::WithoutBraces);
     m_db->insertNode(id, siteId, url, QDateTime::currentSecsSinceEpoch());
+    const QString pin = m_trustedUrls.take(url);
+    if (!pin.isEmpty())
+        m_db->setNodePin(id, pin);
     m_sites[i].nodes.append({id, url});
     createClient(id, url, siteId)->checkHealth();
     const auto idx = index(i);
@@ -326,18 +330,47 @@ void SiteManager::checkHealth(const QString& siteId) {
     }
 }
 
-void SiteManager::testConnection(const QString& url) {
+void SiteManager::testConnection(const QString& address) {
+    const QString url = normalisedUrl(address);
     delete m_testClient;
+    m_testUrl = url;
+    if (!m_testFingerprint.isEmpty()) {
+        m_testFingerprint.clear();
+        emit testFingerprintChanged();
+    }
     m_testClient = new BackendClient("_test", QUrl(url), this);
+    m_testClient->setPinnedFingerprint(m_trustedUrls.value(url));
     connect(m_testClient, &BackendClient::statusChanged, this, [this] {
         if (m_testClient->status() == BackendClient::Status::Connecting)
             return;
         const bool ok = m_testClient->status() == BackendClient::Status::Online;
+        if (!ok && m_testClient->trust() == QLatin1String("unknown")) {
+            m_testFingerprint = m_testClient->serverFingerprint();
+            emit testFingerprintChanged();
+        }
         emit testConnectionResult(ok, m_testClient->version());
         m_testClient->deleteLater();
         m_testClient = nullptr;
     });
     m_testClient->checkHealth();
+}
+
+QString SiteManager::trustText() const { return BackendClient::unknownServerText(); }
+
+QString SiteManager::normalisedUrl(const QString& url) {
+    QString u = url.trimmed();
+    if (!u.isEmpty() && !u.contains(QStringLiteral("://")))
+        u.prepend(QStringLiteral("https://"));
+    while (u.endsWith(QLatin1Char('/')))
+        u.chop(1);
+    return u;
+}
+
+void SiteManager::trustTestedServer() {
+    if (m_testFingerprint.isEmpty() || m_testUrl.isEmpty())
+        return;
+    m_trustedUrls.insert(m_testUrl, m_testFingerprint);
+    testConnection(m_testUrl);
 }
 
 BackendClient* SiteManager::clientForNode(const QString& nodeId) const {
@@ -355,6 +388,12 @@ BackendClient* SiteManager::createClient(const QString& nodeId, const QString& u
                                          const QString& siteId, const QString& coordinatorUrl) {
     auto* client = new BackendClient(nodeId, QUrl(url), this);
     m_clients.insert(nodeId, client);
+    // A site added here is trusted by the certificate pinned for it; one
+    // from a Coordinator by the usual certificate checks.
+    client->setRequiresPin(coordinatorUrl.isEmpty());
+    client->setPinnedFingerprint(m_db->nodePin(nodeId));
+    connect(client, &BackendClient::pinned, this,
+            [this, nodeId](const QString& fingerprint) { m_db->setNodePin(nodeId, fingerprint); });
 
     if (coordinatorUrl.isEmpty()) {
         // Each node manages its own user database (see BackendClient::signIn's

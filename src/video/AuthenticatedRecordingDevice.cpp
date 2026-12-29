@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include "AuthenticatedRecordingDevice.h"
+#include "TlsPin.h"
 #include "BackendClient.h"
 #include <QEventLoop>
 #include <QMetaObject>
@@ -16,6 +17,11 @@ AuthenticatedRecordingDevice::AuthenticatedRecordingDevice(BackendClient* client
     // QThread's own affinity is the creating thread, not the one it manages, so
     // invokeMethod() must target an object living on m_thread, not m_thread itself.
     m_nam = new QNetworkAccessManager; // no parent, required for moveToThread()
+    // Held to the site's pinned certificate, like the client's own requests;
+    // the pin is copied, as this runs on another thread.
+    const QString pin = client ? client->pinnedFingerprint() : QString();
+    const bool enforced = client && client->requiresPin();
+    TlsPin::guard(m_nam, [pin] { return pin; }, [enforced] { return enforced; });
     m_nam->moveToThread(&m_thread);
 }
 

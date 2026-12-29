@@ -135,6 +135,8 @@ qt_add_qml_module(reeframe-fe-core
         qml/ui/BrandLogo.qml
         qml/ui/UiProgressBar.qml
         qml/ui/UiBanner.qml
+        qml/ui/ServerFingerprint.qml
+        qml/views/ServerTrustView.qml
         qml/ui/UiTable.qml
         qml/ui/UiTree.qml
         qml/ui/UiDialog.qml
@@ -260,6 +262,8 @@ qt_add_qml_module(reeframe-fe-core
         src/backend/ApiTypes.h
         src/backend/BackendClient.h
         src/backend/BackendClient.cpp
+        src/backend/TlsPin.h
+        src/backend/TlsPin.cpp
         src/backend/ApiError.h
         src/backend/ApiError.cpp
         src/backend/SiteManager.h
@@ -701,6 +705,7 @@ qt_add_executable(reeframe-fe-qmltests
     tests/cpp/TestSetup.cpp
     tests/cpp/FakeBackendServer.h
     tests/cpp/FakeBackendServer.cpp
+    tests/cpp/TestTls.h
     tests/cpp/FakeBackendStore.h
     tests/cpp/FakeBackendStore.cpp
     tests/cpp/TestFactory.h
@@ -752,6 +757,8 @@ reeframe_add_unit_test(tst_CommandAction)
 reeframe_add_unit_test(tst_StatusInfoViewModel)
 reeframe_add_unit_test(tst_ExportJobs)
 reeframe_add_unit_test(tst_SecretStore)
+reeframe_add_unit_test(tst_TlsPin
+    tests/cpp/FakeBackendServer.cpp tests/cpp/FakeBackendStore.cpp)
 reeframe_add_unit_test(tst_MatrixWindows)
 reeframe_add_unit_test(tst_MatrixViewModel)
 reeframe_add_unit_test(tst_PipelineListViewModel
@@ -792,6 +799,7 @@ qt_add_executable(reeframe-fe-screenshots
     tests/cpp/TestSetup.cpp
     tests/cpp/FakeBackendServer.h
     tests/cpp/FakeBackendServer.cpp
+    tests/cpp/TestTls.h
     tests/cpp/FakeBackendStore.h
     tests/cpp/FakeBackendStore.cpp
     tests/cpp/TestFactory.h
@@ -822,6 +830,7 @@ qt_add_executable(reeframe-fe-fakebackend
     tests/e2e/fakebackend_main.cpp
     tests/cpp/FakeBackendServer.h
     tests/cpp/FakeBackendServer.cpp
+    tests/cpp/TestTls.h
     tests/cpp/FakeBackendStore.h
     tests/cpp/FakeBackendStore.cpp
 )

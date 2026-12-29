@@ -27,13 +27,19 @@ FirstRunViewModel::FirstRunViewModel(SiteManager* sites, CoordinatorManager* coo
             m_busy = false;
             m_testOk = ok;
             m_testedUrl = normalised(m_serverUrl);
-            m_testText = ok ? tr("Reeframe %1 found").arg(version) : tr("No Reeframe server answers at this address.");
-            m_testTone = ok ? QStringLiteral("ok") : QStringLiteral("danger");
+            const bool untrusted = !ok && !m_sites->testFingerprint().isEmpty();
+            m_testText = ok          ? tr("Reeframe %1 found").arg(version)
+                         : untrusted ? tr("A server answers. Check its certificate below.")
+                                     : tr("No Reeframe server answers at this address.");
+            m_testTone = ok ? QStringLiteral("ok") : untrusted ? QStringLiteral("warning") : QStringLiteral("danger");
             emit changed();
             if (ok && std::exchange(m_continueAfterTest, false))
                 connectServer();
-            m_continueAfterTest = false;
+            // Continue goes on once the server is trusted.
+            if (!untrusted)
+                m_continueAfterTest = false;
         });
+        connect(m_sites, &SiteManager::testFingerprintChanged, this, &FirstRunViewModel::changed);
         // A site added elsewhere, such as in Sites, ends first run.
         connect(m_sites, &SiteManager::countChanged, this, [this] {
             if (m_running && !m_adding && m_siteId.isEmpty() && m_sites->rowCount() > 0) {
@@ -101,14 +107,7 @@ void FirstRunViewModel::setCoordinatorUrl(const QString& url) {
     emit changed();
 }
 
-QString FirstRunViewModel::normalised(const QString& url) {
-    QString u = url.trimmed();
-    if (!u.isEmpty() && !u.contains(QStringLiteral("://")))
-        u.prepend(QStringLiteral("http://"));
-    while (u.endsWith(QLatin1Char('/')))
-        u.chop(1);
-    return u;
-}
+QString FirstRunViewModel::normalised(const QString& url) { return SiteManager::normalisedUrl(url); }
 
 bool FirstRunViewModel::canContinue() const {
     if (m_busy)
@@ -140,6 +139,22 @@ QString FirstRunViewModel::doneText() const {
         return tr("You can add cameras any time in Cameras.");
     return m_addedCameras == 1 ? tr("1 camera added. A first layout with it opens in Live.")
                                : tr("%1 cameras added. A first layout with them opens in Live.").arg(m_addedCameras);
+}
+
+QString FirstRunViewModel::fingerprint() const {
+    return m_step == 0 && m_sites && !m_testOk ? m_sites->testFingerprint() : QString();
+}
+
+QString FirstRunViewModel::fingerprintText() const { return BackendClient::unknownServerText(); }
+
+void FirstRunViewModel::trustServer() {
+    if (fingerprint().isEmpty())
+        return;
+    m_busy = true;
+    m_testText = tr("Testing");
+    m_testTone = QStringLiteral("muted");
+    emit changed();
+    m_sites->trustTestedServer();
 }
 
 void FirstRunViewModel::test() {

@@ -32,6 +32,19 @@ class BackendClient : public QObject {
     // restream URLs never carry.
     Q_PROPERTY(bool hasRestreamCredentials READ hasRestreamCredentials NOTIFY
                    restreamCredentialsChanged)
+    // HTTPS only: "trusted" while the server shows the pinned certificate,
+    // "unknown" while nothing is pinned yet, "changed" when it shows another
+    // one; "" for plain HTTP or before any connection. Nothing is sent to a
+    // server that isn't trusted.
+    Q_PROPERTY(QString trust READ trust NOTIFY trustChanged)
+    // The fingerprint the server showed last, and the pinned one.
+    Q_PROPERTY(QString serverFingerprint READ serverFingerprint NOTIFY trustChanged)
+    Q_PROPERTY(QString pinnedFingerprint READ pinnedFingerprint NOTIFY trustChanged)
+    // True while trust is "unknown" or "changed": the user has to look
+    // before anything else works. The title and text say why.
+    Q_PROPERTY(bool trustBlocked READ trustBlocked NOTIFY trustChanged)
+    Q_PROPERTY(QString trustTitle READ trustTitle NOTIFY trustChanged)
+    Q_PROPERTY(QString trustText READ trustText NOTIFY trustChanged)
   public:
     enum class Status { Disconnected, Connecting, Online, Error };
     Q_ENUM(Status)
@@ -58,6 +71,25 @@ class BackendClient : public QObject {
     QString version() const { return m_version; }
 
     bool hasSession() const { return !m_accessToken.isEmpty(); }
+
+    QString trust() const { return m_trust; }
+    QString serverFingerprint() const { return m_serverFingerprint; }
+    QString pinnedFingerprint() const { return m_pinnedFingerprint; }
+    bool trustBlocked() const;
+    QString trustTitle() const;
+    QString trustText() const;
+    // What to show for a server not trusted yet, and for one whose
+    // certificate changed.
+    static QString unknownServerText();
+    static QString changedServerText();
+    void setPinnedFingerprint(const QString& fingerprint);
+    // A site added directly is held to its pin; a Coordinator's sites get
+    // Qt's usual certificate checks. On by default.
+    void setRequiresPin(bool requires) { m_requiresPin = requires; }
+    bool requiresPin() const { return m_requiresPin; }
+    // Pins the fingerprint the server just showed, while nothing is pinned,
+    // and connects again. A changed certificate is never pinned over.
+    Q_INVOKABLE void trustServer();
     QString username() const { return m_username; }
     // From the sign-in answer, or from /auth/me for a restored session.
     // Display only: access decisions use permissions(), never the role name.
@@ -142,6 +174,9 @@ class BackendClient : public QObject {
     void refreshFailed(const QString& message);
     void tokenRejectedChanged();
     void restreamCredentialsChanged();
+    void trustChanged();
+    // trustServer() pinned a fingerprint, to keep with the site.
+    void pinned(const QString& fingerprint);
     void permissionsChanged();
 
   private:
@@ -196,6 +231,10 @@ class BackendClient : public QObject {
     QTimer m_expiryTimer;
     QTimer m_healthPollTimer;
     CoordinatorTokenProvider m_coordinatorTokenProvider;
+    QString m_trust;
+    QString m_serverFingerprint;
+    QString m_pinnedFingerprint;
+    bool m_requiresPin = true;
     QString m_restreamUsername;
     QString m_restreamPassword;
     // Whether the backend has answered the credentials request since the

@@ -7,6 +7,17 @@
 #include <QTcpServer>
 #include <memory>
 
+// Accepts plain TCP, or TLS with one of the test certificates while tls is
+// set: 1 for TestTls::kCertificate, 2 for TestTls::kOtherCertificate.
+class FakeTlsServer : public QTcpServer {
+  public:
+    using QTcpServer::QTcpServer;
+    int tls = 0;
+
+  protected:
+    void incomingConnection(qintptr handle) override;
+};
+
 #include "FakeBackendStore.h"
 
 // Minimal local HTTP server standing in for a backend with no cameras, so QML
@@ -20,7 +31,13 @@
 // API, which the end-to-end tests run the real app against.
 class FakeBackendServer : public QObject {
     Q_OBJECT
-    Q_PROPERTY(QString url READ url CONSTANT)
+    Q_PROPERTY(QString url READ url NOTIFY urlChanged)
+    // 0 serves plain HTTP; 1 HTTPS with TestTls::kCertificate; 2 HTTPS with
+    // TestTls::kOtherCertificate, a server whose certificate changed.
+    Q_PROPERTY(int tls READ tls WRITE setTls NOTIFY urlChanged)
+    // The SHA-256 fingerprint of certificate 1 and 2, as the app shows them.
+    Q_PROPERTY(QString fingerprint READ fingerprint CONSTANT)
+    Q_PROPERTY(QString otherFingerprint READ otherFingerprint CONSTANT)
     Q_PROPERTY(bool acceptsTokens MEMBER m_acceptsTokens)
     Q_PROPERTY(QString version MEMBER m_version)
     Q_PROPERTY(QString restreamPassword MEMBER m_restreamPassword)
@@ -33,6 +50,10 @@ class FakeBackendServer : public QObject {
     FakeBackendServer(const QString& scenarioPath, quint16 port, QObject* parent = nullptr);
     ~FakeBackendServer() override;
     QString url() const;
+    int tls() const { return m_server.tls; }
+    void setTls(int tls);
+    static QString fingerprint();
+    static QString otherFingerprint();
     int requestCount() const { return m_requestCount; }
     // Requests to one path, /health included.
     Q_INVOKABLE int requestCountFor(const QString& path) const {
@@ -74,12 +95,13 @@ class FakeBackendServer : public QObject {
 
   signals:
     void requestCountChanged();
+    void urlChanged();
 
   private:
     void onNewConnection();
     QByteArray respond(const QByteArray& path);
 
-    QTcpServer m_server;
+    FakeTlsServer m_server;
     bool m_acceptsTokens;
     QString m_version;
     QString m_restreamPassword;

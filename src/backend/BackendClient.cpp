@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include "BackendClient.h"
+#include "TlsPin.h"
 #include <QDateTime>
 #include <QJsonArray>
 #include <QJsonObject>
@@ -33,6 +34,19 @@ BackendClient::BackendClient(const QString& nodeId, const QUrl& baseUrl, QObject
         base.chop(1);
     m_baseUrl = QUrl(base);
 
+    // HTTPS replies are held to the pinned certificate.
+    TlsPin::guard(&m_nam, [this] { return m_pinnedFingerprint; }, [this] { return m_requiresPin; },
+                  [this](TlsPin::Outcome outcome, const QString& seen) {
+                      const QString trust = outcome == TlsPin::Outcome::Match      ? QStringLiteral("trusted")
+                                            : outcome == TlsPin::Outcome::Unpinned ? QStringLiteral("unknown")
+                                                                                   : QStringLiteral("changed");
+                      if (trust == m_trust && seen == m_serverFingerprint)
+                          return;
+                      m_trust = trust;
+                      m_serverFingerprint = seen;
+                      emit trustChanged();
+                  });
+
     m_expiryTimer.setSingleShot(true);
     connect(&m_expiryTimer, &QTimer::timeout, this, &BackendClient::refreshAccessToken);
     connect(this, &BackendClient::sessionChanged, this, &BackendClient::fetchPermissions);
@@ -53,6 +67,54 @@ BackendClient::BackendClient(const QString& nodeId, const QUrl& baseUrl, QObject
             fetchRestreamCredentials();
         }
     });
+}
+
+void BackendClient::setPinnedFingerprint(const QString& fingerprint) {
+    if (m_pinnedFingerprint == fingerprint)
+        return;
+    m_pinnedFingerprint = fingerprint;
+    emit trustChanged();
+}
+
+bool BackendClient::trustBlocked() const {
+    return m_trust == QLatin1String("unknown") || m_trust == QLatin1String("changed");
+}
+
+QString BackendClient::trustTitle() const {
+    if (m_trust == QLatin1String("unknown"))
+        return tr("Check the server's certificate");
+    if (m_trust == QLatin1String("changed"))
+        return tr("The server's certificate changed");
+    return {};
+}
+
+QString BackendClient::trustText() const {
+    if (m_trust == QLatin1String("unknown"))
+        return unknownServerText();
+    if (m_trust == QLatin1String("changed"))
+        return changedServerText();
+    return {};
+}
+
+QString BackendClient::unknownServerText() {
+    return tr("Compare this fingerprint with the one the server printed when it was installed. "
+              "On the server, \"reeframe-backend fingerprint\" shows it again. Trust the server "
+              "only if they are the same.");
+}
+
+QString BackendClient::changedServerText() {
+    return tr("The server shows another certificate than the one you trusted, so Reeframe "
+              "doesn't connect: someone may be in between. If the certificate was replaced on "
+              "purpose, remove the server in Sites and add it again.");
+}
+
+void BackendClient::trustServer() {
+    if (m_trust != QLatin1String("unknown") || m_serverFingerprint.isEmpty()
+        || !m_pinnedFingerprint.isEmpty())
+        return;
+    setPinnedFingerprint(m_serverFingerprint);
+    emit pinned(m_pinnedFingerprint);
+    checkHealth();
 }
 
 void BackendClient::checkHealth() {

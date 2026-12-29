@@ -90,6 +90,9 @@ class AppDatabase : public QObject {
     QList<NodeRecord> loadNodes(const QString& siteId) const;
     void insertNode(const QString& id, const QString& siteId, const QString& url, qint64 createdAt);
     void deleteNode(const QString& id);
+    // The certificate fingerprint a node is trusted by, or "".
+    QString nodePin(const QString& nodeId) const;
+    void setNodePin(const QString& nodeId, const QString& fingerprint);
 
     QList<MatrixProfileRecord> loadMatrixProfiles() const;
     void insertMatrixProfile(const QString& id, const QString& name, const QString& layout,
