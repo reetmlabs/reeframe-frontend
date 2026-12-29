@@ -4,6 +4,8 @@
 #include "LiveVideoSink.h"
 #include "LiveTiming.h"
 #include "LiveViewLogging.h"
+#include "BackendClient.h"
+#include "LivePackets.h"
 #include "RestreamAuth.h"
 #include <QCoreApplication>
 #include <QElapsedTimer>
@@ -35,15 +37,31 @@ LiveVideoSink::LiveVideoSink(QObject* parent) : IVideoSink(parent) {
             play();
     });
 
+    m_webRtcTimer.setSingleShot(true);
+    m_webRtcTimer.setInterval(LiveTransport::kConnectTimeoutMs);
+    connect(&m_webRtcTimer, &QTimer::timeout, this, [this] {
+        webRtcFailed(QStringLiteral("webrtc: no picture within %1 ms")
+                         .arg(LiveTransport::kConnectTimeoutMs));
+    });
+    connect(&m_whep, &WhepSession::failed, this, &LiveVideoSink::webRtcFailed);
+    connect(&m_whep, &WhepSession::connected, this,
+            [this] { LiveTiming::markUrl(m_lastUrl, QStringLiteral("webrtc connected")); });
+
     connect(&m_decoder, &LiveDecoder::opened, this, [this](bool hardware) {
-        LiveTiming::markUrl(m_lastUrl, hardware ? QStringLiteral("rtsp opened, hardware decode")
-                                                : QStringLiteral("rtsp opened, software decode"));
+        const QString via = m_policy.current() == LiveTransport::Policy::Use::WebRtc
+                                ? QStringLiteral("webrtc") : QStringLiteral("rtsp");
+        LiveTiming::markUrl(m_lastUrl, via + (hardware ? QStringLiteral(" opened, hardware decode")
+                                                       : QStringLiteral(" opened, software decode")));
         setOpened(true);
     });
     connect(&m_decoder, &LiveDecoder::keyframe, this,
             [this] { LiveTiming::markUrl(m_lastUrl, QStringLiteral("keyframe")); });
     connect(&m_decoder, &LiveDecoder::frameReady, this, &LiveVideoSink::showFrame);
     connect(&m_decoder, &LiveDecoder::failed, this, [this](const QString& message) {
+        if (m_policy.current() == LiveTransport::Policy::Use::WebRtc) {
+            webRtcFailed(message);
+            return;
+        }
         LiveTiming::markUrl(m_lastUrl, QStringLiteral("rtsp error: %1").arg(message));
         setOpened(false);
         setShowing(false);
@@ -72,6 +90,7 @@ void LiveVideoSink::showFrame() {
     if (m_videoSink)
         m_videoSink->setVideoFrame(frame);
     setShowing(true);
+    m_webRtcTimer.stop();
     if (m_awaitingFirstFrame) {
         m_awaitingFirstFrame = false;
         LiveTiming::finishUrl(m_lastUrl, QStringLiteral("first frame"));
@@ -85,6 +104,12 @@ void LiveVideoSink::open(const QString& rtspUrl) {
     m_failures = 0;
     m_awaitingFirstFrame = true;
     m_lastFrameMs = monotonicMs();
+    // Each open tries WebRTC again, as the stream's site says.
+    BackendClient* client = RestreamAuth::clientFor(rtspUrl);
+    m_policy.start(client ? client->liveVideo() : LiveTransport::Mode::Rtsp, client != nullptr);
+    m_webRtcNotOffered = false;
+    m_isOpen = true;
+    emit transportChanged();
     setWatched(true);
     play();
 }
@@ -96,9 +121,61 @@ void LiveVideoSink::play() {
     m_reconnectTimer.stop();
     setOpened(false);
     setShowing(false);
+    if (m_policy.current() == LiveTransport::Policy::Use::WebRtc) {
+        playWebRtc();
+        return;
+    }
     LiveTiming::markUrl(m_lastUrl, QStringLiteral("rtsp open"));
     const RestreamAuth::Login login = RestreamAuth::loginFor(m_lastUrl);
     m_decoder.start(QUrl(m_lastUrl), login.username, login.password, login.fingerprint);
+}
+
+void LiveVideoSink::playWebRtc() {
+    LiveTiming::markUrl(m_lastUrl, QStringLiteral("webrtc offer"));
+    auto packets = std::make_shared<LivePackets>();
+    m_decoder.start(packets);
+    m_webRtcTimer.start();
+    m_whep.start(RestreamAuth::clientFor(m_lastUrl), WhepSession::pathFor(m_lastUrl), packets);
+}
+
+// WebRTC failed or brought no picture in time: the restream takes over for
+// the rest of this open, unless the site wants WebRTC only.
+void LiveVideoSink::webRtcFailed(const QString& message, bool notOffered) {
+    if (m_policy.current() != LiveTransport::Policy::Use::WebRtc || m_lastUrl.isEmpty())
+        return;
+    m_webRtcNotOffered = notOffered;
+    LiveTiming::markUrl(m_lastUrl, QStringLiteral("webrtc error: %1").arg(message));
+    stopStream();
+    setOpened(false);
+    setShowing(false);
+    if (m_policy.webRtcFailed() == LiveTransport::Policy::Use::Rtsp) {
+        emit transportChanged();
+        play();
+        return;
+    }
+    emit streamError(message);
+    reportStall(message);
+    retryLater();
+}
+
+void LiveVideoSink::stopStream() {
+    m_webRtcTimer.stop();
+    m_decoder.stop();
+    m_whep.stop();
+}
+
+QString LiveVideoSink::transport() const {
+    if (!m_isOpen)
+        return {};
+    return m_policy.current() == LiveTransport::Policy::Use::WebRtc ? QStringLiteral("webrtc")
+                                                                    : QStringLiteral("rtsp");
+}
+
+QString LiveVideoSink::transportNote() const {
+    if (!m_isOpen || !m_policy.fellBack())
+        return {};
+    return m_webRtcNotOffered ? tr("This site doesn't offer WebRTC yet, so this camera plays over RTSP")
+                              : tr("WebRTC didn't connect, so this camera plays over RTSP");
 }
 
 void LiveVideoSink::close() {
@@ -106,7 +183,11 @@ void LiveVideoSink::close() {
     m_reconnectTimer.stop();
     m_lastUrl.clear();
     m_awaitingFirstFrame = false;
-    m_decoder.stop();
+    stopStream();
+    if (m_isOpen) {
+        m_isOpen = false;
+        emit transportChanged();
+    }
     setOpened(false);
     setShowing(false);
     // The next camera on this tile must not start from this one's picture.

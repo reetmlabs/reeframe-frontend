@@ -4,13 +4,18 @@
 #pragma once
 #include "IVideoSink.h"
 #include "LiveDecoder.h"
+#include "LiveTransport.h"
+#include "WhepSession.h"
 #include <QPointer>
 #include <QTimer>
 #include <QVideoSink>
 #include <QtQml/qqml.h>
 
-// Shows a live restream in a VideoOutput: decodes it with LiveDecoder,
-// retries a failed open, and reports a stream that stops delivering frames.
+// Shows a live stream in a VideoOutput: decodes it with LiveDecoder, retries
+// a failed open, and reports a stream that stops delivering frames. Given a
+// restream URL, it plays the camera over WebRTC (WHEP, through the stream's
+// site) or the restream itself, as that site's "Live video" setting says;
+// see LiveTransport for when WebRTC gives way to the restream.
 class LiveVideoSink : public IVideoSink {
     Q_OBJECT
     QML_ELEMENT
@@ -18,6 +23,10 @@ class LiveVideoSink : public IVideoSink {
     // stalled() fires.
     Q_PROPERTY(int stallTimeoutMs READ stallTimeoutMs WRITE setStallTimeoutMs NOTIFY
                    stallTimeoutMsChanged)
+    // "webrtc" or "rtsp": what the stream plays over now; empty when closed.
+    Q_PROPERTY(QString transport READ transport NOTIFY transportChanged)
+    // Set when WebRTC didn't connect and the restream plays instead.
+    Q_PROPERTY(QString transportNote READ transportNote NOTIFY transportChanged)
 
   public:
     explicit LiveVideoSink(QObject* parent = nullptr);
@@ -30,6 +39,9 @@ class LiveVideoSink : public IVideoSink {
     // The frame on screen, for a snapshot; invalid before the first frame.
     QVideoFrame lastFrame() const { return m_videoSink ? m_videoSink->videoFrame() : QVideoFrame{}; }
     Q_INVOKABLE void setVideoOutput(QObject* videoSink) override;
+
+    QString transport() const;
+    QString transportNote() const;
 
     int stallTimeoutMs() const { return m_stallTimeoutMs; }
     void setStallTimeoutMs(int ms);
@@ -48,9 +60,13 @@ class LiveVideoSink : public IVideoSink {
 
   signals:
     void stallTimeoutMsChanged();
+    void transportChanged();
 
   private:
     void play();
+    void playWebRtc();
+    void webRtcFailed(const QString& message, bool notOffered = false);
+    void stopStream();
     void showFrame();
     void checkForStall(qint64 nowMs);
     void retryLater();
@@ -61,6 +77,13 @@ class LiveVideoSink : public IVideoSink {
     static QTimer* stallWatchdog();
 
     LiveDecoder m_decoder;
+    WhepSession m_whep;
+    LiveTransport::Policy m_policy;
+    QTimer m_webRtcTimer;
+    bool m_isOpen = false;
+    // The site said it has no WebRTC for the stream, rather than WebRTC
+    // failing to connect.
+    bool m_webRtcNotOffered = false;
     QTimer m_reconnectTimer;
     QString m_lastUrl;
     QPointer<QVideoSink> m_videoSink;
