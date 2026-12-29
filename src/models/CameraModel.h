@@ -189,7 +189,7 @@ class CameraModel : public QAbstractListModel {
     // The client m_statusConnection targets. A Coordinator site can re-emit
     // activeSiteChanged for the same client while it settles; rebuilding the
     // connection on every one of those risks dropping a status change mid-teardown.
-    BackendClient* m_statusConnectedClient = nullptr;
+    QPointer<BackendClient> m_statusConnectedClient;
     // Whether the active client is currently in Status::Error, so the next
     // Online transition can tell a real recovery apart from a redundant one.
     bool m_wasDown = false;
