@@ -26,6 +26,7 @@ void TestFactory::bindRestreamUrl(const QString& restreamUrl, QObject* client) {
     RestreamAuth::bind(restreamUrl, qobject_cast<BackendClient*>(client));
 }
 
-QString TestFactory::authenticatedRestreamUrl(const QString& restreamUrl) {
-    return RestreamAuth::authenticated(restreamUrl).toString();
+QString TestFactory::restreamLoginFor(const QString& restreamUrl) {
+    const RestreamAuth::Login login = RestreamAuth::loginFor(restreamUrl);
+    return login.isEmpty() ? QString() : login.username + ":" + login.password;
 }

@@ -32,14 +32,12 @@ void RestreamAuth::bind(const QString& restreamUrl, BackendClient* client) {
     clientsByServer().insert(serverKey(url), client);
 }
 
-QUrl RestreamAuth::authenticated(const QString& restreamUrl) {
-    QUrl url(restreamUrl);
-    if (!isRtsp(url) || !url.userInfo().isEmpty())
-        return url;
+RestreamAuth::Login RestreamAuth::loginFor(const QString& restreamUrl) {
+    const QUrl url(restreamUrl);
+    if (!isRtsp(url))
+        return {};
     const BackendClient* client = clientsByServer().value(serverKey(url));
     if (!client || !client->hasRestreamCredentials())
-        return url;
-    url.setUserName(client->restreamUsername());
-    url.setPassword(client->restreamPassword());
-    return url;
+        return {};
+    return {client->restreamUsername(), client->restreamPassword()};
 }

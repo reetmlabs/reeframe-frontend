@@ -39,6 +39,24 @@ class TestLiveDecoder : public QObject {
         QVERIFY(!hasOption(QUrl::fromLocalFile("/tmp/x.ts"), "rtsp_transport", "tcp"));
     }
 
+    void theLoginGoesOnlyIntoTheAddressFfmpegOpens() {
+        const QUrl url("rtsp://10.0.0.5:8554/cam_1/sub");
+        // FFmpeg splits the login at its first colon, so one in the
+        // password is fine; "@" is encoded.
+        QCOMPARE(LiveDecoder::openAddress(url, "restream", "s3:c@ret"),
+                 QByteArray("rtsp://restream:s3:c%40ret@10.0.0.5:8554/cam_1/sub"));
+        QCOMPARE(url.userInfo(), QString());
+        QCOMPARE(LiveDecoder::openAddress(url, {}, {}), url.toEncoded());
+        // A URL with its own login keeps it.
+        QCOMPARE(LiveDecoder::openAddress(QUrl("rtsp://me:pw@h/x"), "restream", "s"),
+                 QByteArray("rtsp://me:pw@h/x"));
+    }
+
+    void rtspsOpensLikeRtsp() {
+        QVERIFY(hasOption(QUrl("rtsps://10.0.0.5:8322/cam_1/sub"), "allowed_media_types", "video"));
+        QVERIFY(hasOption(QUrl("rtsps://10.0.0.5:8322/cam_1/sub"), "timeout", "10000000"));
+    }
+
     void decodedFormatsMapToQtsOwn() {
         QCOMPARE(LiveDecoder::pixelFormatFor(AV_PIX_FMT_YUV420P), QVideoFrameFormat::Format_YUV420P);
         QCOMPARE(LiveDecoder::pixelFormatFor(AV_PIX_FMT_YUVJ420P), QVideoFrameFormat::Format_YUV420P);

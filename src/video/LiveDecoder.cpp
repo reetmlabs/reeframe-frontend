@@ -95,7 +95,7 @@ struct Decoding {
 };
 
 // The worker: opens url, then decodes until stopped or the stream fails.
-void decode(LiveDecoderRun* run, const QUrl& url) {
+void decode(LiveDecoderRun* run, const QUrl& url, QByteArray address) {
     Decoding d;
     d.format = avformat_alloc_context();
     d.format->interrupt_callback = {&interrupted, run};
@@ -104,8 +104,10 @@ void decode(LiveDecoderRun* run, const QUrl& url) {
     AVDictionary* options = nullptr;
     for (const auto& [key, value] : LiveDecoder::openOptions(url))
         av_dict_set(&options, key.constData(), value.constData(), 0);
-    int err = avformat_open_input(&d.format, url.toEncoded().constData(), nullptr, &options);
+    int err = avformat_open_input(&d.format, address.constData(), nullptr, &options);
     av_dict_free(&options);
+    // The login has done its job; this copy of it goes.
+    address.fill('\0');
     if (err < 0) {
         if (!run->stop)
             emit run->failed(QStringLiteral("open: %1").arg(errorText(err)));
@@ -205,7 +207,7 @@ LiveDecoder::~LiveDecoder() {
     stop();
 }
 
-void LiveDecoder::start(const QUrl& url) {
+void LiveDecoder::start(const QUrl& url, const QString& username, const QString& password) {
     stop();
     auto run = std::make_shared<LiveDecoderRun>();
     m_run = run;
@@ -234,8 +236,8 @@ void LiveDecoder::start(const QUrl& url) {
         std::lock_guard lock(workers().mutex);
         workers().runs.insert(run);
     }
-    std::thread([run, url] {
-        decode(run.get(), url);
+    std::thread([run, url, address = openAddress(url, username, password)]() mutable {
+        decode(run.get(), url, std::move(address));
         std::lock_guard lock(workers().mutex);
         workers().runs.erase(run);
         workers().idle.notify_all();
@@ -254,13 +256,23 @@ QVideoFrame LiveDecoder::takeFrame() {
     return m_run ? m_run->take() : QVideoFrame{};
 }
 
+QByteArray LiveDecoder::openAddress(const QUrl& url, const QString& username,
+                                    const QString& password) {
+    if (username.isEmpty() || !url.userInfo().isEmpty())
+        return url.toEncoded();
+    QUrl withLogin(url);
+    withLogin.setUserName(username);
+    withLogin.setPassword(password);
+    return withLogin.toEncoded();
+}
+
 QList<std::pair<QByteArray, QByteArray>> LiveDecoder::openOptions(const QUrl& url) {
     QList<std::pair<QByteArray, QByteArray>> options{
         {"fflags", "nobuffer"},
         // Only used when the stream doesn't name its codec.
         {"analyzeduration", "100000"},
     };
-    if (url.scheme() == QLatin1String("rtsp")) {
+    if (url.scheme() == QLatin1String("rtsp") || url.scheme() == QLatin1String("rtsps")) {
         options.append(std::pair<QByteArray, QByteArray>("rtsp_transport", "tcp"));
         // Audio isn't played, so it isn't set up either.
         options.append(std::pair<QByteArray, QByteArray>("allowed_media_types", "video"));

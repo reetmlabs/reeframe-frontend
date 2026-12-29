@@ -90,14 +90,15 @@ void LiveVideoSink::open(const QString& rtspUrl) {
 }
 
 // Internal retries of the same URL go through here so they don't reset the
-// stall clock that open() starts. The restream login is added here only, so
-// m_lastUrl, which is logged, never holds it.
+// stall clock that open() starts. The restream login goes to the decoder
+// next to the URL, so no URL, logged or not, holds it.
 void LiveVideoSink::play() {
     m_reconnectTimer.stop();
     setOpened(false);
     setShowing(false);
     LiveTiming::markUrl(m_lastUrl, QStringLiteral("rtsp open"));
-    m_decoder.start(RestreamAuth::authenticated(m_lastUrl));
+    const RestreamAuth::Login login = RestreamAuth::loginFor(m_lastUrl);
+    m_decoder.start(QUrl(m_lastUrl), login.username, login.password);
 }
 
 void LiveVideoSink::close() {

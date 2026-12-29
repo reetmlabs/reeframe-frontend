@@ -15,8 +15,13 @@ namespace RestreamAuth {
 // Records that restreamUrl's server belongs to client. Empty URLs are ignored.
 void bind(const QString& restreamUrl, BackendClient* client);
 
-// restreamUrl with the bound client's restream login as its user info, or
-// restreamUrl unchanged when no login is known or it already has user info.
-QUrl authenticated(const QString& restreamUrl);
+// The restream login for restreamUrl's server, or none. It goes to the
+// decoder next to the URL, never into it.
+struct Login {
+    QString username;
+    QString password;
+    bool isEmpty() const { return username.isEmpty(); }
+};
+Login loginFor(const QString& restreamUrl);
 
 } // namespace RestreamAuth

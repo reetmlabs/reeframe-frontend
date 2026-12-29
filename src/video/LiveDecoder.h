@@ -28,8 +28,10 @@ class LiveDecoder : public QObject {
     explicit LiveDecoder(QObject* parent = nullptr);
     ~LiveDecoder() override;
 
-    // Stops any stream already running and opens url.
-    void start(const QUrl& url);
+    // Stops any stream already running and opens url, signing in with
+    // username and password when given. The login is added only to the
+    // address handed to FFmpeg, and that copy is wiped once it is open.
+    void start(const QUrl& url, const QString& username = {}, const QString& password = {});
     void stop();
     bool running() const { return m_run != nullptr; }
 
@@ -37,6 +39,8 @@ class LiveDecoder : public QObject {
     // dropped, so a busy UI thread never falls behind.
     QVideoFrame takeFrame();
 
+    // The address FFmpeg opens: url with the login as its user info.
+    static QByteArray openAddress(const QUrl& url, const QString& username, const QString& password);
     // FFmpeg options start() opens url with.
     static QList<std::pair<QByteArray, QByteArray>> openOptions(const QUrl& url);
     // The Qt pixel format of an FFmpeg one (AVPixelFormat), or
