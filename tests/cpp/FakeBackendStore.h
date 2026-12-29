@@ -49,6 +49,10 @@ class FakeBackendStore {
     // Edition at /system/license. A Coordinator scenario on "pro" lifts its
     // Community site limit.
     void setEdition(const QString& edition) { m_license["edition"] = edition; }
+    // A fresh install: no user yet, and POST /auth/setup needs token as its
+    // setup_token (401 without one, 403 with another). Setup creates the
+    // user it names and uses the token up.
+    void setFreshInstall(const QString& token) { m_setupToken = token; }
     // Puts prefix before every camera name, to tell sites apart.
     void setCameraPrefix(const QString& prefix);
     // The site's recordings.timezone setting at /system/settings.
@@ -112,6 +116,7 @@ class FakeBackendStore {
                               const QString& startKey, const QString& endKey);
 
     QString m_baseUrl;
+    QString m_setupToken;
     QString m_username;
     QString m_password;
     QString m_role = QStringLiteral("admin");

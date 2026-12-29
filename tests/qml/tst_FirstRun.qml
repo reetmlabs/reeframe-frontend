@@ -63,8 +63,31 @@ TestCase {
         verify(!findChild(app, "loginView").visible)
         FirstRun.signIn("admin", "wrong")
         tryVerify(() => FirstRun.errorText.length > 0, 5000)
+        verify(!FirstRun.needsSetupToken, "a server with users needs no token")
         FirstRun.signIn("admin", "e2e-password")
         tryCompare(FirstRun, "step", 2, 5000)
+    }
+
+    function test_3b_aFreshServerAsksForItsSetupToken() {
+        // Back to Account on a server that was just installed.
+        const site = SiteManager.activeSiteId
+        SiteManager.clientForSite(site).logout()
+        tryVerify(() => !SiteManager.clientForSite(site).hasSession, 5000)
+        FirstRun.back()
+        compare(FirstRun.step, 1)
+        ScenarioBackend.setFreshInstall("setup-7f3a")
+        const tokenField = findChild(app, "firstRunSetupToken")
+        verify(!tokenField.visible)
+        FirstRun.signIn("admin", "e2e-password")
+        tryCompare(FirstRun, "needsSetupToken", true, 5000)
+        verify(tokenField.visible)
+        FirstRun.signIn("admin", "e2e-password", "wrong")
+        tryVerify(() => FirstRun.errorText.indexOf("setup token") >= 0, 5000)
+        compare(FirstRun.step, 1)
+        // The same user as before, so the shared server stays as it was.
+        FirstRun.signIn("admin", "e2e-password", "setup-7f3a")
+        tryCompare(FirstRun, "step", 2, 5000)
+        verify(!FirstRun.needsSetupToken)
     }
 
     function test_4_addingAFoundCamera() {

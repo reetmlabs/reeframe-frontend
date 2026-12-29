@@ -67,6 +67,8 @@ void FakeBackendServer::setTls(int tls) {
     if (m_server.tls == tls)
         return;
     m_server.tls = tls;
+    if (m_store)
+        m_store->setBaseUrl(url());
     emit urlChanged();
 }
 

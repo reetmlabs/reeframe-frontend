@@ -245,28 +245,52 @@ void BackendClient::restoreSession(const QString& username, const QString& acces
     emit sessionChanged();
 }
 
-void BackendClient::signIn(const QString& username, const QString& password) {
+QString BackendClient::setupTokenText() {
+    return tr("This server is new. It creates its first user only with the setup token it printed "
+              "when it was installed, and keeps in a file in its data folder until it is used.");
+}
+
+void BackendClient::signIn(const QString& username, const QString& password,
+                           const QString& setupToken) {
     QJsonObject body;
     body["username"] = username;
     body["password"] = password;
-    const QJsonDocument doc(body);
+    const QJsonDocument loginDoc(body);
+    const QString token = setupToken.trimmed();
+    if (!token.isEmpty())
+        body["setup_token"] = token;
 
-    post("/auth/setup", doc, this, [this, doc](QRestReply& reply) {
+    post("/auth/setup", QJsonDocument(body), this, [this, loginDoc, token](QRestReply& reply) {
         if (reply.isSuccess()) {
+            if (std::exchange(m_setupTokenNeeded, false))
+                emit setupTokenNeededChanged();
             applySessionFromAuthResponse(reply);
             return;
         }
-        if (reply.httpStatus() != 409) {
+        const int status = reply.httpStatus();
+        // No answer at all: nothing to learn about setup.
+        if (status == 0 || status >= 500) {
             emit signInFailed(failureMessage(reply));
             return;
         }
-        // Setup already completed on this node, so fall back to a normal
-        // login with the same credentials the user just typed.
-        post("/auth/login", doc, this, [this](QRestReply& loginReply) {
-            if (loginReply.isSuccess())
+        if (status != 409 && !token.isEmpty()) {
+            emit signInFailed(tr("The server didn't accept the setup token: %1").arg(failureMessage(reply)));
+            return;
+        }
+        // Set up already (409), or setup was refused for want of a token,
+        // which a server that has its users may answer too: sign in with
+        // what the user typed.
+        const bool tokenMayBeNeeded = status != 409;
+        post("/auth/login", loginDoc, this, [this, tokenMayBeNeeded](QRestReply& loginReply) {
+            if (loginReply.isSuccess()) {
                 applySessionFromAuthResponse(loginReply);
-            else
-                emit signInFailed(failureMessage(loginReply));
+                return;
+            }
+            if (tokenMayBeNeeded && !m_setupTokenNeeded) {
+                m_setupTokenNeeded = true;
+                emit setupTokenNeededChanged();
+            }
+            emit signInFailed(failureMessage(loginReply));
         });
     });
 }

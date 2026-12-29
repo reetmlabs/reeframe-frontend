@@ -180,6 +180,7 @@ void FirstRunViewModel::connectServer() {
             if (m_step == 1 && c->hasSession())
                 setStep(2);
         });
+        connect(c, &BackendClient::setupTokenNeededChanged, this, &FirstRunViewModel::changed);
         connect(c, &BackendClient::signInFailed, this, [this](const QString& message) {
             if (m_step != 1)
                 return;
@@ -249,7 +250,12 @@ void FirstRunViewModel::skip() {
     finish();
 }
 
-void FirstRunViewModel::signIn(const QString& username, const QString& password) {
+bool FirstRunViewModel::needsSetupToken() const { return client() && client()->setupTokenNeeded(); }
+
+QString FirstRunViewModel::setupTokenText() const { return BackendClient::setupTokenText(); }
+
+void FirstRunViewModel::signIn(const QString& username, const QString& password,
+                               const QString& setupToken) {
     BackendClient* c = client();
     if (!c)
         return;
@@ -262,7 +268,7 @@ void FirstRunViewModel::signIn(const QString& username, const QString& password)
     m_error.clear();
     emit changed();
     // On a new server this creates the admin account first.
-    c->signIn(username.trimmed(), password);
+    c->signIn(username.trimmed(), password, setupToken);
 }
 
 void FirstRunViewModel::buildLayout() {

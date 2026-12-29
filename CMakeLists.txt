@@ -759,6 +759,8 @@ reeframe_add_unit_test(tst_ExportJobs)
 reeframe_add_unit_test(tst_SecretStore)
 reeframe_add_unit_test(tst_TlsPin
     tests/cpp/FakeBackendServer.cpp tests/cpp/FakeBackendStore.cpp)
+reeframe_add_unit_test(tst_SetupToken
+    tests/cpp/FakeBackendServer.cpp tests/cpp/FakeBackendStore.cpp)
 reeframe_add_unit_test(tst_MatrixWindows)
 reeframe_add_unit_test(tst_MatrixViewModel)
 reeframe_add_unit_test(tst_PipelineListViewModel

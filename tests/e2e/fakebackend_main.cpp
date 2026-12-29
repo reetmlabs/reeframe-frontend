@@ -24,6 +24,8 @@ int main(int argc, char* argv[]) {
     parser.addOption({"timezone", "The site's recordings.timezone setting.", "zone"});
     parser.addOption({"system-timezone", "The site's time zone at /system/health.", "zone"});
     parser.addOption({"available-bytes", "Free bytes of the recording storage.", "bytes"});
+    parser.addOption({"tls", "Serve HTTPS with test certificate 1, or 2 for a changed one.", "n"});
+    parser.addOption({"setup-token", "Start as a fresh install that needs this setup token.", "token"});
     parser.process(app);
     if (!parser.isSet("scenario"))
         parser.showHelp(1);
@@ -41,6 +43,10 @@ int main(int argc, char* argv[]) {
         server.setSystemTimezone(parser.value("system-timezone"));
     if (parser.isSet("available-bytes"))
         server.setAvailableBytes(parser.value("available-bytes").toLongLong());
+    if (parser.isSet("tls"))
+        server.setTls(parser.value("tls").toInt());
+    if (parser.isSet("setup-token"))
+        server.setFreshInstall(parser.value("setup-token"));
     QTextStream(stdout) << server.url() << Qt::endl;
     return app.exec();
 }

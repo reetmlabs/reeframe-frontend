@@ -24,7 +24,7 @@ Item {
             return
         root.signingIn = true
         root.errorMessage = ""
-        root.client.signIn(usernameField.text, passwordField.text)
+        root.client.signIn(usernameField.text, passwordField.text, setupTokenField.text)
     }
 
     onClientChanged: {
@@ -32,6 +32,7 @@ Item {
         root.errorMessage = ""
         usernameField.text = ""
         passwordField.text = ""
+        setupTokenField.text = ""
     }
 
     Connections {
@@ -104,6 +105,34 @@ Item {
             background: Rectangle {
                 color: Theme.surfaceCard
                 border.color: passwordField.activeFocus ? Theme.accent : Theme.border
+                radius: Theme.radiusS
+                Behavior on border.color { ColorAnimation { duration: Theme.durationFast } }
+            }
+            onAccepted: root.attemptSignIn()
+        }
+
+        // Only a new server asks for it, to create its first user.
+        Text {
+            visible: root.client !== null && root.client.setupTokenNeeded
+            text: root.client ? root.client.setupTokenText : ""
+            color: Theme.textSecondary
+            font.pixelSize: Theme.fontXs
+            width: parent.width
+            wrapMode: Text.WordWrap
+        }
+
+        TextField {
+            id: setupTokenField
+            objectName: "loginSetupTokenField"
+            visible: root.client !== null && root.client.setupTokenNeeded
+            Accessible.name: qsTr("Setup token")
+            width: parent.width; height: 36
+            placeholderText: qsTr("Setup token")
+            color: Theme.textPrimary; placeholderTextColor: Theme.textDisabled
+            font.pixelSize: Theme.fontS; leftPadding: Theme.spaceM; selectionColor: Theme.accent
+            background: Rectangle {
+                color: Theme.surfaceCard
+                border.color: setupTokenField.activeFocus ? Theme.accent : Theme.border
                 radius: Theme.radiusS
                 Behavior on border.color { ColorAnimation { duration: Theme.durationFast } }
             }

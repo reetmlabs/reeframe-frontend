@@ -44,6 +44,9 @@ class FirstRunViewModel : public QObject {
     // yet, else "". trustServer() trusts it and goes on.
     Q_PROPERTY(QString fingerprint READ fingerprint NOTIFY changed)
     Q_PROPERTY(QString fingerprintText READ fingerprintText CONSTANT)
+    // The server asked for its setup token to create the first user.
+    Q_PROPERTY(bool needsSetupToken READ needsSetupToken NOTIFY changed)
+    Q_PROPERTY(QString setupTokenText READ setupTokenText CONSTANT)
 
   public:
     static FirstRunViewModel* create(QQmlEngine*, QJSEngine*) { return QmlInstance<FirstRunViewModel>::get(); }
@@ -70,6 +73,8 @@ class FirstRunViewModel : public QObject {
     QString doneText() const;
     QString fingerprint() const;
     QString fingerprintText() const;
+    bool needsSetupToken() const;
+    QString setupTokenText() const;
 
     // Starts again from Connect while there is no site.
     Q_INVOKABLE void start();
@@ -77,7 +82,8 @@ class FirstRunViewModel : public QObject {
     Q_INVOKABLE void next();
     Q_INVOKABLE void back();
     Q_INVOKABLE void skip();
-    Q_INVOKABLE void signIn(const QString& username, const QString& password);
+    Q_INVOKABLE void signIn(const QString& username, const QString& password,
+                            const QString& setupToken = {});
     Q_INVOKABLE void trustServer();
 
   signals:

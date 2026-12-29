@@ -198,8 +198,25 @@ FakeBackendStore::Response FakeBackendStore::handle(const QByteArray& method,
 
 FakeBackendStore::Response FakeBackendStore::handleAuth(const QString& path,
                                                         const QJsonObject& body) {
-    if (path == "/auth/setup")
-        return json(409, QJsonObject{{"error", "a user already exists"}});
+    if (path == "/auth/setup") {
+        if (m_setupToken.isEmpty())
+            return json(409, QJsonObject{{"error", "a user already exists"}});
+        if (body["setup_token"].toString().isEmpty())
+            return json(401, QJsonObject{{"error", "setup token required"}});
+        if (body["setup_token"].toString() != m_setupToken)
+            return json(403, QJsonObject{{"error", "invalid setup token"}});
+        m_setupToken.clear();
+        m_username = body["username"].toString();
+        m_password = body["password"].toString();
+        m_role = QStringLiteral("admin");
+        logAudit("auth.setup", "Created the first user", "success");
+        return json(200, QJsonObject{{"access_token", issueToken()},
+                                     {"refresh_token", "refresh-" + QString::number(m_issuedTokens)},
+                                     {"user", QJsonObject{{"username", m_username}, {"role", m_role}}}});
+    }
+    // Nobody can sign in before setup.
+    if (path == "/auth/login" && !m_setupToken.isEmpty())
+        return json(401, QJsonObject{{"error", "invalid username or password"}});
     if (path == "/auth/login" && (body["username"].toString() != m_username ||
                                   body["password"].toString() != m_password))
         return json(401, QJsonObject{{"error", "invalid username or password"}});

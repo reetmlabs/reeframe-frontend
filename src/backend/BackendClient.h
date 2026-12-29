@@ -43,6 +43,10 @@ class BackendClient : public QObject {
     // True while trust is "unknown" or "changed": the user has to look
     // before anything else works. The title and text say why.
     Q_PROPERTY(bool trustBlocked READ trustBlocked NOTIFY trustChanged)
+    // A new server refused to create its first user without the setup
+    // token it printed when it was installed: sign in again with it.
+    Q_PROPERTY(bool setupTokenNeeded READ setupTokenNeeded NOTIFY setupTokenNeededChanged)
+    Q_PROPERTY(QString setupTokenText READ setupTokenText CONSTANT)
     Q_PROPERTY(QString trustTitle READ trustTitle NOTIFY trustChanged)
     Q_PROPERTY(QString trustText READ trustText NOTIFY trustChanged)
   public:
@@ -141,7 +145,12 @@ class BackendClient : public QObject {
     // Signs in against this node. Tries POST /auth/setup first (only
     // succeeds if no user exists yet); on a 409, falls back to POST
     // /auth/login with the same credentials.
-    Q_INVOKABLE void signIn(const QString& username, const QString& password);
+    // On a new server this creates the first user, with setupToken when
+    // given; otherwise it signs in.
+    Q_INVOKABLE void signIn(const QString& username, const QString& password,
+                            const QString& setupToken = {});
+    bool setupTokenNeeded() const { return m_setupTokenNeeded; }
+    static QString setupTokenText();
 
     // Wires this client to fetch its session from a Coordinator instead of
     // this node's own /auth/login|refresh. Set only for a Coordinator site.
@@ -171,6 +180,7 @@ class BackendClient : public QObject {
     void versionChanged();
     void sessionChanged();
     void signInFailed(const QString& message);
+    void setupTokenNeededChanged();
     void refreshFailed(const QString& message);
     void tokenRejectedChanged();
     void restreamCredentialsChanged();
@@ -235,6 +245,7 @@ class BackendClient : public QObject {
     QString m_serverFingerprint;
     QString m_pinnedFingerprint;
     bool m_requiresPin = true;
+    bool m_setupTokenNeeded = false;
     QString m_restreamUsername;
     QString m_restreamPassword;
     // Whether the backend has answered the credentials request since the

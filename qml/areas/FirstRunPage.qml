@@ -233,8 +233,25 @@ Rectangle {
                     width: parent.width
                     label: qsTr("Password")
                     secret: true
-                    errorText: FirstRun.errorText
-                    onAccepted: FirstRun.signIn(accountName.text, accountPassword.text)
+                    errorText: FirstRun.needsSetupToken ? "" : FirstRun.errorText
+                    onAccepted: FirstRun.signIn(accountName.text, accountPassword.text, setupToken.text)
+                }
+                Text {
+                    visible: FirstRun.needsSetupToken
+                    width: parent.width
+                    text: FirstRun.setupTokenText
+                    wrapMode: Text.Wrap
+                    font.pixelSize: Theme.fontXs
+                    color: Theme.textSecondary
+                }
+                UiTextField {
+                    id: setupToken
+                    objectName: "firstRunSetupToken"
+                    visible: FirstRun.needsSetupToken
+                    width: parent.width
+                    label: qsTr("Setup token")
+                    errorText: FirstRun.needsSetupToken ? FirstRun.errorText : ""
+                    onAccepted: FirstRun.signIn(accountName.text, accountPassword.text, setupToken.text)
                 }
             }
 
@@ -287,7 +304,7 @@ Rectangle {
                     iconName: "arrow-right"
                     text: FirstRun.continueText
                     enabled: FirstRun.canContinue
-                    onClicked: FirstRun.step === 1 ? FirstRun.signIn(accountName.text, accountPassword.text) : FirstRun.next()
+                    onClicked: FirstRun.step === 1 ? FirstRun.signIn(accountName.text, accountPassword.text, setupToken.text) : FirstRun.next()
                 }
             }
         }
