@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Live video over WebRTC. Tiles ask the site for the camera's video over
+  WebRTC (WHEP, through the site's own connection and sign-in) and decode it
+  as before, on the GPU when VA-API is available. Each site has a Live video
+  setting in Sites: WebRTC (the default) plays over RTSP/RTSPS when WebRTC
+  doesn't connect within 3 seconds, with a small RTSP note on the tile, and
+  tries WebRTC again the next time; WebRTC only never falls back; RTSP/RTSPS
+  never tries WebRTC. Recordings play as before.
+
+### Fixed
+
+- Screen readers now hear the choice of a labelled drop-down, and the names
+  of its options.
+
 ## v0.4.0
 
 A new interface, and secure connections to sites.
