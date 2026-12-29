@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include "SiteManager.h"
+#include "SecretStore.h"
 #include "AppDatabase.h"
 #include "CoordinatorClient.h"
 #include "CoordinatorManager.h"
@@ -262,8 +263,8 @@ void SiteManager::removeSite(const QString& siteId) {
         delete m_clients.take(node.id);
         // The site's sign-in goes with it.
         if (m_sites.at(i).coordinatorUrl.isEmpty()) {
-            for (const char* key : {".username", ".access_token", ".refresh_token"})
-                m_db->setPreference("auth." + node.id + key, {});
+            m_db->setPreference("auth." + node.id + ".username", {});
+            m_db->secrets()->removePrefix("auth." + node.id + ".");
         }
     }
     m_db->deleteSite(siteId);
@@ -359,16 +360,30 @@ BackendClient* SiteManager::createClient(const QString& nodeId, const QString& u
         // Each node manages its own user database (see BackendClient::signIn's
         // per-node setup/login), so a session is persisted and restored per
         // node, not per site.
-        const QString accessToken = m_db->preference("auth." + nodeId + ".access_token");
+        // The tokens are kept in the secret store; ones an earlier version
+        // kept as preferences move there.
+        SecretStore* secrets = m_db->secrets();
+        const QString accessKey = "auth." + nodeId + ".access_token";
+        const QString refreshKey = "auth." + nodeId + ".refresh_token";
+        for (const QString& key : {accessKey, refreshKey}) {
+            const QString old = m_db->preference(key);
+            if (old.isEmpty())
+                continue;
+            if (secrets->value(key).isEmpty())
+                secrets->setValue(key, old);
+            m_db->setPreference(key, {});
+        }
+        const QString accessToken = secrets->value(accessKey);
         if (!accessToken.isEmpty()) {
             client->restoreSession(m_db->preference("auth." + nodeId + ".username"), accessToken,
-                                   m_db->preference("auth." + nodeId + ".refresh_token"));
+                                   secrets->value(refreshKey));
         }
-        connect(client, &BackendClient::sessionChanged, this, [this, nodeId, client] {
-            m_db->setPreference("auth." + nodeId + ".username", client->username());
-            m_db->setPreference("auth." + nodeId + ".access_token", client->accessToken());
-            m_db->setPreference("auth." + nodeId + ".refresh_token", client->refreshToken());
-        });
+        connect(client, &BackendClient::sessionChanged, this,
+                [this, nodeId, client, accessKey, refreshKey] {
+                    m_db->setPreference("auth." + nodeId + ".username", client->username());
+                    m_db->secrets()->setValue(accessKey, client->accessToken());
+                    m_db->secrets()->setValue(refreshKey, client->refreshToken());
+                });
     } else {
         // Coordinator mode: this site's session is a Coordinator-issued, site-scoped
         // token, never this BE's own local login. nodeId is the be_id

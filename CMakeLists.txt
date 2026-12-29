@@ -48,6 +48,7 @@ find_package(Qt6 6.8 REQUIRED COMPONENTS
 qt_standard_project_setup(REQUIRES 6.8)
 
 include(cmake/QtFFmpeg.cmake)
+include(cmake/QtKeychain.cmake)
 
 # With REEFRAME_BUNDLE_QT, `cmake --install` also copies the Qt libraries,
 # plugins and QML modules the app uses next to it (see packaging/deb).
@@ -269,6 +270,8 @@ qt_add_qml_module(reeframe-fe-core
         src/backend/CoordinatorClient.cpp
         src/database/AppDatabase.h
         src/database/AppDatabase.cpp
+        src/database/SecretStore.h
+        src/database/SecretStore.cpp
         src/models/CameraModel.h
         src/models/CameraModel.cpp
         src/models/MatrixProfileModel.h
@@ -410,6 +413,7 @@ target_link_libraries(reeframe-fe-core PUBLIC
     Qt6::Svg
     Qt6::Widgets
     QtFFmpeg::libs
+    Reeframe::keychain
 )
 
 # -- Brand logos and app icons -- (logos for the QML, icons for windows and the tray)
@@ -747,6 +751,7 @@ reeframe_add_unit_test(tst_ShellViewModel)
 reeframe_add_unit_test(tst_CommandAction)
 reeframe_add_unit_test(tst_StatusInfoViewModel)
 reeframe_add_unit_test(tst_ExportJobs)
+reeframe_add_unit_test(tst_SecretStore)
 reeframe_add_unit_test(tst_MatrixWindows)
 reeframe_add_unit_test(tst_MatrixViewModel)
 reeframe_add_unit_test(tst_PipelineListViewModel

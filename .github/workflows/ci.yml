@@ -40,7 +40,7 @@ jobs:
       - name: Install system dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libgl1-mesa-dev libxkbcommon-dev
+          sudo apt-get install -y libgl1-mesa-dev libxkbcommon-dev libsecret-1-dev
 
       - name: Configure
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
@@ -100,7 +100,7 @@ jobs:
       - name: Install system dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libgl1-mesa-dev libxkbcommon-dev \
+          sudo apt-get install -y libgl1-mesa-dev libxkbcommon-dev libsecret-1-dev \
             xvfb dbus at-spi2-core python3-gi gir1.2-atspi-2.0 python3-pytest imagemagick \
             libgl1-mesa-dri fonts-dejavu-core \
             libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 \

@@ -4,6 +4,7 @@
 #include "CoordinatorManager.h"
 #include "AppDatabase.h"
 #include "CoordinatorClient.h"
+#include "SecretStore.h"
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QNetworkReply>
@@ -13,6 +14,8 @@
 
 namespace {
 const QString kDeploymentKey = QStringLiteral("coordinator.deployment");
+const QString kAccessKey = QStringLiteral("coordinator.access_token");
+const QString kRefreshKey = QStringLiteral("coordinator.refresh_token");
 constexpr int kStatusTimeoutMs = 8000;
 
 QString normalized(QString url) {
@@ -63,9 +66,21 @@ void CoordinatorManager::load() {
         m_deploymentId = obj.value("deployment_id").toString();
         m_issuer = obj.value("issuer").toString();
         m_username = obj.value("username").toString();
-        m_accessToken = obj.value("access_token").toString();
-        m_refreshToken = obj.value("refresh_token").toString();
+        // An earlier version kept the tokens here; they move to the secret store.
+        const QString oldAccess = obj.value("access_token").toString();
+        const QString oldRefresh = obj.value("refresh_token").toString();
+        if (!oldAccess.isEmpty() || !oldRefresh.isEmpty()) {
+            if (m_db->secrets()->value(kAccessKey).isEmpty()) {
+                m_db->secrets()->setValue(kAccessKey, oldAccess);
+                m_db->secrets()->setValue(kRefreshKey, oldRefresh);
+            }
+            m_accessToken = m_db->secrets()->value(kAccessKey);
+            m_refreshToken = m_db->secrets()->value(kRefreshKey);
+            save();
+        }
     }
+    m_accessToken = m_db->secrets()->value(kAccessKey);
+    m_refreshToken = m_db->secrets()->value(kRefreshKey);
 }
 
 void CoordinatorManager::revokeThisSessionOnServer(const QString& endpoint,
@@ -328,6 +343,8 @@ void CoordinatorManager::setDeploymentForTest(const QString& deploymentId, const
 }
 
 void CoordinatorManager::save() const {
+    m_db->secrets()->setValue(kAccessKey, m_endpoints.isEmpty() ? QString() : m_accessToken);
+    m_db->secrets()->setValue(kRefreshKey, m_endpoints.isEmpty() ? QString() : m_refreshToken);
     if (m_endpoints.isEmpty()) {
         m_db->setPreference(kDeploymentKey, {});
         return;
@@ -337,8 +354,6 @@ void CoordinatorManager::save() const {
         {"issuer", m_issuer},
         {"endpoints", QJsonArray::fromStringList(m_endpoints)},
         {"username", m_username},
-        {"access_token", m_accessToken},
-        {"refresh_token", m_refreshToken},
     };
     m_db->setPreference(kDeploymentKey, QJsonDocument(obj).toJson(QJsonDocument::Compact));
 }

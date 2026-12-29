@@ -2,8 +2,10 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include "AppDatabase.h"
+#include "SecretStore.h"
 #include <QDebug>
 #include <QDir>
+#include <QFile>
 #include <QSqlError>
 #include <QSqlQuery>
 #include <QStandardPaths>
@@ -20,7 +22,15 @@ AppDatabase::AppDatabase(QObject* parent) : QObject(parent) {
     if (!m_db.open())
         qFatal("AppDatabase: cannot open app.db: %s", qPrintable(m_db.lastError().text()));
 
+    // Only its owner reads it: while the keychain is out of reach it holds
+    // sign-in tokens.
+    for (const QString& suffix : {QString(), QStringLiteral("-journal"), QStringLiteral("-wal"),
+                                  QStringLiteral("-shm")})
+        if (QFile::exists(dir + "/app.db" + suffix))
+            QFile::setPermissions(dir + "/app.db" + suffix, QFile::ReadOwner | QFile::WriteOwner);
+
     createSchema();
+    m_secrets = new SecretStore(this, this);
 }
 
 AppDatabase::~AppDatabase() {
@@ -30,11 +40,18 @@ AppDatabase::~AppDatabase() {
 
 void AppDatabase::createSchema() {
     exec("PRAGMA foreign_keys = ON");
+    // Deleted rows are overwritten, so a token moved to the keychain leaves
+    // nothing behind in the file.
+    exec("PRAGMA secure_delete = ON");
 
     // One schema, no upgrade steps: there are no earlier databases to carry
     // forward.
     {
         exec(R"(CREATE TABLE IF NOT EXISTS preferences (
+                    key   TEXT PRIMARY KEY,
+                    value TEXT NOT NULL
+                ))");
+        exec(R"(CREATE TABLE IF NOT EXISTS secrets (
                     key   TEXT PRIMARY KEY,
                     value TEXT NOT NULL
                 ))");
@@ -217,6 +234,32 @@ void AppDatabase::setPreference(const QString& key, const QString& value) {
     q.addBindValue(value.isNull() ? QStringLiteral("") : value);
     q.exec();
 }
+
+QHash<QString, QString> AppDatabase::loadSecrets() const {
+    QSqlQuery q(m_db);
+    q.exec("SELECT key, value FROM secrets");
+    QHash<QString, QString> out;
+    while (q.next())
+        out.insert(q.value(0).toString(), q.value(1).toString());
+    return out;
+}
+
+void AppDatabase::saveSecret(const QString& key, const QString& value) {
+    QSqlQuery q(m_db);
+    q.prepare("INSERT OR REPLACE INTO secrets (key, value) VALUES (?, ?)");
+    q.addBindValue(key);
+    q.addBindValue(value);
+    q.exec();
+}
+
+void AppDatabase::deleteSecret(const QString& key) {
+    QSqlQuery q(m_db);
+    q.prepare("DELETE FROM secrets WHERE key = ?");
+    q.addBindValue(key);
+    q.exec();
+}
+
+void AppDatabase::clearSecrets() { exec("DELETE FROM secrets"); }
 
 void AppDatabase::exec(const QString& sql) {
     QSqlQuery q(m_db);

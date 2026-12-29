@@ -20,6 +20,7 @@
 Q_IMPORT_QML_PLUGIN(ReeframePlugin)
 
 #include "AppDatabase.h"
+#include "SecretStore.h"
 #include "CameraModel.h"
 #include "CommandCatalog.h"
 #include "CommandRegistry.h"
@@ -86,6 +87,9 @@ int main(int argc, char* argv[]) {
     app.setWindowIcon(appIcon);
 
     auto* db = new AppDatabase(&app);
+    // Sign-in tokens go to the system keychain when it answers in time.
+    if (qEnvironmentVariableIsEmpty("REEFRAME_NO_KEYCHAIN"))
+        db->secrets()->useKeychain(new KeychainBackend(db));
     auto* coordinatorManager = new CoordinatorManager(db, &app);
     auto* siteManager = new SiteManager(db, coordinatorManager, &app);
     auto* siteFacts = new SiteFacts(db, siteManager, &app);

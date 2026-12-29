@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #pragma once
+#include <QHash>
 #include <QList>
 #include <QObject>
 #include <QRect>
@@ -74,6 +75,8 @@ struct ProfileMatrixRecord {
     bool parked = false;
 };
 
+class SecretStore;
+
 class AppDatabase : public QObject {
     Q_OBJECT
   public:
@@ -141,9 +144,17 @@ class AppDatabase : public QObject {
     QString preference(const QString& key, const QString& defaultValue = {}) const;
     void setPreference(const QString& key, const QString& value);
 
+    // Secrets while the system keychain is out of reach; see SecretStore.
+    SecretStore* secrets() const { return m_secrets; }
+    QHash<QString, QString> loadSecrets() const;
+    void saveSecret(const QString& key, const QString& value);
+    void deleteSecret(const QString& key);
+    void clearSecrets();
+
   private:
     void createSchema();
     void exec(const QString& sql);
 
     QSqlDatabase m_db;
+    SecretStore* m_secrets = nullptr;
 };
