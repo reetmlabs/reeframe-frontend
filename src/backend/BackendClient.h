@@ -6,6 +6,7 @@
 #include <QNetworkAccessManager>
 #include <QObject>
 #include <QRestAccessManager>
+#include "LiveTransport.h"
 #include <QTimer>
 #include <QUrl>
 #include <functional>
@@ -91,6 +92,10 @@ class BackendClient : public QObject {
     // Qt's usual certificate checks. On by default.
     void setRequiresPin(bool requires) { m_requiresPin = requires; }
     bool requiresPin() const { return m_requiresPin; }
+
+    // The site's "Live video" setting (see LiveTransport), set by SiteManager.
+    LiveTransport::Mode liveVideo() const { return m_liveVideo; }
+    void setLiveVideo(LiveTransport::Mode mode) { m_liveVideo = mode; }
     // Pins the fingerprint the server just showed, while nothing is pinned,
     // and connects again. A changed certificate is never pinned over.
     Q_INVOKABLE void trustServer();
@@ -135,6 +140,14 @@ class BackendClient : public QObject {
     void put(const QString& path, const QJsonDocument& body, QObject* ctx, ReplyCallback cb);
     void patch(const QString& path, const QJsonDocument& body, QObject* ctx, ReplyCallback cb);
     void del(const QString& path, QObject* ctx, ReplyCallback cb);
+    // Sends body as contentType to url, a path under the base URL or an
+    // address relative to it, with the session's token and over the same
+    // pinned connection as every other call. For WHEP's SDP exchange.
+    void sendRaw(const QByteArray& verb, const QString& url, const QByteArray& body,
+                 const QByteArray& contentType, QObject* ctx, ReplyCallback cb);
+    // url resolved against the base URL: a path is appended to it, an
+    // address like "/whep/session/1" replaces its path.
+    QUrl resolve(const QString& url) const;
 
     // Restores a session persisted from a previous run (see SiteManager).
     // No network call, just local state. Also usable directly from QML
@@ -245,6 +258,7 @@ class BackendClient : public QObject {
     QString m_serverFingerprint;
     QString m_pinnedFingerprint;
     bool m_requiresPin = true;
+    LiveTransport::Mode m_liveVideo = LiveTransport::Mode::WebRtc;
     bool m_setupTokenNeeded = false;
     QString m_restreamUsername;
     QString m_restreamPassword;

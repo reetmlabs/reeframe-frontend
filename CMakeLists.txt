@@ -321,6 +321,8 @@ qt_add_qml_module(reeframe-fe-core
         src/video/LiveVideoSink.cpp
         src/video/RestreamAuth.h
         src/video/RestreamAuth.cpp
+        src/video/LiveTransport.h
+        src/video/LiveTransport.cpp
         src/video/LivePackets.h
         src/video/LivePackets.cpp
         src/video/VideoSinkRegistry.h
