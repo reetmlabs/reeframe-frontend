@@ -54,5 +54,6 @@ def choose(app, combo, option):
     """Picks an option from a combo box's popup list."""
     combo.click()
     app.find("list item", option, within=app.find("dialog")).click()
-    app.wait_until(lambda: combo.children() and combo.children()[0].text == option,
+    app.wait_until(lambda: combo.description == option
+                   or (combo.children() and combo.children()[0].text == option),
                    message=f"{combo.name} shows {option}")
