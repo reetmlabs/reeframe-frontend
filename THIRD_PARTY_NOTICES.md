@@ -57,6 +57,28 @@ https://github.com/unicode-org/icu/releases/tag/release-73-2
 The libraries in `/opt/reeframe/lib` can be replaced with your own builds of
 the same versions.
 
+## libdatachannel
+
+- Website: https://libdatachannel.org
+- License: Mozilla Public License 2.0
+- Copyright (c) Paul-Louis Ageneau and contributors
+- Version: 0.25.0, unmodified, linked statically for WebRTC live video
+
+The release archive also brings these, built in with it:
+
+- libjuice, Mozilla Public License 2.0, Copyright (c) Paul-Louis Ageneau
+- libSRTP, BSD 3-Clause, Copyright (c) Cisco Systems, Inc.
+- usrsctp, BSD 3-Clause, Copyright (c) Randall Stewart, Michael Tuexen and
+  contributors
+- plog, MIT, Copyright (c) Sergey Podobry
+
+It is built on OpenSSL, without GnuTLS, Nettle or Mbed TLS. The build
+downloads the pinned archive
+https://github.com/paullouisageneau/libdatachannel/releases/download/v0.25.0/libdatachannel-v0.25.0.zip
+(see `cmake/LibDataChannel.cmake`); it is not part of this repository. The
+Debian package carries the license texts in `/opt/reeframe/licenses` and
+names the source archive in `SOURCES.txt`.
+
 ## Tabler Icons
 
 - Website: https://tabler.io/icons

@@ -8,10 +8,15 @@ License: Apache-2.0
  See /opt/reeframe/licenses/Reeframe-LICENSE.txt.
 
 Files: opt/reeframe/bin/*
-Copyright: 2026 Reeframe contributors; Frank Osterfeld and QtKeychain contributors
-License: Apache-2.0 and BSD-3-Clause
+Copyright: 2026 Reeframe contributors; Frank Osterfeld and QtKeychain contributors;
+ Paul-Louis Ageneau and libdatachannel contributors; Cisco Systems, Inc.;
+ Randall Stewart, Michael Tuexen and usrsctp contributors; Sergey Podobry
+License: Apache-2.0 and BSD-3-Clause and MPL-2.0 and MIT
  The app is built with QtKeychain, under the BSD 3-Clause license in
- /opt/reeframe/licenses/QtKeychain-LICENSE.txt.
+ /opt/reeframe/licenses/QtKeychain-LICENSE.txt, and with libdatachannel and
+ libjuice under the Mozilla Public License 2.0, libSRTP and usrsctp under the
+ BSD 3-Clause license and plog under the MIT license. Their license texts and
+ where to get their source code are in /opt/reeframe/licenses.
 
 Files: opt/reeframe/lib/* opt/reeframe/plugins/* opt/reeframe/qml/*
 Copyright: The Qt Company Ltd. and other contributors; FFmpeg contributors;
