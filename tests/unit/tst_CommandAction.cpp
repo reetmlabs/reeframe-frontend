@@ -49,6 +49,18 @@ class TestCommandAction : public QObject {
         QVERIFY(a.trigger());
         QCOMPARE(spy.count(), 1);
     }
+
+    void tellsWhenItsCommandRuns() {
+        CommandRegistry r(nullptr);
+        addDefaultCommands(&r);
+        CommandAction a(&r, QStringLiteral("settings.open"));
+        QSignalSpy spy(&a, &CommandAction::triggered);
+        QVERIFY(r.trigger(QStringLiteral("settings.open")));
+        QCOMPARE(spy.count(), 1);
+        // Another command running is not this one.
+        r.trigger(QStringLiteral("shortcuts.open"));
+        QCOMPARE(spy.count(), 1);
+    }
 };
 
 QTEST_GUILESS_MAIN(TestCommandAction)

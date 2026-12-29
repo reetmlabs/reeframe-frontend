@@ -106,17 +106,6 @@ Item {
         visible: FirstRun.active && Shell.currentArea === "live"
     }
 
-    function _showAutomationPage(section) {
-        Shell.setSection("automation", section)
-        Shell.currentArea = "automation"
-        const area = automationSlot.item as AutomationArea
-        if (!area)
-            return null
-        if (area.stack.depth > 1)
-            area.stack.replace(null, area.pageFor(section))
-        return area.stack.currentItem
-    }
-
     SettingsWindow { id: settingsWindow; objectName: "settingsWindow" }
     ShortcutSheet { id: shortcutSheet; objectName: "shortcutSheet" }
 
@@ -207,27 +196,37 @@ Item {
             SiteCameras.reveal(cameraId)
         }
 
+        // The list comes back from under an open editor or run.
         onPipelineActivated: (pipelineId) => {
-            const pipelines = root._showAutomationPage("pipelines") as PipelineListView
+            Shell.setSection("automation", "pipelines")
+            Shell.currentArea = "automation"
+            const area = automationSlot.item as AutomationArea
+            if (area && area.stack.depth > 1)
+                area.stack.pop(null)
+            const pipelines = (area ? area.stack.currentItem : null) as PipelineListView
             if (pipelines)
                 pipelines.expandPipeline(pipelineId)
         }
 
         onSourceActivated: (sourceId) => {
-            const sources = root._showAutomationPage("sources") as SourceListView
+            Shell.setSection("automation", "sources")
+            Shell.currentArea = "automation"
+            const area = automationSlot.item as AutomationArea
+            if (area && area.stack.depth > 1)
+                area.stack.pop(null)
+            const sources = (area ? area.stack.currentItem : null) as SourceListView
             if (sources)
                 sources.flashSource(sourceId)
         }
     }
 
-    Connections {
-        target: CommandRegistry
-        function onTriggered(commandId) {
-            if (commandId === "search.open")
-                commandPalette.open()
-            else if (commandId === "shortcuts.open")
-                shortcutSheet.open()
-        }
+    CommandAction {
+        commandId: "search.open"
+        onTriggered: commandPalette.open()
+    }
+    CommandAction {
+        commandId: "shortcuts.open"
+        onTriggered: shortcutSheet.open()
     }
 
     /* ----- Toasts -----

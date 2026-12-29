@@ -23,6 +23,10 @@ void CommandAction::connectRegistry() {
         if (id == m_id)
             emit changed();
     });
+    connect(m_registry, &CommandRegistry::triggered, this, [this](const QString& id) {
+        if (id == m_id)
+            emit triggered();
+    });
     // Scopes decide whether a command can run right now.
     connect(m_registry, &CommandRegistry::activeScopesChanged, this, &CommandAction::changed);
 }

@@ -60,7 +60,8 @@ TestCase {
         Shell.setSection("audit", "retention");
         const days = findChild(app, "auditRetentionDays");
         tryVerify(() => days !== null && days.value === 90, 3000);
-        days.value = 400;
+        Audit.draftRetentionDays = 400;
+        compare(days.value, 400);
         mouseClick(findChild(app, "auditRetentionSave"));
         const notice = findChild(app, "auditRetentionNotice");
         tryCompare(notice, "visible", true, 3000);

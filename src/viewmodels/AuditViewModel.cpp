@@ -133,6 +133,8 @@ AuditViewModel::AuditViewModel(SiteManager* sites, QObject* parent)
     m_queryTimer.setSingleShot(true);
     m_queryTimer.setInterval(kQueryDelayMs);
     connect(&m_queryTimer, &QTimer::timeout, this, &AuditViewModel::reload);
+    connect(this, &AuditViewModel::settingsChanged, this,
+            [this] { setDraftRetentionDays(m_retentionDays); });
     if (m_sites)
         connect(m_sites, &SiteManager::activeSiteChanged, this, &AuditViewModel::watchClient);
     watchClient();
@@ -441,6 +443,13 @@ void AuditViewModel::loadSettings() {
         m_tamperProof = s.value(QLatin1String("tamper_proof")).toBool();
         emit settingsChanged();
     });
+}
+
+void AuditViewModel::setDraftRetentionDays(int days) {
+    if (days == m_draftRetentionDays)
+        return;
+    m_draftRetentionDays = days;
+    emit draftRetentionDaysChanged();
 }
 
 void AuditViewModel::setRetentionDays(int days) {

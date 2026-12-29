@@ -18,6 +18,7 @@ ApplicationWindow {
     font.pixelSize: Theme.fontM
 
     Component.onCompleted: {
+        Shell.followWindow(root)
         if (WindowPrefs.hasSavedGeometry) {
             root.x = WindowPrefs.x
             root.y = WindowPrefs.y
@@ -37,16 +38,6 @@ ApplicationWindow {
         else if (root.visibility === Window.Windowed)
             root._wasMaximized = false
         Shell.fullScreen = root.visibility === Window.FullScreen
-    }
-
-    Connections {
-        target: Shell
-        function onFullScreenChanged() {
-            if (Shell.fullScreen && root.visibility !== Window.FullScreen)
-                root.showFullScreen()
-            else if (!Shell.fullScreen && root.visibility === Window.FullScreen)
-                root._wasMaximized ? root.showMaximized() : root.showNormal()
-        }
     }
 
     function saveGeometry() {

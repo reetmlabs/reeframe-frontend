@@ -57,8 +57,9 @@ ColumnLayout {
                 objectName: "auditRetentionDays"
                 from: 1
                 to: 3650
-                value: Audit.retentionDays
+                value: Audit.draftRetentionDays
                 enabled: Audit.canChangeSettings
+                onValueModified: Audit.draftRetentionDays = value
                 Accessible.name: qsTr("Days to keep entries")
             }
             Text {
@@ -71,8 +72,8 @@ ColumnLayout {
                 text: qsTr("Save")
                 showText: true
                 iconName: "device-floppy"
-                enabled: Audit.canChangeSettings && days.value !== Audit.retentionDays
-                onClicked: Audit.setRetentionDays(days.value)
+                enabled: Audit.canChangeSettings && Audit.draftRetentionDays !== Audit.retentionDays
+                onClicked: Audit.setRetentionDays(Audit.draftRetentionDays)
             }
         }
         Text {
@@ -83,10 +84,4 @@ ColumnLayout {
         }
     }
     Item { Layout.fillHeight: true }
-
-    // A refused change shows the server's value again.
-    Connections {
-        target: Audit
-        function onSettingsChanged() { days.value = Audit.retentionDays }
-    }
 }

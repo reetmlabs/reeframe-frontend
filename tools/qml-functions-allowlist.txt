@@ -1,27 +1,16 @@
 # JavaScript functions in QML that predate tools/check-qml-functions.py.
 # Remove an entry when its function moves to C++. Never add one.
-qml/App.qml: <anonymous>
-qml/App.qml: <anonymous>
-qml/App.qml: <anonymous>
-qml/App.qml: <anonymous>
 qml/App.qml: _firstUnsignedCoordinatorUrl
 qml/App.qml: _maybeShowCoordinatorSignIn
-qml/App.qml: closePanel
-qml/App.qml: handleRailClick
 qml/App.qml: onActionTriggered
 qml/App.qml: onActiveChanged
 qml/App.qml: onActiveSiteChanged
-qml/App.qml: onCameraPanelOpenChanged
 qml/App.qml: onCountChanged
 qml/App.qml: onDeleteDestinationFailed
 qml/App.qml: onDeletePipelineFailed
 qml/App.qml: onDeleteSourceFailed
-qml/App.qml: onOrderChanged
-qml/App.qml: onRecordingsPanelOpenChanged
 qml/App.qml: onSessionsChanged
 qml/App.qml: onToastRequested
-qml/App.qml: openFullCameraView
-qml/App.qml: openPanel
 qml/EventTypeColors.qml: colorFor
 qml/Main.qml: onAboutToQuit
 qml/Main.qml: saveGeometry
@@ -95,15 +84,6 @@ qml/components/DateRangeCalendar.qml: isEndpoint
 qml/components/DateRangeCalendar.qml: isSelectable
 qml/components/DateRangeCalendar.qml: selectDay
 qml/components/DateRangeCalendar.qml: toKey
-qml/components/DockController.qml: bringToFront
-qml/components/DockController.qml: indexOf
-qml/components/DockController.qml: isFront
-qml/components/DockController.qml: isOpen
-qml/components/DockController.qml: setOpen
-qml/components/DockController.qml: togglePin
-qml/components/NavItem.qml: activate
-qml/components/NavItem.qml: onChildrenChanged
-qml/components/NavItem.qml: syncChildren
 qml/components/NodeConfigPanel.qml: comboIndexOr
 qml/components/NodeConfigPanel.qml: commitActionType
 qml/components/NodeConfigPanel.qml: commitConfig
@@ -128,10 +108,7 @@ qml/components/RecordingsPanel.qml: formatDayLabel
 qml/components/RecordingsPanel.qml: formatRangeLabel
 qml/components/RecordingsPanel.qml: onDailySummaryFetchFailed
 qml/components/RecordingsPanel.qml: onDailySummaryFetched
-qml/components/RecordingsPanel.qml: onDownloadCompleted
-qml/components/RecordingsPanel.qml: onDownloadFailed
 qml/components/RecordingsPanel.qml: onRetentionDaysFetched
-qml/components/RecordingsPanel.qml: onStatusChanged
 qml/components/RecordingsPanel.qml: refresh
 qml/components/RecordingsPanel.qml: showCamera
 qml/components/Toast.qml: show

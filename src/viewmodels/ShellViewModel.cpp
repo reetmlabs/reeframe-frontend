@@ -3,6 +3,8 @@
 
 #include "ShellViewModel.h"
 
+#include <QWindow>
+
 #include "AppDatabase.h"
 #include "BackendClient.h"
 #include "CommandRegistry.h"
@@ -239,6 +241,24 @@ void ShellViewModel::setFullScreen(bool v) {
     m_fullScreen = v;
     updateChecks();
     emit fullScreenChanged();
+}
+
+void ShellViewModel::followWindow(QWindow* window) {
+    if (!window)
+        return;
+    connect(window, &QWindow::visibilityChanged, this, [this](QWindow::Visibility v) {
+        if (v == QWindow::Maximized)
+            m_wasMaximized = true;
+        else if (v == QWindow::Windowed)
+            m_wasMaximized = false;
+    });
+    connect(this, &ShellViewModel::fullScreenChanged, window, [this, window] {
+        const bool shown = window->visibility() == QWindow::FullScreen;
+        if (m_fullScreen && !shown)
+            window->showFullScreen();
+        else if (!m_fullScreen && shown)
+            m_wasMaximized ? window->showMaximized() : window->showNormal();
+    });
 }
 
 void ShellViewModel::setModalOpen(bool v) {

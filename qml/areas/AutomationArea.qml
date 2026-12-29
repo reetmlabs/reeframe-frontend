@@ -13,13 +13,9 @@ AreaLayout {
     readonly property alias stack: stack
     readonly property string section: Shell.sections.automation || "pipelines"
 
-    function pageFor(section) {
-        if (section === "sources")
-            return Qt.resolvedUrl("../views/SourceListView.qml")
-        if (section === "destinations")
-            return Qt.resolvedUrl("../views/DestinationListView.qml")
-        return Qt.resolvedUrl("../views/PipelineListView.qml")
-    }
+    readonly property url page: section === "sources" ? Qt.resolvedUrl("../views/SourceListView.qml")
+                              : section === "destinations" ? Qt.resolvedUrl("../views/DestinationListView.qml")
+                              : Qt.resolvedUrl("../views/PipelineListView.qml")
 
     side: Component {
         SectionList {
@@ -33,14 +29,14 @@ AreaLayout {
         }
     }
 
-    onSectionChanged: stack.replace(null, root.pageFor(root.section))
+    onPageChanged: stack.replace(null, root.page)
 
     StackView {
         id: stack
         objectName: "automationStack"
         anchors.fill: parent
         clip: true
-        initialItem: root.pageFor(root.section)
+        initialItem: root.page
         background: Rectangle { color: Theme.bgWork }
     }
 }

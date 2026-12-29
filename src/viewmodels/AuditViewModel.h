@@ -83,6 +83,10 @@ class AuditViewModel : public QObject {
     Q_PROPERTY(int maxRetentionDays READ maxRetentionDays NOTIFY settingsChanged)
     Q_PROPERTY(bool tamperProof READ tamperProof NOTIFY settingsChanged)
     Q_PROPERTY(QString retentionText READ retentionText NOTIFY settingsChanged)
+    // The days in the retention field; back to the server's value whenever
+    // settings arrive, a refused change included.
+    Q_PROPERTY(int draftRetentionDays READ draftRetentionDays WRITE setDraftRetentionDays NOTIFY
+                   draftRetentionDaysChanged)
 
     // From the user's permissions. Unknown permissions allow everything.
     Q_PROPERTY(bool canRead READ canRead NOTIFY permissionsChanged)
@@ -133,6 +137,8 @@ class AuditViewModel : public QObject {
     int maxRetentionDays() const { return m_maxRetentionDays; }
     bool tamperProof() const { return m_tamperProof; }
     QString retentionText() const;
+    int draftRetentionDays() const { return m_draftRetentionDays; }
+    void setDraftRetentionDays(int days);
 
     bool canRead() const;
     bool canChangeSettings() const;
@@ -174,6 +180,7 @@ class AuditViewModel : public QObject {
     void actionsChanged();
     void selectedChanged();
     void settingsChanged();
+    void draftRetentionDaysChanged();
     void permissionsChanged();
     void noticeChanged();
     // A message for a toast, for answers with no place on the page.
@@ -207,6 +214,7 @@ class AuditViewModel : public QObject {
     QHash<QString, QString> m_actionLabels;
     int m_selectedRow = -1;
     int m_retentionDays = 0;
+    int m_draftRetentionDays = 0;
     int m_maxRetentionDays = 0;
     bool m_tamperProof = false;
     QString m_noticeText;

@@ -16,7 +16,6 @@ ColumnLayout {
 
     // Column widths as parts of the row: time, user, action, target, result.
     readonly property var parts: [0.13, 0.17, 0.24, 0.32, 0.14]
-    function colWidth(i) { return Math.round(list.width * parts[i]) }
 
     ProNotice {
         objectName: "auditNotice"
@@ -81,7 +80,7 @@ ColumnLayout {
                 delegate: Text {
                     required property string modelData
                     required property int index
-                    width: root.colWidth(index)
+                    width: Math.round(list.width * root.parts[index])
                     height: parent.height
                     verticalAlignment: Text.AlignVCenter
                     text: modelData
@@ -140,7 +139,7 @@ ColumnLayout {
                     delegate: Text {
                         required property string modelData
                         required property int index
-                        width: root.colWidth(index)
+                        width: Math.round(list.width * root.parts[index])
                         height: parent.height
                         verticalAlignment: Text.AlignVCenter
                         text: modelData
@@ -153,7 +152,7 @@ ColumnLayout {
                     }
                 }
                 StatusText {
-                    width: root.colWidth(4)
+                    width: Math.round(list.width * root.parts[4])
                     height: parent.height
                     text: row.resultText
                     state_: row.resultState

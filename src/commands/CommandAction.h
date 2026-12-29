@@ -50,6 +50,8 @@ class CommandAction : public QObject {
   signals:
     void commandIdChanged();
     void changed();
+    // The command ran, from its key, a menu, the palette or trigger().
+    void triggered();
 
   private:
     CommandRegistry* registry() const;

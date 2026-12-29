@@ -11,10 +11,8 @@ AreaLayout {
 
     readonly property string section: Shell.sections.sites || "sites"
 
-    function pageFor(section) {
-        return section === "coordinators" ? Qt.resolvedUrl("../views/CoordinatorManagerView.qml")
-                                          : Qt.resolvedUrl("../views/SiteManagerView.qml")
-    }
+    readonly property url page: section === "coordinators" ? Qt.resolvedUrl("../views/CoordinatorManagerView.qml")
+                                                          : Qt.resolvedUrl("../views/SiteManagerView.qml")
 
     side: Component {
         SectionList {
@@ -27,14 +25,14 @@ AreaLayout {
         }
     }
 
-    onSectionChanged: stack.replace(null, root.pageFor(root.section))
+    onPageChanged: stack.replace(null, root.page)
 
     StackView {
         id: stack
         objectName: "sitesStack"
         anchors.fill: parent
         clip: true
-        initialItem: root.pageFor(root.section)
+        initialItem: root.page
         background: Rectangle { color: Theme.bgWork }
     }
 

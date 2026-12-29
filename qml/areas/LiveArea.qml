@@ -20,14 +20,16 @@ AreaLayout {
     readonly property CameraPanel cameraPanel: root.sideItem as CameraPanel
     readonly property RecordingsPanel recordingsPanel: root.inspectorItem as RecordingsPanel
 
-    function openFullCameraView(params) {
-        const view = stack.push(Qt.resolvedUrl("../views/FullCameraView.qml"), params)
-        view.viewRecordingsRequested.connect(function(camId, camName) {
-            if (root.recordingsPanel)
-                root.recordingsPanel.showCamera(camId, camName)
-            Shell.inspectorVisible = true
-        })
-        return view
+    // An enlarged camera; its recordings open in the inspector.
+    Component {
+        id: fullCameraView
+        FullCameraView {
+            onViewRecordingsRequested: (camId, camName) => {
+                if (root.recordingsPanel)
+                    root.recordingsPanel.showCamera(camId, camName)
+                Shell.inspectorVisible = true
+            }
+        }
     }
 
     workColor: Theme.bgApp
@@ -49,7 +51,7 @@ AreaLayout {
             syncedCameraName: root.cameraPanel ? root.cameraPanel.selectedCameraName : ""
             onMaximizeCameraRequested: (camId, camName) => {
                 const cam = CameraModel.cameraById(camId)
-                root.openFullCameraView({
+                stack.push(fullCameraView, {
                     cameraId: camId,
                     cameraName: camName,
                     subRestreamUrl: cam.cameraSubRestreamUrl || "",
@@ -137,7 +139,7 @@ AreaLayout {
             }
             // A floating matrix enlarges into a camera window.
             onRequestFullScreen: (params) => matrixWindow.matrix.floating ? Matrices.openCamera(params)
-                                                                          : root.openFullCameraView(params)
+                                                                          : stack.push(fullCameraView, params)
         }
     }
 

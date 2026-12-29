@@ -12,6 +12,7 @@
 #include <QtQml/qqmlregistration.h>
 
 class AppDatabase;
+class QWindow;
 class BackendClient;
 class CommandRegistry;
 class SiteManager;
@@ -78,6 +79,10 @@ class ShellViewModel : public QObject {
     QVariantMap sections() const;
     Q_INVOKABLE void setSection(const QString& area, const QString& section);
 
+    // Puts the window in and out of full screen as fullScreen changes,
+    // back to maximized if it was maximized before.
+    Q_INVOKABLE void followWindow(QWindow* window);
+
   signals:
     void sectionsChanged();
     void currentAreaChanged();
@@ -103,6 +108,7 @@ class ShellViewModel : public QObject {
     bool m_inspector = true;
     bool m_timeline = true;
     bool m_fullScreen = false;
+    bool m_wasMaximized = false;
     bool m_modalOpen = false;
     QHash<QString, QString> m_sections;
     QStringList m_permissions;
