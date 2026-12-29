@@ -68,6 +68,9 @@ A new interface, and secure connections to sites.
 
 ### Fixed
 
+- The camera list could stay empty for up to 30 seconds after signing in to
+  a Coordinator, when the site's new connection took the place of the old
+  one in memory.
 - A pipeline's enable switch can be used again once the backend has taken
   the change. It stayed disabled until the list was reloaded.
 - A wrong password on the sign-in screen shows the backend's message, such
