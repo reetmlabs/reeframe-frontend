@@ -98,6 +98,8 @@ TestCase {
         // A tile's actions show while the pointer is over it.
         mouseMove(remote, remote.width / 2, remote.height / 2);
         tryCompare(expand, "visible", true);
+        // The action row places its buttons once it shows.
+        waitForPolish(expand.parent);
         mouseClick(expand, expand.width / 2, expand.height / 2);
         const stack = findChild(appUnderTest, "overlayStack");
         tryCompare(stack, "depth", 1);

@@ -51,6 +51,8 @@ TestCase {
         const tile = findChild(appUnderTest, "matrixTileCameraStream");
         mouseMove(tile, tile.width / 2, tile.height / 2);
         tryCompare(expandButton, "visible", true);
+        // The action row places its buttons once it shows.
+        waitForPolish(expandButton.parent);
         mouseClick(expandButton, expandButton.width / 2, expandButton.height / 2);
 
         tryCompare(stack, "depth", 1);
@@ -76,6 +78,8 @@ TestCase {
         const tile = findChild(appUnderTest, "matrixTileCameraStream");
         mouseMove(tile, tile.width / 2, tile.height / 2);
         tryCompare(expandButton, "visible", true);
+        // The action row places its buttons once it shows.
+        waitForPolish(expandButton.parent);
         mouseClick(expandButton, expandButton.width / 2, expandButton.height / 2);
         tryCompare(stack, "depth", 1);
 
@@ -97,6 +101,8 @@ TestCase {
         const tile = findChild(appUnderTest, "matrixTileCameraStream");
         mouseMove(tile, tile.width / 2, tile.height / 2);
         tryCompare(expandButton, "visible", true);
+        // The action row places its buttons once it shows.
+        waitForPolish(expandButton.parent);
         mouseClick(expandButton, expandButton.width / 2, expandButton.height / 2);
         tryCompare(stack, "depth", 1);
 
