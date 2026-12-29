@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include "RoleTableModel.h"
-#include <QCollator>
 
 // The list model turned into columns, before sorting.
 class RoleTableModel::Columns : public QAbstractTableModel {
@@ -221,18 +220,50 @@ QVariant RoleTableModel::headerData(int section, Qt::Orientation orientation, in
     return QSortFilterProxyModel::headerData(section, orientation, role);
 }
 
+namespace {
+
+// "Camera 10" after "Camera 9", as people read, and case aside. Digit runs
+// compare as numbers. QCollator's numeric mode does this only outside the C
+// locale, which is what services and CI run in.
+int naturalCompare(const QString& a, const QString& b) {
+    qsizetype i = 0, j = 0;
+    while (i < a.size() && j < b.size()) {
+        if (a.at(i).isDigit() && b.at(j).isDigit()) {
+            const qsizetype si = i, sj = j;
+            while (i < a.size() && a.at(i).isDigit())
+                ++i;
+            while (j < b.size() && b.at(j).isDigit())
+                ++j;
+            QStringView x = QStringView(a).sliced(si, i - si);
+            QStringView y = QStringView(b).sliced(sj, j - sj);
+            while (x.size() > 1 && x.front() == u'0')
+                x = x.sliced(1);
+            while (y.size() > 1 && y.front() == u'0')
+                y = y.sliced(1);
+            if (x.size() != y.size())
+                return x.size() < y.size() ? -1 : 1;
+            if (const int c = x.compare(y))
+                return c;
+            continue;
+        }
+        const QChar ca = a.at(i).toCaseFolded();
+        const QChar cb = b.at(j).toCaseFolded();
+        if (ca != cb)
+            return ca < cb ? -1 : 1;
+        ++i;
+        ++j;
+    }
+    if (i < a.size() || j < b.size())
+        return i < a.size() ? 1 : -1;
+    return 0;
+}
+
+} // namespace
+
 bool RoleTableModel::lessThan(const QModelIndex& left, const QModelIndex& right) const {
     const QVariant a = left.data();
     const QVariant b = right.data();
-    if (a.typeId() == QMetaType::QString || b.typeId() == QMetaType::QString) {
-        // "Camera 10" after "Camera 9", as people read.
-        static const QCollator collator = [] {
-            QCollator c;
-            c.setNumericMode(true);
-            c.setCaseSensitivity(Qt::CaseInsensitive);
-            return c;
-        }();
-        return collator.compare(a.toString(), b.toString()) < 0;
-    }
+    if (a.typeId() == QMetaType::QString || b.typeId() == QMetaType::QString)
+        return naturalCompare(a.toString(), b.toString()) < 0;
     return QVariant::compare(a, b) == QPartialOrdering::Less;
 }
