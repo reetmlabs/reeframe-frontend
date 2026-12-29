@@ -60,15 +60,17 @@ class tst_WebRtcFallback : public QObject {
         sink.close();
     }
 
-    void webRtcThatDoesNotConnectGivesWayAfterThreeSeconds() {
+    // Whichever comes first, the app's 3 s timer or the WebRTC stack giving
+    // up on a connection that can't work, the restream takes over.
+    void webRtcThatDoesNotConnectGivesWay() {
         m_server->setWhep("silent");
         LiveVideoSink sink;
-        QElapsedTimer clock;
-        clock.start();
         sink.open(m_url);
-        QTRY_COMPARE_WITH_TIMEOUT(sink.transport(), QStringLiteral("rtsp"), 6000);
-        QVERIFY2(clock.elapsed() >= LiveTransport::kConnectTimeoutMs - 100,
-                 qPrintable(QString::number(clock.elapsed())));
+        QTRY_COMPARE(m_server->requestCountFor(m_whep), 1);
+        QTest::qWait(300);
+        QCOMPARE(sink.transport(), QStringLiteral("webrtc"));
+        QTRY_COMPARE_WITH_TIMEOUT(sink.transport(), QStringLiteral("rtsp"),
+                                  LiveTransport::kConnectTimeoutMs + 2000);
         QVERIFY(sink.transportNote().contains("didn't connect"));
         // The session the server made is ended.
         QTRY_COMPARE(m_server->requestCountFor("/whep/session/1"), 1);
