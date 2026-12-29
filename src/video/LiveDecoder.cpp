@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include "LiveDecoder.h"
+#include "LivePackets.h"
 #include "PinnedTlsTunnel.h"
 #include "FfmpegVideo.h"
 #include <QAbstractVideoBuffer>
@@ -12,6 +13,7 @@
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
+#include <cstring>
 #include <mutex>
 #include <set>
 #include <thread>
@@ -94,6 +96,30 @@ struct Decoding {
         avformat_close_input(&format);
     }
 };
+
+// Sends d.packet to the decoder and shows what comes out.
+void decodePacket(LiveDecoderRun* run, Decoding& d, FrameConverter& converter) {
+    const int err = avcodec_send_packet(d.codec, d.packet);
+    av_packet_unref(d.packet);
+    // A damaged packet only loses its own frame; the decoder recovers.
+    if (err < 0 && err != AVERROR(EAGAIN))
+        return;
+    while (avcodec_receive_frame(d.codec, d.frame) == 0) {
+        AVFrame* decoded = d.frame;
+        // GPU surfaces are copied to memory as NV12 to be shown.
+        if (decoded->format == AV_PIX_FMT_VAAPI) {
+            if (!download(decoded, d.downloaded)) {
+                av_frame_unref(d.frame);
+                continue;
+            }
+            decoded = d.downloaded;
+        }
+        QVideoFrame shown = converter.convert(decoded);
+        av_frame_unref(d.frame);
+        if (shown.isValid())
+            run->offer(std::move(shown));
+    }
+}
 
 // The worker: opens url, then decodes until stopped or the stream fails.
 struct Opening {
@@ -203,26 +229,59 @@ void decode(LiveDecoderRun* run, const Opening& opening) {
             sawKeyframe = true;
             emit run->keyframe();
         }
-        err = avcodec_send_packet(d.codec, d.packet);
-        av_packet_unref(d.packet);
-        // A damaged packet only loses its own frame; the decoder recovers.
-        if (err < 0 && err != AVERROR(EAGAIN))
-            continue;
-        while (avcodec_receive_frame(d.codec, d.frame) == 0) {
-            AVFrame* decoded = d.frame;
-            // GPU surfaces are copied to memory as NV12 to be shown.
-            if (decoded->format == AV_PIX_FMT_VAAPI) {
-                if (!download(decoded, d.downloaded)) {
-                    av_frame_unref(d.frame);
-                    continue;
-                }
-                decoded = d.downloaded;
+        decodePacket(run, d, converter);
+    }
+}
+
+// Decodes from access units a WebRTC session delivers, until stopped or the
+// session ends. The decoder opens on the first one, a keyframe.
+void decodePackets(LiveDecoderRun* run, const std::shared_ptr<LivePackets>& packets) {
+    Decoding d;
+    d.packet = av_packet_alloc();
+    d.frame = av_frame_alloc();
+    d.downloaded = av_frame_alloc();
+    FrameConverter converter;
+    LivePackets::Packet in;
+    while (!run->stop) {
+        if (!packets->pop(&in, 100)) {
+            QString reason;
+            if (packets->isClosed(&reason)) {
+                if (!run->stop)
+                    emit run->failed(reason.isEmpty() ? QStringLiteral("end of stream") : reason);
+                return;
             }
-            QVideoFrame shown = converter.convert(decoded);
-            av_frame_unref(d.frame);
-            if (shown.isValid())
-                run->offer(std::move(shown));
+            continue;
         }
+        if (!d.codec) {
+            const AVCodec* codec = avcodec_find_decoder(in.codec == LivePackets::Codec::H265
+                                                            ? AV_CODEC_ID_HEVC
+                                                            : AV_CODEC_ID_H264);
+            if (!codec) {
+                emit run->failed(QStringLiteral("no decoder for the WebRTC video"));
+                return;
+            }
+            AVCodecParameters* params = avcodec_parameters_alloc();
+            params->codec_type = AVMEDIA_TYPE_VIDEO;
+            params->codec_id = codec->id;
+            int err = 0;
+            const bool hardware = vaapiDevice() && decodesOnVaapi(codec);
+            d.codec = openDecoder(codec, params, hardware, &err);
+            if (!d.codec && hardware)
+                d.codec = openDecoder(codec, params, false, &err);
+            avcodec_parameters_free(&params);
+            if (!d.codec) {
+                emit run->failed(QStringLiteral("decoder: %1").arg(errorText(err)));
+                return;
+            }
+            emit run->opened(d.codec->hw_device_ctx != nullptr);
+            emit run->keyframe();
+        }
+        if (av_new_packet(d.packet, int(in.data.size())) < 0)
+            continue;
+        memcpy(d.packet->data, in.data.constData(), size_t(in.data.size()));
+        if (in.keyframe)
+            d.packet->flags |= AV_PKT_FLAG_KEY;
+        decodePacket(run, d, converter);
     }
 }
 
@@ -242,6 +301,13 @@ LiveDecoder::~LiveDecoder() {
 
 void LiveDecoder::start(const QUrl& url, const QString& username, const QString& password,
                         const QString& fingerprint) {
+    auto run = attachRun();
+    runWorker(run, [opening = Opening{url, username, password, fingerprint}](LiveDecoderRun* r) {
+        decode(r, opening);
+    });
+}
+
+std::shared_ptr<LiveDecoderRun> LiveDecoder::attachRun() {
     stop();
     auto run = std::make_shared<LiveDecoderRun>();
     m_run = run;
@@ -265,13 +331,22 @@ void LiveDecoder::start(const QUrl& url, const QString& username, const QString&
         m_run.reset();
         emit failed(message);
     });
+    return run;
+}
 
+void LiveDecoder::start(std::shared_ptr<LivePackets> packets) {
+    auto run = attachRun();
+    runWorker(run, [packets = std::move(packets)](LiveDecoderRun* r) { decodePackets(r, packets); });
+}
+
+void LiveDecoder::runWorker(std::shared_ptr<LiveDecoderRun> run,
+                            std::function<void(LiveDecoderRun*)> work) {
     {
         std::lock_guard lock(workers().mutex);
         workers().runs.insert(run);
     }
-    std::thread([run, opening = Opening{url, username, password, fingerprint}] {
-        decode(run.get(), opening);
+    std::thread([run, work = std::move(work)] {
+        work(run.get());
         std::lock_guard lock(workers().mutex);
         workers().runs.erase(run);
         workers().idle.notify_all();
