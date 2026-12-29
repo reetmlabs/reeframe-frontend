@@ -325,6 +325,8 @@ qt_add_qml_module(reeframe-fe-core
         src/video/LiveTransport.cpp
         src/video/LivePackets.h
         src/video/LivePackets.cpp
+        src/video/WhepSession.h
+        src/video/WhepSession.cpp
         src/video/VideoSinkRegistry.h
         src/video/VideoSinkRegistry.cpp
         src/video/AuthenticatedRecordingDevice.h
