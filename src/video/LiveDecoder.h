@@ -31,7 +31,10 @@ class LiveDecoder : public QObject {
     // Stops any stream already running and opens url, signing in with
     // username and password when given. The login is added only to the
     // address handed to FFmpeg, and that copy is wiped once it is open.
-    void start(const QUrl& url, const QString& username = {}, const QString& password = {});
+    // An rtsps:// url plays only from a server showing the certificate with
+    // fingerprint, through a PinnedTlsTunnel; without one it isn't played.
+    void start(const QUrl& url, const QString& username = {}, const QString& password = {},
+               const QString& fingerprint = {});
     void stop();
     bool running() const { return m_run != nullptr; }
 

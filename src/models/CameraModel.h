@@ -163,7 +163,8 @@ class CameraModel : public QAbstractListModel {
     void setLoading(bool v);
     void setAuthRejected(bool v);
     void setRecording(const QString& cameraId, bool recording);
-    void setRestreamUrl(const QString& cameraId, const QString& url, bool sub);
+    void setRestreamUrl(const QString& cameraId, const QString& url, bool sub,
+                        const QString& fingerprint = {});
     const CameraDto* findCamera(const QString& id) const;
     void onActiveSiteChanged();
     void onRefreshTimer();

@@ -67,8 +67,10 @@ void FakeBackendServer::setTls(int tls) {
     if (m_server.tls == tls)
         return;
     m_server.tls = tls;
-    if (m_store)
+    if (m_store) {
         m_store->setBaseUrl(url());
+        m_store->setRestreamFingerprint(tls == 1 ? fingerprint() : tls == 2 ? otherFingerprint() : QString());
+    }
     emit urlChanged();
 }
 

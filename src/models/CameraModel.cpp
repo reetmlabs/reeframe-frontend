@@ -495,12 +495,13 @@ void CameraModel::startRestream(const QString& cameraId, bool sub) {
             return;
         }
         const QString url = doc->object()["restream_url"].toString();
+        const QString fingerprint = doc->object()["tls_fingerprint_sha256"].toString();
         qCDebug(lcLiveView) << "restream/start (" << (sub ? "sub" : "main") << ") ok for" << cameraId
                             << ":" << url;
         LiveTiming::bindUrl(url, cameraId);
         // Stored under the requested slot (sub=tile, main=full-screen)
         // regardless of whether the fallback above actually served it.
-        setRestreamUrl(cameraId, url, sub);
+        setRestreamUrl(cameraId, url, sub, fingerprint);
     });
 }
 
@@ -544,10 +545,11 @@ void CameraModel::setRecording(const QString& cameraId, bool recording) {
     }
 }
 
-void CameraModel::setRestreamUrl(const QString& cameraId, const QString& url, bool sub) {
+void CameraModel::setRestreamUrl(const QString& cameraId, const QString& url, bool sub,
+                                 const QString& fingerprint) {
     for (int i = 0; i < m_cameras.size(); ++i) {
         if (m_cameras.at(i).id == cameraId) {
-            RestreamAuth::bind(url, m_siteManager->clientForNode(m_cameras.at(i).nodeId));
+            RestreamAuth::bind(url, m_siteManager->clientForNode(m_cameras.at(i).nodeId), fingerprint);
             const int role = sub ? CameraSubRestreamUrlRole : CameraMainRestreamUrlRole;
             if (sub)
                 m_cameras[i].subRestreamUrl = url;

@@ -310,6 +310,8 @@ qt_add_qml_module(reeframe-fe-core
         src/video/FfmpegVideo.cpp
         src/video/LiveDecoder.h
         src/video/LiveDecoder.cpp
+        src/video/PinnedTlsTunnel.h
+        src/video/PinnedTlsTunnel.cpp
         src/video/RecordingDecoder.h
         src/video/RecordingDecoder.cpp
         src/video/RecordingPlayback.h
@@ -760,6 +762,8 @@ reeframe_add_unit_test(tst_SecretStore)
 reeframe_add_unit_test(tst_TlsPin
     tests/cpp/FakeBackendServer.cpp tests/cpp/FakeBackendStore.cpp)
 reeframe_add_unit_test(tst_SetupToken
+    tests/cpp/FakeBackendServer.cpp tests/cpp/FakeBackendStore.cpp)
+reeframe_add_unit_test(tst_PinnedTlsTunnel
     tests/cpp/FakeBackendServer.cpp tests/cpp/FakeBackendStore.cpp)
 reeframe_add_unit_test(tst_MatrixWindows)
 reeframe_add_unit_test(tst_MatrixViewModel)

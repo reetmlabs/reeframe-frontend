@@ -702,8 +702,14 @@ FakeBackendStore::Response FakeBackendStore::handleCamera(const QByteArray& meth
     if (action == "restream/start" && method == "POST") {
         const QString quality = query.value("quality", "sub");
         // Port 1 refuses at once, so tiles show their reconnect state quickly.
+        if (!m_restreamFingerprint.isEmpty())
+            return json(200, QJsonObject{
+                                 {"restream_url", QString("rtsps://127.0.0.1:1/%1/%2").arg(id, quality)},
+                                 {"scheme", "rtsps"},
+                                 {"tls_fingerprint_sha256", m_restreamFingerprint}});
         return json(200, QJsonObject{{"restream_url",
-                                      QString("rtsp://127.0.0.1:1/%1/%2").arg(id, quality)}});
+                                      QString("rtsp://127.0.0.1:1/%1/%2").arg(id, quality)},
+                                     {"scheme", "rtsp"}});
     }
     if (action == "restream/stop")
         return json(200, QJsonObject{});

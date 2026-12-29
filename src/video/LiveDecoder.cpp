@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include "LiveDecoder.h"
+#include "PinnedTlsTunnel.h"
 #include "FfmpegVideo.h"
 #include <QAbstractVideoBuffer>
 #include <QCoreApplication>
@@ -95,7 +96,35 @@ struct Decoding {
 };
 
 // The worker: opens url, then decodes until stopped or the stream fails.
-void decode(LiveDecoderRun* run, const QUrl& url, QByteArray address) {
+struct Opening {
+    QUrl url;
+    QString username;
+    QString password;
+    QString fingerprint;
+};
+
+void decode(LiveDecoderRun* run, const Opening& opening) {
+    const QUrl& url = opening.url;
+    // rtsps goes through a tunnel that holds the server to the pinned
+    // certificate; FFmpeg talks plain RTSP to it.
+    std::unique_ptr<PinnedTlsTunnel> tunnel;
+    QUrl target = url;
+    if (url.scheme() == QLatin1String("rtsps")) {
+        if (opening.fingerprint.isEmpty()) {
+            emit run->failed(QStringLiteral("open: the restream's certificate isn't known, so it isn't played"));
+            return;
+        }
+        tunnel = std::make_unique<PinnedTlsTunnel>(url.host(), url.port(322), opening.fingerprint);
+        if (!tunnel->localPort()) {
+            emit run->failed(QStringLiteral("open: no local port for the restream"));
+            return;
+        }
+        target.setScheme(QStringLiteral("rtsp"));
+        target.setHost(QStringLiteral("127.0.0.1"));
+        target.setPort(tunnel->localPort());
+    }
+    QByteArray address = LiveDecoder::openAddress(target, opening.username, opening.password);
+
     Decoding d;
     d.format = avformat_alloc_context();
     d.format->interrupt_callback = {&interrupted, run};
@@ -109,7 +138,11 @@ void decode(LiveDecoderRun* run, const QUrl& url, QByteArray address) {
     // The login has done its job; this copy of it goes.
     address.fill('\0');
     if (err < 0) {
-        if (!run->stop)
+        if (run->stop)
+            return;
+        if (tunnel && tunnel->refused())
+            emit run->failed(QStringLiteral("open: the restream showed another certificate than the trusted one"));
+        else
             emit run->failed(QStringLiteral("open: %1").arg(errorText(err)));
         return;
     }
@@ -207,7 +240,8 @@ LiveDecoder::~LiveDecoder() {
     stop();
 }
 
-void LiveDecoder::start(const QUrl& url, const QString& username, const QString& password) {
+void LiveDecoder::start(const QUrl& url, const QString& username, const QString& password,
+                        const QString& fingerprint) {
     stop();
     auto run = std::make_shared<LiveDecoderRun>();
     m_run = run;
@@ -236,8 +270,8 @@ void LiveDecoder::start(const QUrl& url, const QString& username, const QString&
         std::lock_guard lock(workers().mutex);
         workers().runs.insert(run);
     }
-    std::thread([run, url, address = openAddress(url, username, password)]() mutable {
-        decode(run.get(), url, std::move(address));
+    std::thread([run, opening = Opening{url, username, password, fingerprint}] {
+        decode(run.get(), opening);
         std::lock_guard lock(workers().mutex);
         workers().runs.erase(run);
         workers().idle.notify_all();

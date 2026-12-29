@@ -98,7 +98,7 @@ void LiveVideoSink::play() {
     setShowing(false);
     LiveTiming::markUrl(m_lastUrl, QStringLiteral("rtsp open"));
     const RestreamAuth::Login login = RestreamAuth::loginFor(m_lastUrl);
-    m_decoder.start(QUrl(m_lastUrl), login.username, login.password);
+    m_decoder.start(QUrl(m_lastUrl), login.username, login.password, login.fingerprint);
 }
 
 void LiveVideoSink::close() {

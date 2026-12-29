@@ -295,7 +295,7 @@ void SiteCameraDirectory::startRestream(const QString& siteId, const QString& ca
             return;
         }
         const QString url = doc->object().value("restream_url").toString();
-        RestreamAuth::bind(url, guard);
+        RestreamAuth::bind(url, guard, doc->object().value("tls_fingerprint_sha256").toString());
         LiveTiming::bindUrl(url, key);
         (sub ? cam->subRestreamUrl : cam->mainRestreamUrl) = url;
         emit restreamStateChanged(siteId, cameraId, url, sub);

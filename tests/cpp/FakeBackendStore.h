@@ -53,6 +53,9 @@ class FakeBackendStore {
     // setup_token (401 without one, 403 with another). Setup creates the
     // user it names and uses the token up.
     void setFreshInstall(const QString& token) { m_setupToken = token; }
+    // While set, restream/start answers rtsps:// URLs with this certificate
+    // fingerprint, as a backend serving HTTPS does.
+    void setRestreamFingerprint(const QString& fingerprint) { m_restreamFingerprint = fingerprint; }
     // Puts prefix before every camera name, to tell sites apart.
     void setCameraPrefix(const QString& prefix);
     // The site's recordings.timezone setting at /system/settings.
@@ -117,6 +120,7 @@ class FakeBackendStore {
 
     QString m_baseUrl;
     QString m_setupToken;
+    QString m_restreamFingerprint;
     QString m_username;
     QString m_password;
     QString m_role = QStringLiteral("admin");
