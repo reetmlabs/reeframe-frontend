@@ -58,6 +58,9 @@ A new interface, and secure connections to sites.
 
 ### Changed
 
+- On first start the client adds every site listed in
+  `/etc/reeframe/frontend-defaults.json`, not only the first, since direct
+  mode now holds several sites.
 - Live view signs in to the restream of a backend that asks for a login, as
   the reeflow backend does, with the credentials from
   `GET /restream/credentials`. Backends that answer 404 there, such as the

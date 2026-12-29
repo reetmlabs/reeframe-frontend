@@ -31,9 +31,9 @@ sudo apt install ./reeframe-frontend_<version>_amd64.deb
 reeframe
 ```
 
-On first start, when no site exists yet, the client adds the first site listed
-in `/etc/reeframe/frontend-defaults.json`, if that file exists, and logs any
-others as skipped. You sign in to it as usual:
+On first start, when no site exists yet, the client adds the sites listed in
+`/etc/reeframe/frontend-defaults.json`, if that file exists, and opens the
+first one. You sign in to each as usual:
 
 ```json
 {"sites": [{"name": "This computer", "url": "http://localhost:8080"}]}

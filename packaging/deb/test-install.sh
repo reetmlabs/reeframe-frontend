@@ -28,7 +28,7 @@ test -f /opt/reeframe/licenses/Qt-LGPL-3.0.txt
 test -f /opt/reeframe/licenses/SOURCES.txt
 
 mkdir -p /etc/reeframe
-# Local mode holds one site, so only the first entry may be imported.
+# Direct mode holds several sites, so every entry is imported, in order.
 printf '%s\n' '{"sites":[{"name":"This computer","url":"http://localhost:8080"},{"name":"Other","url":"http://127.0.0.1:1"}]}' \
     > /etc/reeframe/frontend-defaults.json
 
@@ -56,7 +56,7 @@ grep -q '"/opt/reeframe/plugins/platforms/libqoffscreen.so" loaded library' /tmp
 
 db="$HOME/.local/share/Reeframe/Reeframe VMS/app.db"
 apt-get install -y -qq sqlite3 > /dev/null 2>&1
-sites=$(sqlite3 "$db" "SELECT s.name || ' ' || n.url FROM sites s JOIN nodes n ON n.site_id = s.id")
+sites=$(sqlite3 "$db" "SELECT s.name || ' ' || n.url FROM sites s JOIN nodes n ON n.site_id = s.id ORDER BY n.rowid" | paste -sd ';')
 echo "sites after first start: $sites"
-[ "$sites" = "This computer http://localhost:8080" ]
+[ "$sites" = "This computer http://localhost:8080;Other http://127.0.0.1:1" ]
 echo "install test passed on $PRETTY_NAME"
