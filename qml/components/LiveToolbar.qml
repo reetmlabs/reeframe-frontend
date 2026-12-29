@@ -7,7 +7,8 @@ import QtQuick
 
 // The Live area's toolbar in the top bar: Grid template (G), Edit layout
 // (E), Save / Save as with the unsaved dot (Ctrl+S, Ctrl+Shift+S), Float
-// (Ctrl+Shift+D), the timeline (Ctrl+T) and Full screen (F11).
+// (Ctrl+Shift+D) with Window options, the Matrices list, the timeline
+// (Ctrl+T) and Full screen (F11).
 Row {
     id: root
 
@@ -67,6 +68,34 @@ Row {
             CommandMenuItem { commandId: "matrix.float" }
             CommandMenuItem { commandId: "matrix.new" }
             CommandMenuItem { commandId: "matrix.remove" }
+        }
+    }
+
+    // Every matrix of the profile and where it is; a closed one opens again.
+    UiButton {
+        id: matricesButton
+        objectName: "liveMatrices"
+        variant: "ghost"
+        iconName: "stack-2"
+        toolTip: qsTr("Matrices")
+        Accessible.name: qsTr("Matrices")
+        Accessible.role: Accessible.ButtonMenu
+        onClicked: Matrices.listOpen = true
+        UiMenu {
+            objectName: "matricesMenu"
+            y: matricesButton.height
+            visible: Matrices.listOpen
+            onClosed: Matrices.listOpen = false
+            Repeater {
+                model: Matrices
+                UiMenuItem {
+                    required property MatrixEntry matrix
+                    objectName: "matrixItem_" + matrix.matrixId
+                    text: qsTr("%1 (%2)").arg(matrix.name).arg(matrix.placeText)
+                    iconName: matrix.parked ? "app-window" : "layout-grid"
+                    onTriggered: Matrices.openFromList(matrix)
+                }
+            }
         }
     }
 

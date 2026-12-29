@@ -189,18 +189,61 @@ class TestMatrixWindows : public QObject {
         QVERIFY(m_windows->note().contains("2 windows"));
     }
 
-    void closingAnExtraMatrixDocksIt() {
+    void closingAnExtraMatrixParksIt() {
         MatrixEntry* own = m_windows->mainMatrix();
         MatrixEntry* e = m_windows->entry(m_windows->newMatrix());
         QWindow* w = windowFor(e);
         e->addCamera("cam-a");
         w->close();
-        // Nothing asked and nothing lost: it swaps with the profile's own.
+        // Nothing asked and nothing lost: it stays in the profile, hidden.
         QCOMPARE(m_windows->rowCount(), 2);
-        QCOMPARE(m_windows->attached(), e);
-        QVERIFY(own->floating());
-        QVERIFY(m_windows->dirty());
+        QVERIFY(e->parked());
+        QVERIFY(!w->isVisible());
+        QCOMPARE(m_windows->attached(), own);
+        QCOMPARE(m_windows->windowCount(), 0);
+        QCOMPARE(e->placeText(), QStringLiteral("Closed"));
         QCOMPARE(e->cameraCount(), 1);
+        // Kept for the next start.
+        restart();
+        e = row(1);
+        QVERIFY(e->parked());
+        // The Matrices list opens it where it was.
+        w = windowFor(e);
+        QVERIFY(!w->isVisible());
+        m_windows->setListOpen(true);
+        m_windows->openFromList(e);
+        QVERIFY(!m_windows->listOpen());
+        QVERIFY(!e->parked());
+        QVERIFY(w->isVisible());
+        QCOMPARE(m_windows->windowCount(), 1);
+    }
+
+    void aParkedMatrixOpensOnlyUnderTheLimit() {
+        MatrixEntry* e = m_windows->entry(m_windows->newMatrix());
+        windowFor(e)->close();
+        QVERIFY(e->parked());
+        for (int i = 0; i < 4; ++i)
+            m_windows->newMatrix();
+        QCOMPARE(m_windows->windowCount(), 4);
+        e->open();
+        QVERIFY(e->parked());
+    }
+
+    void closingTheOwnMatrixParksItWhileAnotherIsInTheMainWindow() {
+        MatrixEntry* own = m_windows->mainMatrix();
+        MatrixEntry* e = m_windows->entry(m_windows->newMatrix());
+        windowFor(e);
+        QWindow* w = windowFor(own);
+        e->dock();
+        QCOMPARE(m_windows->attached(), e);
+        QVERIFY(w->isVisible());
+        w->close();
+        QVERIFY(own->parked());
+        QCOMPARE(m_windows->attached(), e);
+        // Docking it from closed swaps the other into a window.
+        own->dock();
+        QCOMPARE(m_windows->attached(), own);
+        QVERIFY(e->shown());
     }
 
     void removeMatrixAsksOnlyWhenItHasCameras() {

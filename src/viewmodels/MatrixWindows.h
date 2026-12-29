@@ -22,7 +22,8 @@ class ToastHub;
 // One matrix of the loaded profile: the profile's own, which the main window
 // shows unless it floats, or an extra one. Where its window is, and whether
 // it floats, is remembered at once; its tiles are saved with the profile.
-// Closing its window docks it; only Remove matrix takes an extra one away.
+// Closing its window parks it: it stays in the profile, hidden, until the
+// Matrices list opens it again. Only Remove matrix takes an extra one away.
 class MatrixEntry : public QObject {
     Q_OBJECT
     QML_NAMED_ELEMENT(MatrixEntry)
@@ -32,6 +33,10 @@ class MatrixEntry : public QObject {
     // The profile's own matrix, which can't be removed.
     Q_PROPERTY(bool main READ isMain CONSTANT)
     Q_PROPERTY(bool floating READ floating NOTIFY placeChanged)
+    // Its window is closed; it stays in the profile.
+    Q_PROPERTY(bool parked READ parked NOTIFY placeChanged)
+    // Where it is, for the Matrices list: "Main window", "Floating" or "Closed".
+    Q_PROPERTY(QString placeText READ placeText NOTIFY placeChanged)
     Q_PROPERTY(bool fullScreen READ fullScreen WRITE setFullScreen NOTIFY placeChanged)
     // "Default" or "Default, matrix 2", and the window title.
     Q_PROPERTY(QString name READ name NOTIFY nameChanged)
@@ -59,6 +64,10 @@ class MatrixEntry : public QObject {
     TileLayoutModel* layout() const { return m_layout; }
     bool isMain() const { return m_main; }
     bool floating() const { return m_record.floating; }
+    bool parked() const { return m_record.floating && m_record.parked; }
+    // Floating with its window open.
+    bool shown() const { return m_record.floating && !m_record.parked; }
+    QString placeText() const;
     bool fullScreen() const { return m_record.fullScreen; }
     void setFullScreen(bool fullScreen);
     QString name() const;
@@ -81,8 +90,12 @@ class MatrixEntry : public QObject {
     Q_INVOKABLE void save();
     // Into the main window; a matrix already there takes this one's window.
     Q_INVOKABLE void dock();
-    // The window's close button: docks it, like dock().
+    // The window's close button: parks it. The profile's own matrix docks
+    // instead while the main window has no matrix.
     Q_INVOKABLE void close();
+    // From the Matrices list: opens a parked matrix's window again, or
+    // brings a floating one to the front.
+    Q_INVOKABLE void open();
     // Takes an extra matrix out of the profile, asking first while it has
     // cameras. The profile's own matrix stays.
     Q_INVOKABLE void remove();
@@ -98,6 +111,7 @@ class MatrixEntry : public QObject {
     QWindow* window() const { return m_window; }
     void setActive(bool active);
     void setFloating(bool floating);
+    void setParked(bool parked);
     // Shows, hides and places the window as the record says.
     void applyPlace();
 
@@ -180,6 +194,8 @@ class MatrixWindows : public QAbstractListModel {
     // while the profile is unsaved.
     Q_PROPERTY(bool leaveAsked READ leaveAsked NOTIFY leaveAskedChanged)
     Q_PROPERTY(QString leaveQuestion READ leaveQuestion NOTIFY leaveAskedChanged)
+    // The Live toolbar's Matrices list.
+    Q_PROPERTY(bool listOpen READ listOpen WRITE setListOpen NOTIFY listOpenChanged)
 
   public:
     static MatrixWindows* create(QQmlEngine*, QJSEngine*) { return QmlInstance<MatrixWindows>::get(); }
@@ -202,6 +218,8 @@ class MatrixWindows : public QAbstractListModel {
     MatrixEntry* attached() const;
     MatrixEntry* mainMatrix() const { return m_entries.first(); }
     MatrixEntry* entry(const QString& matrixId) const;
+    void park(MatrixEntry* entry);
+    void reopen(MatrixEntry* entry);
     QString note() const;
     int windowCount() const;
     bool canOpenWindow() const { return windowCount() < kMaxWindows; }
@@ -213,6 +231,10 @@ class MatrixWindows : public QAbstractListModel {
     // matrix, else the one in the main window.
     MatrixEntry* activeMatrix() const;
     bool leaveAsked() const { return bool(m_leave); }
+    bool listOpen() const { return m_listOpen; }
+    void setListOpen(bool open);
+    // A row of the Matrices list: closes the list and opens the matrix.
+    Q_INVOKABLE void openFromList(MatrixEntry* entry);
     QString leaveQuestion() const { return m_leaveQuestion; }
 
     // Runs then at once, or, while the profile is unsaved, after Save or
@@ -242,6 +264,7 @@ class MatrixWindows : public QAbstractListModel {
     void windowsChanged();
     void dirtyChanged();
     void leaveAskedChanged();
+    void listOpenChanged();
 
   private:
     void rebuild();
@@ -258,4 +281,5 @@ class MatrixWindows : public QAbstractListModel {
     CameraWindowList* m_cameraWindows;
     std::function<void()> m_leave;
     QString m_leaveQuestion;
+    bool m_listOpen = false;
 };

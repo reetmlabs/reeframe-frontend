@@ -96,8 +96,11 @@ void AppDatabase::createSchema() {
                     width       INTEGER NOT NULL DEFAULT 0,
                     height      INTEGER NOT NULL DEFAULT 0,
                     screen      TEXT NOT NULL DEFAULT '',
-                    full_screen INTEGER NOT NULL DEFAULT 0
+                    full_screen INTEGER NOT NULL DEFAULT 0,
+                    parked      INTEGER NOT NULL DEFAULT 0
                 ))");
+        // The table came out before parked did: a database from then gets it.
+        QSqlQuery(m_db).exec("ALTER TABLE profile_matrices ADD COLUMN parked INTEGER NOT NULL DEFAULT 0");
         exec(R"(CREATE TABLE IF NOT EXISTS profile_site_assignments (
                     profile_id TEXT NOT NULL REFERENCES tile_profiles(id) ON DELETE CASCADE,
                     site_id    TEXT NOT NULL,
@@ -309,7 +312,7 @@ void AppDatabase::deleteTileProfile(const QString& id) {
 
 QList<ProfileMatrixRecord> AppDatabase::loadProfileMatrices(const QString& profileId) const {
     QSqlQuery q(m_db);
-    q.prepare("SELECT matrix_id, position, floating, x, y, width, height, screen, full_screen "
+    q.prepare("SELECT matrix_id, position, floating, x, y, width, height, screen, full_screen, parked "
               "FROM profile_matrices WHERE profile_id = ? ORDER BY position, rowid");
     q.addBindValue(profileId);
     q.exec();
@@ -323,6 +326,7 @@ QList<ProfileMatrixRecord> AppDatabase::loadProfileMatrices(const QString& profi
         r.geometry = QRect(q.value(3).toInt(), q.value(4).toInt(), q.value(5).toInt(), q.value(6).toInt());
         r.screen = q.value(7).toString();
         r.fullScreen = q.value(8).toBool();
+        r.parked = q.value(9).toBool();
         rows.append(r);
     }
     return rows;
@@ -331,8 +335,8 @@ QList<ProfileMatrixRecord> AppDatabase::loadProfileMatrices(const QString& profi
 void AppDatabase::saveProfileMatrix(const ProfileMatrixRecord& m) {
     QSqlQuery q(m_db);
     q.prepare("INSERT OR REPLACE INTO profile_matrices "
-              "(matrix_id, profile_id, position, floating, x, y, width, height, screen, full_screen) "
-              "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+              "(matrix_id, profile_id, position, floating, x, y, width, height, screen, full_screen, parked) "
+              "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
     q.addBindValue(m.matrixId);
     q.addBindValue(m.profileId);
     q.addBindValue(m.position);
@@ -343,6 +347,7 @@ void AppDatabase::saveProfileMatrix(const ProfileMatrixRecord& m) {
     q.addBindValue(m.geometry.height());
     q.addBindValue(m.screen);
     q.addBindValue(m.fullScreen ? 1 : 0);
+    q.addBindValue(m.parked ? 1 : 0);
     q.exec();
 }
 

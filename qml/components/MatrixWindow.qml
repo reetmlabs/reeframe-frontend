@@ -13,7 +13,8 @@ import "../ui"
 // floats and moves into the main window (mainHost) while it doesn't; it is
 // the same item, so video keeps running. The toolbar has the matrix's grid
 // template, Add camera, Save, full screen, dock back and, for an extra
-// matrix, Remove matrix. Closing the window docks the matrix.
+// matrix, Remove matrix. Closing the window parks the matrix: it stays in
+// the profile, and its view goes until the Matrices list opens it again.
 Window {
     id: win
 
@@ -157,16 +158,20 @@ Window {
         anchors { left: parent.left; right: parent.right; top: bar.visible ? bar.bottom : parent.top; bottom: parent.bottom }
     }
 
-    MatrixView {
-        objectName: win.matrix.main ? "matrixView" : "extraMatrixView"
-        parent: win.matrix.floating ? floatHost : win.mainHost
-        anchors.fill: parent
-        layout: win.matrix.layout
-        active: win.matrix.active
-        showBands: win.matrix.main
-        selectedCameraId: win.selectedCameraId
-        onCameraTileSelected: (cameraId, cameraName) => win.cameraTileSelected(cameraId, cameraName)
-        onRequestFullScreen: (params) => win.requestFullScreen(params)
+    // Gone while the matrix is parked, so its cameras stop streaming.
+    Loader {
+        active: !win.matrix.parked
+        sourceComponent: MatrixView {
+            objectName: win.matrix.main ? "matrixView" : "extraMatrixView"
+            parent: win.matrix.floating ? floatHost : win.mainHost
+            anchors.fill: parent
+            layout: win.matrix.layout
+            active: win.matrix.active
+            showBands: win.matrix.main
+            selectedCameraId: win.selectedCameraId
+            onCameraTileSelected: (cameraId, cameraName) => win.cameraTileSelected(cameraId, cameraName)
+            onRequestFullScreen: (params) => win.requestFullScreen(params)
+        }
     }
 
     RemoveMatrixDialog {

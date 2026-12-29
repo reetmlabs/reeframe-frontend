@@ -132,7 +132,40 @@ void MatrixEntry::save() { m_owner->saveAll(); }
 
 void MatrixEntry::dock() { m_owner->setFloating(this, false); }
 
-void MatrixEntry::close() { m_owner->setFloating(this, false); }
+void MatrixEntry::close() {
+    if (m_main && !m_owner->attached())
+        m_owner->setFloating(this, false);
+    else
+        m_owner->park(this);
+}
+
+void MatrixEntry::open() {
+    if (parked())
+        m_owner->reopen(this);
+    else if (shown() && m_window) {
+        m_window->raise();
+        m_window->requestActivate();
+    }
+}
+
+QString MatrixEntry::placeText() const {
+    if (!m_record.floating)
+        return tr("Main window");
+    return m_record.parked ? tr("Closed") : tr("Floating");
+}
+
+void MatrixEntry::setParked(bool parked) {
+    if (parked == m_record.parked)
+        return;
+    m_record.parked = parked;
+    if (parked) {
+        m_record.fullScreen = false;
+        setTemplateMenuOpen(false);
+        setCameraMenuOpen(false);
+    }
+    emit placeChanged();
+    applyPlace();
+}
 
 void MatrixEntry::remove() {
     if (m_main)
@@ -198,6 +231,7 @@ void MatrixEntry::setFloating(bool floating) {
     if (floating == m_record.floating)
         return;
     m_record.floating = floating;
+    m_record.parked = false;
     if (!floating) {
         m_record.fullScreen = false;
         setTemplateMenuOpen(false);
@@ -210,7 +244,7 @@ void MatrixEntry::setFloating(bool floating) {
 void MatrixEntry::applyPlace() {
     if (!m_window)
         return;
-    if (!m_record.floating) {
+    if (!shown()) {
         m_window->hide();
         return;
     }
@@ -242,7 +276,7 @@ void MatrixEntry::applyPlace() {
 }
 
 void MatrixEntry::rememberPlace() {
-    if (!m_window || !m_record.floating || m_window->visibility() != QWindow::Windowed)
+    if (!m_window || !shown() || m_window->visibility() != QWindow::Windowed)
         return;
     m_record.geometry = m_window->geometry();
     m_record.screen = m_window->screen() ? m_window->screen()->name() : QString();
@@ -387,18 +421,20 @@ MatrixEntry* MatrixWindows::entry(const QString& matrixId) const {
 QString MatrixWindows::note() const {
     if (attached())
         return {};
-    int floating = 0;
+    int shown = 0;
     for (MatrixEntry* e : m_entries)
-        floating += e->floating() ? 1 : 0;
+        shown += e->shown() ? 1 : 0;
     const QString name = mainMatrix()->name();
-    return floating == 1 ? tr("%1 is in its own window.").arg(name)
-                         : tr("%1 is in %2 windows.").arg(name).arg(floating);
+    if (shown == 0)
+        return tr("%1 has no open window. Matrices opens it again.").arg(name);
+    return shown == 1 ? tr("%1 is in its own window.").arg(name)
+                      : tr("%1 is in %2 windows.").arg(name).arg(shown);
 }
 
 int MatrixWindows::windowCount() const {
     int n = m_cameraWindows->rowCount();
     for (MatrixEntry* e : m_entries)
-        n += e->floating() ? 1 : 0;
+        n += e->shown() ? 1 : 0;
     return n;
 }
 
@@ -412,7 +448,7 @@ bool MatrixWindows::dirty() const {
 MatrixEntry* MatrixWindows::focusedFloating() const {
     const QWindow* focus = QGuiApplication::focusWindow();
     for (MatrixEntry* e : m_entries)
-        if (focus && e->window() == focus && e->floating())
+        if (focus && e->window() == focus && e->shown())
             return e;
     return nullptr;
 }
@@ -579,7 +615,12 @@ void MatrixWindows::setFloating(MatrixEntry* entry, bool floating) {
         }
         entry->setFloating(true);
     } else {
-        // The matrix in the main window takes this one's window.
+        // The matrix in the main window takes this one's window, which a
+        // parked matrix doesn't have open.
+        if (entry->parked() && attached() && !canOpenWindow()) {
+            toast(limitText());
+            return;
+        }
         entry->setFloating(false);
         MatrixEntry* there = nullptr;
         for (MatrixEntry* e : std::as_const(m_entries))
@@ -600,6 +641,45 @@ void MatrixWindows::setFloating(MatrixEntry* entry, bool floating) {
     emit windowsChanged();
     updateFocus();
     syncCommands();
+}
+
+void MatrixWindows::setListOpen(bool open) {
+    if (open == m_listOpen)
+        return;
+    m_listOpen = open;
+    emit listOpenChanged();
+}
+
+void MatrixWindows::openFromList(MatrixEntry* entry) {
+    setListOpen(false);
+    if (entry)
+        entry->open();
+}
+
+void MatrixWindows::park(MatrixEntry* entry) {
+    if (!entry || !entry->shown())
+        return;
+    entry->setParked(true);
+    persist(entry);
+    emit attachedChanged();
+    emit windowsChanged();
+    updateFocus();
+}
+
+void MatrixWindows::reopen(MatrixEntry* entry) {
+    if (!entry || !entry->parked())
+        return;
+    if (!canOpenWindow()) {
+        toast(limitText());
+        return;
+    }
+    entry->setParked(false);
+    persist(entry);
+    if (entry->window())
+        entry->window()->requestActivate();
+    emit attachedChanged();
+    emit windowsChanged();
+    updateFocus();
 }
 
 void MatrixWindows::removeMatrix(MatrixEntry* entry) {

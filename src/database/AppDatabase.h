@@ -70,6 +70,8 @@ struct ProfileMatrixRecord {
     QRect geometry;
     QString screen;
     bool fullScreen = false;
+    // Floating, with its window closed: still in the profile, not shown.
+    bool parked = false;
 };
 
 class AppDatabase : public QObject {

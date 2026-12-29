@@ -8,7 +8,8 @@ import Reeframe
 // Floating windows: Ctrl+Shift+D moves the profile's matrix (the same item)
 // into its own window while the timeline stays, Live says where it went, and
 // docking back or closing the window returns it. A profile can have more
-// matrices in windows of their own, removed only by Remove matrix, and a
+// matrices in windows of their own; closing one parks it until the Matrices
+// list opens it, and only Remove matrix takes it away. A
 // camera can open in a window. Leaving an unsaved profile asks first.
 TestCase {
     id: testCase
@@ -164,13 +165,25 @@ TestCase {
         verify(findChild(window.contentItem, "floatUnsaved").visible)
         mouseClick(findChild(window.contentItem, "floatSave"))
         verify(!LiveLayout.dirty)
-        // Closing docks it: it swaps with the profile's own matrix.
+        // Closing parks it: it stays in the profile, its window and view go.
         window.close()
         compare(Matrices.rowCount(), 2)
-        compare(Matrices.attached, entry)
-        tryVerify(() => view.Window.window !== window)
-        verify(LiveLayout.floating)
+        verify(entry.parked)
+        tryVerify(() => !window.visible)
+        tryVerify(() => findChild(window.contentItem, "extraMatrixView") === null)
+        compare(Matrices.windowCount, 0)
         verify(!LiveLayout.dirty)
+        // The Matrices list opens it again.
+        mouseClick(findChild(app, "liveMatrices"))
+        const menu = findChild(app, "matricesMenu")
+        tryVerify(() => menu.opened)
+        const item = findChild(menu.contentItem, "matrixItem_" + entry.matrixId)
+        verify(item.text.indexOf("Closed") > 0, item.text)
+        mouseClick(item)
+        verify(!entry.parked)
+        tryVerify(() => window.visible)
+        tryVerify(() => findChild(window.contentItem, "extraMatrixView") !== null)
+        verify(findChild(window.contentItem, "extraMatrixView").layout.hasCameraAssigned("cam-front"))
     }
 
     function test_8_removeMatrixAsksWhileItHasCameras() {
