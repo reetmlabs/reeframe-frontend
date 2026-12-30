@@ -48,6 +48,9 @@ class SecretStore : public QObject {
     QString value(const QString& key) const { return m_values.value(key); }
     // An empty value removes the key.
     void setValue(const QString& key, const QString& value);
+    // Sets several keys in one write, so a reader never finds some of them
+    // new and some old (an access and a refresh token, say).
+    void setValues(const QHash<QString, QString>& values);
     void removePrefix(const QString& prefix);
 
   signals:

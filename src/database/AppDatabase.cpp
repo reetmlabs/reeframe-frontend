@@ -272,6 +272,17 @@ void AppDatabase::saveSecret(const QString& key, const QString& value) {
     q.exec();
 }
 
+void AppDatabase::saveSecrets(const QHash<QString, QString>& values) {
+    m_db.transaction();
+    for (auto it = values.cbegin(); it != values.cend(); ++it) {
+        if (it.value().isEmpty())
+            deleteSecret(it.key());
+        else
+            saveSecret(it.key(), it.value());
+    }
+    m_db.commit();
+}
+
 void AppDatabase::deleteSecret(const QString& key) {
     QSqlQuery q(m_db);
     q.prepare("DELETE FROM secrets WHERE key = ?");

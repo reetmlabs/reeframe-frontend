@@ -110,6 +110,23 @@ class tst_SecretStore : public QObject {
         QCOMPARE(m_db->loadSecrets().value("a"), QStringLiteral("1"));
     }
 
+    void severalKeysGoInOneWrite() {
+        m_db->secrets()->setValues({{"a", "1"}, {"b", "2"}});
+        QCOMPARE(m_db->loadSecrets().value("a"), QStringLiteral("1"));
+        QCOMPARE(m_db->loadSecrets().value("b"), QStringLiteral("2"));
+        m_db->secrets()->setValues({{"a", "3"}, {"b", {}}});
+        QCOMPARE(m_db->loadSecrets().value("a"), QStringLiteral("3"));
+        QVERIFY(!m_db->loadSecrets().contains("b"));
+
+        MemoryKeychain keychain;
+        m_db->secrets()->useKeychain(&keychain);
+        QSignalSpy written(m_db->secrets(), &SecretStore::written);
+        m_db->secrets()->setValues({{"a", "4"}, {"b", "5"}});
+        QCOMPARE(written.count(), 1);
+        QCOMPARE(keychain.stored("a"), QStringLiteral("4"));
+        QCOMPARE(keychain.stored("b"), QStringLiteral("5"));
+    }
+
     void siteTokensKeptAsPreferencesMoveToTheStore() {
         CoordinatorManager coordinators(m_db);
         QString node;
