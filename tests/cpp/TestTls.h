@@ -1,0 +1,51 @@
+// SPDX-FileCopyrightText: 2026 Reeframe contributors
+// SPDX-License-Identifier: Apache-2.0
+
+#pragma once
+
+// Self-signed certificates for localhost and 127.0.0.1 that the fake
+// backend serves HTTPS and RTSPS with. Test-only: never use them elsewhere.
+// The second stands for a server whose certificate changed.
+namespace TestTls {
+
+inline constexpr char kCertificate[] = R"(-----BEGIN CERTIFICATE-----
+MIIBsDCCAVegAwIBAgIUXhIzGbmbPIE07HRycaq+Julh8DgwCgYIKoZIzj0EAwIw
+HzEdMBsGA1UEAwwUUmVlZnJhbWUgdGVzdCBzZXJ2ZXIwIBcNMjYxMjI5MDczODIy
+WhgPMjEyNjEyMDUwNzM4MjJaMB8xHTAbBgNVBAMMFFJlZWZyYW1lIHRlc3Qgc2Vy
+dmVyMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEg9NGXnV/A1KW/Esv3HmDJ0YY
+4M4L0N6K7BrI/zdEnK9EYT4aOnM8k4BW0w2zeu7njCiqqcEJE8bfA6Fq6cl28qNv
+MG0wHQYDVR0OBBYEFPhsWOWvaWLS71rvUZx/YL+vNTmgMB8GA1UdIwQYMBaAFPhs
+WOWvaWLS71rvUZx/YL+vNTmgMA8GA1UdEwEB/wQFMAMBAf8wGgYDVR0RBBMwEYIJ
+bG9jYWxob3N0hwR/AAABMAoGCCqGSM49BAMCA0cAMEQCIEdQsOPh7KnLppRafLlJ
+VYDOCJ67NZgNLryyB79xxfijAiBs56YUWLDiuDJerGTuawOn3ioNzhSQvqdj466G
+QYPXqA==
+-----END CERTIFICATE-----
+)";
+inline constexpr char kKey[] = R"(-----BEGIN PRIVATE KEY-----
+MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgaufwD2UnPaG8SDsm
+rsMZF7Re4BlkecZbZR7DsLF6UUKhRANCAASD00ZedX8DUpb8Sy/ceYMnRhjgzgvQ
+3orsGsj/N0Scr0RhPho6czyTgFbTDbN67ueMKKqpwQkTxt8DoWrpyXby
+-----END PRIVATE KEY-----
+)";
+
+inline constexpr char kOtherCertificate[] = R"(-----BEGIN CERTIFICATE-----
+MIIBvDCCAWOgAwIBAgIUOIjzgVFg+Ha+yS7t7T8lv9sFLZYwCgYIKoZIzj0EAwIw
+JTEjMCEGA1UEAwwaUmVlZnJhbWUgb3RoZXIgdGVzdCBzZXJ2ZXIwIBcNMjYxMjI5
+MDczODIyWhgPMjEyNjEyMDUwNzM4MjJaMCUxIzAhBgNVBAMMGlJlZWZyYW1lIG90
+aGVyIHRlc3Qgc2VydmVyMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEh+juAUmg
+Zs25QfwE6iJI+FOLPZPIQ8SQVc5P47RGvGpnGuiiw+uZvFOhz8PRJUHihFkiS9pz
+z72RJnpusSW+c6NvMG0wHQYDVR0OBBYEFLn1wH5ErJ2YxBVU07R2N2N9TCgyMB8G
+A1UdIwQYMBaAFLn1wH5ErJ2YxBVU07R2N2N9TCgyMA8GA1UdEwEB/wQFMAMBAf8w
+GgYDVR0RBBMwEYIJbG9jYWxob3N0hwR/AAABMAoGCCqGSM49BAMCA0cAMEQCICdP
+FeVdrJOb7DIJgGP/vVVuQ24RAktPgi2pj0MoQuJPAiBIKc30N4vkGYzWPzqBsteR
+mc5kio+xXfzzRK9j39iSlg==
+-----END CERTIFICATE-----
+)";
+inline constexpr char kOtherKey[] = R"(-----BEGIN PRIVATE KEY-----
+MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQggp7ndUcUvbCRMaon
+az5nQF+T7WkvC+edWDDf2vjxCpShRANCAASH6O4BSaBmzblB/ATqIkj4U4s9k8hD
+xJBVzk/jtEa8amca6KLD65m8U6HPw9ElQeKEWSJL2nPPvZEmem6xJb5z
+-----END PRIVATE KEY-----
+)";
+
+} // namespace TestTls

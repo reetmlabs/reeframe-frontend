@@ -36,7 +36,7 @@ TestCase {
     function cleanup() {
         panel.dailySummaries = []
         panel.dailySummaryLoading = false
-        panel._exportingRangeStart = ""
+        Jobs.clearFinished()
         maximizeSpy.clear()
         TimelineController.goLive()
     }
@@ -158,7 +158,10 @@ TestCase {
         verify(downloadButton !== null, "day download button not found")
         mouseClick(downloadButton, downloadButton.width / 2, downloadButton.height / 2)
 
-        compare(panel._exportingRangeStart, row.dayStartIso)
+        // The day goes to the Jobs list, as a whole calendar day.
+        tryVerify(() => Jobs.count > 0)
+        const title = Jobs.data(Jobs.index(0, 0), 257)  // the title role
+        verify(title.indexOf("Day List Test Camera, ") === 0 && title.indexOf("(24 h)") > 0, title)
         // Whole calendar day, not just the covered session's own span.
         verify(row.dayStartIso.indexOf("2026-07-23") === 0 || row.dayStartIso.indexOf("2026-07-22") === 0,
                "day bounds must be the calendar day, not the session's own start/end")

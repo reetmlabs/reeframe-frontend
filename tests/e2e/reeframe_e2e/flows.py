@@ -4,8 +4,13 @@
 """Steps several tests share, written the way a user would do them."""
 
 
+def go_to(app, area):
+    """Opens an area from the icon column, e.g. "Live" or "Automation"."""
+    app.find("page tab", area, within=app.find("page tab list", "Areas")).click()
+
+
 def add_site(app, name, url):
-    app.button("Sites").click()
+    go_to(app, "Sites")
     app.button("+ Add Site").click()
     dialog = app.find("dialog")
     app.field("Display name", within=dialog).type(name)
@@ -23,12 +28,25 @@ def sign_in(app, username, password):
     app.wait_gone("password text", timeout=10)
 
 
+def sign_in_to_coordinator(app, url):
+    """Starts Coordinator mode at url and signs in as the scenario's admin."""
+    go_to(app, "Sites")
+    app.find("list item", "Coordinator").click()
+    app.button("+ Add Coordinator").click()
+    dialog = app.find("dialog")
+    app.field("Coordinator URL", within=dialog).type(url)
+    app.button("Add", within=dialog).click()
+    # The Coordinator sign-in opens by itself once the connection exists.
+    app.field("Username").type("admin")
+    app.password_field().type("e2e-password")
+    app.button("Sign In").click()
+    app.wait_gone("password text", timeout=10)
+
+
 def open_pipelines(app):
-    """Opens the pipeline list from the sidebar's Pipelines group."""
-    app.button("Pipelines").click()
-    # The group and its first entry share the name; the entry is listed last.
-    app.wait_until(lambda: len(app.all("push button", "Pipelines")) >= 2)
-    app.all("push button", "Pipelines")[-1].click()
+    """Opens the pipeline list in Automation."""
+    go_to(app, "Automation")
+    app.find("list item", "Pipelines").click()
     return app.button("+ Add Pipeline")
 
 

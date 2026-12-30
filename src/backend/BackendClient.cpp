@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include "BackendClient.h"
+#include "TlsPin.h"
 #include <QDateTime>
+#include <QJsonArray>
 #include <QJsonObject>
 #include <QPointer>
 #include <QRestReply>
@@ -32,8 +34,22 @@ BackendClient::BackendClient(const QString& nodeId, const QUrl& baseUrl, QObject
         base.chop(1);
     m_baseUrl = QUrl(base);
 
+    // HTTPS replies are held to the pinned certificate.
+    TlsPin::guard(&m_nam, [this] { return m_pinnedFingerprint; }, [this] { return m_requiresPin; },
+                  [this](TlsPin::Outcome outcome, const QString& seen) {
+                      const QString trust = outcome == TlsPin::Outcome::Match      ? QStringLiteral("trusted")
+                                            : outcome == TlsPin::Outcome::Unpinned ? QStringLiteral("unknown")
+                                                                                   : QStringLiteral("changed");
+                      if (trust == m_trust && seen == m_serverFingerprint)
+                          return;
+                      m_trust = trust;
+                      m_serverFingerprint = seen;
+                      emit trustChanged();
+                  });
+
     m_expiryTimer.setSingleShot(true);
     connect(&m_expiryTimer, &QTimer::timeout, this, &BackendClient::refreshAccessToken);
+    connect(this, &BackendClient::sessionChanged, this, &BackendClient::fetchPermissions);
 
     // Always running, not just while unhealthy: the same timer must catch an
     // Online-to-Error mid-session drop, not only an Error-to-Online recovery.
@@ -51,6 +67,54 @@ BackendClient::BackendClient(const QString& nodeId, const QUrl& baseUrl, QObject
             fetchRestreamCredentials();
         }
     });
+}
+
+void BackendClient::setPinnedFingerprint(const QString& fingerprint) {
+    if (m_pinnedFingerprint == fingerprint)
+        return;
+    m_pinnedFingerprint = fingerprint;
+    emit trustChanged();
+}
+
+bool BackendClient::trustBlocked() const {
+    return m_trust == QLatin1String("unknown") || m_trust == QLatin1String("changed");
+}
+
+QString BackendClient::trustTitle() const {
+    if (m_trust == QLatin1String("unknown"))
+        return tr("Check the server's certificate");
+    if (m_trust == QLatin1String("changed"))
+        return tr("The server's certificate changed");
+    return {};
+}
+
+QString BackendClient::trustText() const {
+    if (m_trust == QLatin1String("unknown"))
+        return unknownServerText();
+    if (m_trust == QLatin1String("changed"))
+        return changedServerText();
+    return {};
+}
+
+QString BackendClient::unknownServerText() {
+    return tr("Compare this fingerprint with the one the server printed when it was installed. "
+              "On the server, \"reeframe-backend fingerprint\" shows it again. Trust the server "
+              "only if they are the same.");
+}
+
+QString BackendClient::changedServerText() {
+    return tr("The server shows another certificate than the one you trusted, so Reeframe "
+              "doesn't connect: someone may be in between. If the certificate was replaced on "
+              "purpose, remove the server in Sites and add it again.");
+}
+
+void BackendClient::trustServer() {
+    if (m_trust != QLatin1String("unknown") || m_serverFingerprint.isEmpty()
+        || !m_pinnedFingerprint.isEmpty())
+        return;
+    setPinnedFingerprint(m_serverFingerprint);
+    emit pinned(m_pinnedFingerprint);
+    checkHealth();
 }
 
 void BackendClient::checkHealth() {
@@ -181,28 +245,52 @@ void BackendClient::restoreSession(const QString& username, const QString& acces
     emit sessionChanged();
 }
 
-void BackendClient::signIn(const QString& username, const QString& password) {
+QString BackendClient::setupTokenText() {
+    return tr("This server is new. It creates its first user only with the setup token it printed "
+              "when it was installed, and keeps in a file in its data folder until it is used.");
+}
+
+void BackendClient::signIn(const QString& username, const QString& password,
+                           const QString& setupToken) {
     QJsonObject body;
     body["username"] = username;
     body["password"] = password;
-    const QJsonDocument doc(body);
+    const QJsonDocument loginDoc(body);
+    const QString token = setupToken.trimmed();
+    if (!token.isEmpty())
+        body["setup_token"] = token;
 
-    post("/auth/setup", doc, this, [this, doc](QRestReply& reply) {
+    post("/auth/setup", QJsonDocument(body), this, [this, loginDoc, token](QRestReply& reply) {
         if (reply.isSuccess()) {
+            if (std::exchange(m_setupTokenNeeded, false))
+                emit setupTokenNeededChanged();
             applySessionFromAuthResponse(reply);
             return;
         }
-        if (reply.httpStatus() != 409) {
+        const int status = reply.httpStatus();
+        // No answer at all: nothing to learn about setup.
+        if (status == 0 || status >= 500) {
             emit signInFailed(failureMessage(reply));
             return;
         }
-        // Setup already completed on this node, so fall back to a normal
-        // login with the same credentials the user just typed.
-        post("/auth/login", doc, this, [this](QRestReply& loginReply) {
-            if (loginReply.isSuccess())
+        if (status != 409 && !token.isEmpty()) {
+            emit signInFailed(tr("The server didn't accept the setup token: %1").arg(failureMessage(reply)));
+            return;
+        }
+        // Set up already (409), or setup was refused for want of a token,
+        // which a server that has its users may answer too: sign in with
+        // what the user typed.
+        const bool tokenMayBeNeeded = status != 409;
+        post("/auth/login", loginDoc, this, [this, tokenMayBeNeeded](QRestReply& loginReply) {
+            if (loginReply.isSuccess()) {
                 applySessionFromAuthResponse(loginReply);
-            else
-                emit signInFailed(failureMessage(loginReply));
+                return;
+            }
+            if (tokenMayBeNeeded && !m_setupTokenNeeded) {
+                m_setupTokenNeeded = true;
+                emit setupTokenNeededChanged();
+            }
+            emit signInFailed(failureMessage(loginReply));
         });
     });
 }
@@ -274,7 +362,53 @@ void BackendClient::refreshAccessToken() {
     });
 }
 
-void BackendClient::logout() { clearSession(); }
+void BackendClient::logout() {
+    // Tell the backend first, so the sign-out is logged. The request already
+    // carries the token, so the session can be dropped at once.
+    if (!m_accessToken.isEmpty())
+        post(QStringLiteral("/auth/logout"), QJsonDocument(), this, [](QRestReply&) {});
+    clearSession();
+}
+
+void BackendClient::fetchPermissions() {
+    if (m_accessToken.isEmpty()) {
+        m_permissionsToken.clear();
+        setPermissions({}, false);
+        return;
+    }
+    if (m_accessToken == m_permissionsToken)
+        return;
+    m_permissionsToken = m_accessToken;
+    get(QStringLiteral("/auth/me"), this, [this, sent = m_accessToken](QRestReply& reply) {
+        if (sent != m_accessToken)
+            return;
+        const auto doc = reply.isSuccess() ? reply.readJson() : std::nullopt;
+        const QJsonObject me = doc && doc->isObject() ? doc->object() : QJsonObject();
+        if (!me.contains(QLatin1String("permissions"))) {
+            // An older backend, or a failed request: hide nothing.
+            setPermissions({}, false);
+            return;
+        }
+        QStringList permissions;
+        for (const QJsonValue& p : me.value(QLatin1String("permissions")).toArray())
+            permissions << p.toString();
+        setPermissions(permissions, true);
+        if (m_role.isEmpty() && me.contains(QLatin1String("role"))) {
+            m_role = me.value(QLatin1String("role")).toString();
+            if (m_username.isEmpty())
+                m_username = me.value(QLatin1String("username")).toString();
+            emit sessionChanged();
+        }
+    });
+}
+
+void BackendClient::setPermissions(const QStringList& permissions, bool known) {
+    if (permissions == m_permissions && known == m_permissionsKnown)
+        return;
+    m_permissions = permissions;
+    m_permissionsKnown = known;
+    emit permissionsChanged();
+}
 
 void BackendClient::applySessionFromAuthResponse(QRestReply& reply) {
     const auto doc = reply.readJson();

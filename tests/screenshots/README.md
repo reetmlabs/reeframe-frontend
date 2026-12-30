@@ -23,7 +23,7 @@ A screen matches while at most 0.2% of its pixels differ by more than a small
 amount per color channel, which absorbs antialiasing noise. Areas that show
 the current date are painted over.
 
-To render the same everywhere, the screens use the DejaVu Sans font, UTC,
+To render the same everywhere, the screens use the bundled Inter font, UTC,
 software OpenGL from Mesa (llvmpipe) and a virtual X display, whatever the
 machine has.
 
@@ -34,8 +34,7 @@ cmake --build build --target reeframe-fe-screenshots
 tests/screenshots/run.sh build
 ```
 
-It needs Xvfb, Mesa and the font (Debian/Ubuntu: `xvfb libgl1-mesa-dri
-fonts-dejavu-core`). A failing screen leaves its new image in
+It needs Xvfb and Mesa (Debian/Ubuntu: `xvfb libgl1-mesa-dri`). A failing screen leaves its new image in
 `build/screenshot-output/actual` and the differing pixels in red in
 `build/screenshot-output/diff`.
 

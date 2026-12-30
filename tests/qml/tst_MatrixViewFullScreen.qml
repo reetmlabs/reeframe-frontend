@@ -47,6 +47,12 @@ TestCase {
         const expandButton = findChild(appUnderTest, "expandButton");
         verify(expandButton !== null, "expand button not found on camera tile");
 
+        // A tile's actions show while the pointer is over it.
+        const tile = findChild(appUnderTest, "matrixTileCameraStream");
+        mouseMove(tile, tile.width / 2, tile.height / 2);
+        tryCompare(expandButton, "visible", true);
+        // The action row places its buttons once it shows.
+        waitForPolish(expandButton.parent);
         mouseClick(expandButton, expandButton.width / 2, expandButton.height / 2);
 
         tryCompare(stack, "depth", 1);
@@ -68,6 +74,12 @@ TestCase {
 
         const expandButton = findChild(appUnderTest, "expandButton");
         verify(expandButton !== null, "expand button not found on camera tile");
+        // A tile's actions show while the pointer is over it.
+        const tile = findChild(appUnderTest, "matrixTileCameraStream");
+        mouseMove(tile, tile.width / 2, tile.height / 2);
+        tryCompare(expandButton, "visible", true);
+        // The action row places its buttons once it shows.
+        waitForPolish(expandButton.parent);
         mouseClick(expandButton, expandButton.width / 2, expandButton.height / 2);
         tryCompare(stack, "depth", 1);
 
@@ -85,6 +97,12 @@ TestCase {
 
         const expandButton = findChild(appUnderTest, "expandButton");
         verify(expandButton !== null, "expand button not found on camera tile");
+        // A tile's actions show while the pointer is over it.
+        const tile = findChild(appUnderTest, "matrixTileCameraStream");
+        mouseMove(tile, tile.width / 2, tile.height / 2);
+        tryCompare(expandButton, "visible", true);
+        // The action row places its buttons once it shows.
+        waitForPolish(expandButton.parent);
         mouseClick(expandButton, expandButton.width / 2, expandButton.height / 2);
         tryCompare(stack, "depth", 1);
 

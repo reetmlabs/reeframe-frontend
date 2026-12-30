@@ -5,6 +5,7 @@
 #include "QmlInstance.h"
 #include <QtQml/qqmlregistration.h>
 #include "ApiTypes.h"
+#include "RecordingDecoder.h"
 #include <QAbstractListModel>
 #include <QHash>
 #include <QList>
@@ -13,7 +14,7 @@
 #include <QVariantList>
 
 class SiteManager;
-class AuthenticatedRecordingDevice;
+class BackendClient;
 
 class RecordingModel : public QAbstractListModel {
     Q_OBJECT
@@ -43,6 +44,10 @@ class RecordingModel : public QAbstractListModel {
 
     bool loading() const { return m_loading; }
 
+    // Every cameraId here is a camera key (see CameraKey.h): another site's
+    // camera is reached through that site's session, and the key is echoed
+    // back on the signals.
+    //
     // from/to are RFC 3339 timestamps, e.g. "2026-07-20T00:00:00Z". Lists
     // chunks overlapping [from, to), oldest first.
     Q_INVOKABLE void fetchRecordings(const QString& cameraId, const QString& from,
@@ -52,11 +57,11 @@ class RecordingModel : public QAbstractListModel {
     // since multiple camera tiles share this one model instance.
     Q_INVOKABLE void resolvePlayback(const QString& cameraId, const QString& at);
 
-    // Lets QMediaPlayer play a Bearer-authenticated recording, since
-    // QMediaPlayer::setSource(QUrl) can't attach that header (see
-    // AuthenticatedRecordingDevice). mediaPlayer must be a QMediaPlayer (the
-    // QML MediaPlayer element is one); path is a playbackResolved streamUrl.
-    Q_INVOKABLE void attachAuthenticatedPlayback(QObject* mediaPlayer, const QString& path);
+    // The reader of a recording for RecordingDecoder: path is a
+    // playbackResolved streamUrl and cameraKey the camera it was resolved
+    // for, which names its site. Empty when that site is gone.
+    RecordingDecoder::Source recordingSource(const QString& path,
+                                             const QString& cameraKey) const;
 
     // Merges consecutive chunks (gap under gapToleranceSecs) into session
     // ranges, so chunking (an internal recording-safety detail) stays
@@ -113,6 +118,8 @@ class RecordingModel : public QAbstractListModel {
     void dailySummaryFetchFailed(const QString& message);
 
   private:
+    // The client of the key's site; cameraId gets the camera's id there.
+    BackendClient* clientFor(const QString& cameraKey, QString* cameraId) const;
     static RecordingDto fromJson(const QJsonObject& obj);
     static QVariantList parseDailySummary(const QJsonDocument& doc);
     void setLoading(bool v);
@@ -120,7 +127,4 @@ class RecordingModel : public QAbstractListModel {
     SiteManager* m_siteManager;
     QList<RecordingDto> m_recordings;
     bool m_loading = false;
-    // One device per player, so attachAuthenticatedPlayback() can tear down
-    // the previous one (QMediaPlayer::setSourceDevice() doesn't own it).
-    QHash<QObject*, QPointer<AuthenticatedRecordingDevice>> m_playbackDevices;
 };

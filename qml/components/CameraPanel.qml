@@ -12,7 +12,7 @@ Rectangle {
     width: 280
 
     // Set by whatever hosts this panel when it's sharing space with other
-    // dockable panels (see DockController.qml). dockShowPin is only ever
+    // dockable panels. dockShowPin is only ever
     // true when there's actually something to pin against.
     property bool dockShowPin: false
     property bool dockPinned: false
@@ -165,11 +165,22 @@ Rectangle {
             anchors { left: parent.left; leftMargin: 1; right: parent.right; top: parent.top }
 
             Text {
+                id: camerasTitle
                 text: qsTr("Cameras")
                 font.pixelSize: Theme.fontM
                 font.weight: Font.Medium
                 color: Theme.textPrimary
                 anchors { left: parent.left; leftMargin: Theme.spaceS; verticalCenter: parent.verticalCenter }
+            }
+
+            // With other sites listed below, the active site's badge.
+            SiteBadge {
+                readonly property var badge: SiteFacts.badges[SiteManager.activeSiteId] ?? ({ code: "" })
+                objectName: "activeSiteBadge"
+                visible: SiteCameras.hasOtherSites && badge.code.length > 0
+                code: badge.code
+                swatch: badge.color ?? Theme.textTertiary
+                anchors { left: camerasTitle.right; leftMargin: Theme.spaceS; verticalCenter: parent.verticalCenter }
             }
 
             HoverButton {
@@ -275,7 +286,7 @@ Rectangle {
                 clip: true
                 anchors {
                     left: parent.left; right: parent.right
-                    top: searchBar.bottom; bottom: selectionToolbar.top
+                    top: searchBar.bottom; bottom: otherSites.top
                     topMargin: Theme.spaceXs
                 }
 
@@ -332,6 +343,7 @@ Rectangle {
                             // the App.qml ghost snapshots them synchronously off that
                             // change, so setting active first would hand it stale values.
                             if (active) {
+                                DragSession.siteId = ""
                                 DragSession.cameraId = row.cameraId
                                 DragSession.cameraName = row.cameraName
                             }
@@ -408,6 +420,7 @@ Rectangle {
                        selecting, so normal browsing keeps its usual layout. */
                     Checkbox {
                         id: rowCheckbox
+                        Accessible.name: qsTr("Select %1").arg(row.cameraName)
                         visible: root.selectionMode
                         checked: root.isSelected(row.cameraId)
                         anchors { left: parent.left; leftMargin: Theme.spaceS; verticalCenter: parent.verticalCenter }
@@ -535,6 +548,23 @@ Rectangle {
 
                     Behavior on color { ColorAnimation { duration: Theme.durationFast } }
                 }
+            }
+
+            // The other sites' cameras, grouped by site, at most about half
+            // of the panel so the active site's list stays usable.
+            OtherSitesCameraList {
+                id: otherSites
+                visible: SiteCameras.hasOtherSites
+                filterText: searchBar.text
+                height: visible ? Math.min(implicitHeight, parent.height * 0.45) : 0
+                anchors { left: parent.left; right: parent.right; bottom: profileList.top }
+            }
+
+            ProfileList {
+                id: profileList
+                objectName: "profileListSection"
+                height: Math.min(implicitHeight, maximumHeight, parent.height * 0.3)
+                anchors { left: parent.left; right: parent.right; bottom: selectionToolbar.top }
             }
 
             Column {

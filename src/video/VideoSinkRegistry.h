@@ -21,16 +21,21 @@ class VideoSinkRegistry : public QObject {
     // QML's VideoSinkRegistry singleton is the instance main() created.
     static VideoSinkRegistry* create(QQmlEngine*, QJSEngine*) { return QmlInstance<VideoSinkRegistry>::get(); }
 
-    explicit VideoSinkRegistry(QObject* parent = nullptr);
+    // No default: QML would then make its own instance instead of create().
+    explicit VideoSinkRegistry(QObject* parent);
 
     Q_INVOKABLE void registerSink(const QString& cameraId, QObject* sink);
     Q_INVOKABLE void unregisterSink(const QString& cameraId, QObject* sink);
     Q_INVOKABLE QObject* sinkFor(const QString& cameraId) const;
     Q_INVOKABLE void notifyReleased(const QString& cameraId);
+    // How many video sinks are open, i.e. streams on screen in every
+    // window. A camera shown twice counts twice; sinkFor gives the latest.
+    int count() const;
 
   signals:
     void released(const QString& cameraId);
+    void countChanged();
 
   private:
-    QHash<QString, QPointer<QObject>> m_sinks;
+    QHash<QString, QList<QPointer<QObject>>> m_sinks;
 };

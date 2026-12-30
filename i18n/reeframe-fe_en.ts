@@ -1729,8 +1729,8 @@
     </message>
     <message>
         <location filename="../qml/views/SettingsView.qml" line="846"/>
-        <source>Open-source licences</source>
-        <translation>Open-source licences</translation>
+        <source>Open-source licenses</source>
+        <translation>Open-source licenses</translation>
     </message>
     <message>
         <location filename="../qml/views/SettingsView.qml" line="858"/>

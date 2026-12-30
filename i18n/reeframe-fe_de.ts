@@ -1729,7 +1729,7 @@
     </message>
     <message>
         <location filename="../qml/views/SettingsView.qml" line="846"/>
-        <source>Open-source licences</source>
+        <source>Open-source licenses</source>
         <translation>Open-Source-Lizenzen</translation>
     </message>
     <message>

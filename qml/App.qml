@@ -2,29 +2,18 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import QtQuick
-import QtQuick.Controls.Basic
 
 Item {
     id: root
 
-    // Shared by both maximize entry points: MatrixView's own tile
-    // double-click, and RecordingsPanel's daily-summary row double-click.
-    function openFullCameraView(params) {
-        const view = stack.push(Qt.resolvedUrl("views/FullCameraView.qml"), params)
-        view.viewRecordingsRequested.connect(function(camId, camName) {
-            recordingsPanel.showCamera(camId, camName)
-            dockController.bringToFront("recordings")
-        })
-        return view
-    }
+    readonly property alias liveArea: liveArea
 
     /* ----- Top bar ----- */
-    TopBar {
+    ShellTopBar {
         id: topBar
         objectName: "topBar"
         anchors { left: parent.left; right: parent.right; top: parent.top }
-        sidebarCollapsed: sidebar.collapsed
-        onSidebarToggleClicked: sidebar.collapsed = !sidebar.collapsed
+        toolbar: root.currentAreaItem ? root.currentAreaItem.toolbar : null
         onSignInRequested: root._maybeShowCoordinatorSignIn()
     }
 
@@ -34,215 +23,91 @@ Item {
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
     }
 
-    /* ----- Sidebar ----- */
-    Sidebar {
-        id: sidebar
+    /* ----- Icon column ----- */
+    IconRail {
+        id: iconRail
+        objectName: "iconRail"
         anchors { left: parent.left; top: topBar.bottom; bottom: statusBar.top }
     }
 
-    /* ----- Right dock -----
-       A persistent icon rail plus a content column showing whichever
-       panels are currently open. One open panel fills the whole column;
-       two overlap with only the front one visible until pinned, at which
-       point they split the column's height evenly. dockController tracks
-       open/front/split state by panel id. This block is the only place
-       that knows "cameras" and "recordings" are the two panels that exist. */
-    DockController { id: dockController; objectName: "rightDockController" }
-
-    Connections {
-        target: OverlayPrefs
-        function onCameraPanelOpenChanged() {
-            dockController.setOpen("cameras", OverlayPrefs.cameraPanelOpen)
-        }
-        function onRecordingsPanelOpenChanged() {
-            dockController.setOpen("recordings", OverlayPrefs.recordingsPanelOpen)
-        }
+    /* ----- Areas -----
+       Live is always there, so its video keeps running in every other area.
+       The others are made the first time they open and then kept. */
+    component AreaSlot: Loader {
+        required property string areaId
+        property bool _made: false
+        anchors.fill: parent
+        visible: Shell.currentArea === areaId
+        active: visible || _made
+        onLoaded: _made = true
     }
 
-    // DockController itself never persists front/back order (see its own
-    // header comment); only OverlayPrefs.cameraPanelOpen/recordingsPanelOpen
-    // are saved. Without this, the front panel would reset on every launch
-    // to whichever one rightDock.Component.onCompleted below adds last.
-    Connections {
-        target: dockController
-        function onOrderChanged() {
-            if (dockController.count > 0)
-                OverlayPrefs.frontDockPanel = dockController.order[dockController.order.length - 1]
+    readonly property AreaLayout currentAreaItem: {
+        if (Shell.currentArea === "live")
+            return liveArea
+        for (let i = 0; i < areasHost.children.length; ++i) {
+            const slot = areasHost.children[i]
+            if (slot !== liveArea && slot.visible)
+                return slot.item as AreaLayout
         }
+        return null
     }
 
     Item {
-        id: rightDock
-        objectName: "rightDock"
-        z: 1
-        anchors { right: parent.right; top: topBar.bottom; bottom: statusBar.top }
-        width: dockRail.width + dockContent.width
+        id: areasHost
+        anchors { left: iconRail.right; right: parent.right; top: topBar.bottom; bottom: statusBar.top }
 
-        function openPanel(id) {
-            if (id === "cameras")
-                OverlayPrefs.cameraPanelOpen = true
-            else if (id === "recordings")
-                OverlayPrefs.recordingsPanelOpen = true
-        }
-
-        function closePanel(id) {
-            if (id === "cameras")
-                OverlayPrefs.cameraPanelOpen = false
-            else if (id === "recordings")
-                OverlayPrefs.recordingsPanelOpen = false
-        }
-
-        function handleRailClick(id) {
-            if (!dockController.isOpen(id))
-                rightDock.openPanel(id)
-            else if (dockController.isFront(id))
-                rightDock.closePanel(id)
-            else
-                dockController.bringToFront(id)
-        }
-
-        Component.onCompleted: {
-            // Captured before either setOpen() call below, since each one
-            // triggers the persist-on-change Connections above and would
-            // otherwise clobber this with "recordings" (the fixed call
-            // order's own last-added panel) before it's ever read.
-            const savedFrontPanel = OverlayPrefs.frontDockPanel
-            dockController.setOpen("cameras", OverlayPrefs.cameraPanelOpen)
-            dockController.setOpen("recordings", OverlayPrefs.recordingsPanelOpen)
-            // The two setOpen() calls above always add "recordings" last
-            // (and therefore front) whenever both are open, so restore
-            // whichever panel was front last time, if it's open now.
-            dockController.bringToFront(savedFrontPanel)
-        }
-
-        Item {
-            id: dockContent
-            anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
-            width: dockController.count > 0 ? 280 : 0
-            clip: true
-
-            readonly property real slotHeight: dockController.count > 0
-                ? height / dockController.count : height
-
-            CameraPanel {
-                id: cameraPanel
-                objectName: "cameraPanel"
-                width: dockContent.width
-                height: dockController.splitMode ? dockContent.slotHeight : dockContent.height
-                y: 0
-                visible: dockController.isOpen("cameras")
-                z: dockController.indexOf("cameras")
-
-                dockShowPin: dockController.count >= 2 && dockController.isFront("cameras")
-                dockPinned: dockController.splitMode
-                onPinToggled: dockController.togglePin()
-            }
-
-            RecordingsPanel {
-                id: recordingsPanel
-                objectName: "recordingsPanel"
-                width: dockContent.width
-                height: dockController.splitMode ? dockContent.slotHeight : dockContent.height
-                y: dockController.splitMode ? dockContent.slotHeight : 0
-                visible: dockController.isOpen("recordings")
-                z: dockController.indexOf("recordings")
-
-                syncedCameraId: cameraPanel.selectedCameraId
-                syncedCameraName: cameraPanel.selectedCameraName
-
-                dockShowPin: dockController.count >= 2 && dockController.isFront("recordings")
-                dockPinned: dockController.splitMode
-                onPinToggled: dockController.togglePin()
-            }
-        }
-
-        DockRail {
-            id: dockRail
-            anchors { right: parent.right; top: parent.top; bottom: parent.bottom }
-            controller: dockController
-            entries: [
-                { id: "cameras", icon: "qrc:/tb/video.svg", label: qsTr("Cameras panel") },
-                { id: "recordings", icon: "qrc:/tb/player-play.svg", label: qsTr("Recordings panel") }
-            ]
-            onEntryClicked: (id) => rightDock.handleRailClick(id)
-        }
-    }
-
-    /* ----- Timeline bar -----
-       Shared by both tile mode (MatrixView) and maximized mode
-       (FullCameraView). It's the one control that drives TimelineController,
-       which every camera tile and FullCameraView read to decide whether to
-       show live video or a resolved recording. Lives outside both of them
-       so it stays put across that switch, and collapses down to a thin
-       strip for more matrix space without affecting either view's own
-       layout. */
-    TimelineBar {
-        id: timelineBar
-        objectName: "timelineBar"
-        anchors { left: sidebar.right; right: rightDock.left; bottom: statusBar.top }
-    }
-
-    /* ----- Content area ----- */
-    Item {
-        id: contentArea
-        anchors { left: sidebar.right; right: rightDock.left; top: topBar.bottom; bottom: timelineBar.top }
-
-        /* MatrixView is permanent (never destroyed), so video keeps running */
-        MatrixView {
-            id: matrixView
-            objectName: "matrixView"
+        LiveArea {
+            id: liveArea
+            objectName: "liveArea"
             anchors.fill: parent
-            selectedCameraId: cameraPanel.selectedCameraId
-            onCameraTileSelected: (cameraId, cameraName) => cameraPanel.selectCamera(cameraId, cameraName)
+            visible: Shell.currentArea === "live"
         }
 
-        /* Overlay stack. Solid background prevents matrix showing through;
-           views are created and destroyed normally via replace() */
-        StackView {
-            id: stack
-            objectName: "overlayStack"
-            anchors.fill: parent
-            visible: depth > 0
-            clip: true
-
-            background: Rectangle { color: Theme.surface }
-
-            replaceEnter: Transition {
-                NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Theme.durationFast; easing.type: Easing.OutCubic }
-            }
-            replaceExit: Transition {
-                NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Theme.durationFast; easing.type: Easing.OutCubic }
-            }
+        AreaSlot {
+            areaId: "search"
+            sourceComponent: SearchArea { objectName: "searchArea" }
         }
-
-        Component.onCompleted: {
-            sidebar.navigateTo.connect(function(url) {
-                if (url.toString().indexOf("MatrixView") !== -1)
-                    stack.clear()
-                else if (stack.depth === 0)
-                    stack.push(url)
-                else
-                    stack.replace(url)
-            })
-            matrixView.requestFullScreen.connect(function(params) {
-                root.openFullCameraView(params)
-            })
-            // The day row itself already called TimelineController.seekTo()
-            // scoped to this camera before emitting this (see
-            // RecordingsPanel.qml's day-row double-click handler).
-            recordingsPanel.maximizeCameraRequested.connect(function(camId, camName) {
-                const cam = CameraModel.cameraById(camId)
-                root.openFullCameraView({
-                    cameraId: camId,
-                    cameraName: camName,
-                    subRestreamUrl: cam.cameraSubRestreamUrl || "",
-                    mainRestreamUrl: cam.cameraMainRestreamUrl || "",
-                    isRecording: cam.cameraRecording || false,
-                    hasSubStream: (cam.cameraSubRtspUrl || "").length > 0
-                })
-            })
+        AreaSlot {
+            areaId: "events"
+            sourceComponent: EventsArea { objectName: "eventsArea" }
+        }
+        AreaSlot {
+            areaId: "cameras"
+            sourceComponent: CamerasArea { objectName: "camerasArea" }
+        }
+        AreaSlot {
+            id: automationSlot
+            areaId: "automation"
+            sourceComponent: AutomationArea { objectName: "automationArea" }
+        }
+        AreaSlot {
+            areaId: "sites"
+            sourceComponent: SitesArea { objectName: "sitesArea" }
+        }
+        AreaSlot {
+            areaId: "users"
+            sourceComponent: UsersArea { objectName: "usersArea" }
+        }
+        AreaSlot {
+            areaId: "audit"
+            sourceComponent: AuditArea { objectName: "auditArea" }
+        }
+        AreaSlot {
+            areaId: "health"
+            sourceComponent: HealthArea { objectName: "healthArea" }
         }
     }
+
+    // First run covers Live's work area while there is no site.
+    FirstRunPage {
+        objectName: "firstRunPage"
+        anchors { left: iconRail.right; right: parent.right; top: topBar.bottom; bottom: statusBar.top }
+        visible: FirstRun.active && Shell.currentArea === "live"
+    }
+
+    SettingsWindow { id: settingsWindow; objectName: "settingsWindow" }
+    ShortcutSheet { id: shortcutSheet; objectName: "shortcutSheet" }
 
     /* ----- Camera drag ghost -----
        Root-level so its coordinate space spans the whole window, crossing
@@ -268,7 +133,7 @@ Item {
         // MatrixView.qml's DropArea handlers enforce this on the drop side;
         // this mirrors it as drag feedback.
         readonly property bool blocked: DragSession.active
-            && TileLayoutModel.hasCameraAssigned(DragSession.cameraId)
+            && TileLayoutModel.hasCameraAssigned(DragSession.cameraId, DragSession.siteId)
 
         /* Drag.keys is still used for DropArea matching/highlighting
            (containsDrag), but the actual payload is read from DragSession
@@ -323,53 +188,70 @@ Item {
         objectName: "commandPalette"
 
         onCameraActivated: (cameraId) => {
-            cameraPanel.flashCamera(cameraId)
-            dockController.bringToFront("cameras")
+            Shell.currentArea = "live"
+            Shell.sidePanelVisible = true
+            if (liveArea.cameraPanel)
+                liveArea.cameraPanel.flashCamera(cameraId)
+            // Another site's camera is shown in Other sites instead.
+            SiteCameras.reveal(cameraId)
         }
 
+        // The list comes back from under an open editor or run.
         onPipelineActivated: (pipelineId) => {
-            sidebar.currentIndex = 1
-            sidebar.navigateTo(Qt.resolvedUrl("views/PipelineListView.qml"))
-            const pipelines = stack.currentItem as PipelineListView
+            Shell.setSection("automation", "pipelines")
+            Shell.currentArea = "automation"
+            const area = automationSlot.item as AutomationArea
+            if (area && area.stack.depth > 1)
+                area.stack.pop(null)
+            const pipelines = (area ? area.stack.currentItem : null) as PipelineListView
             if (pipelines)
                 pipelines.expandPipeline(pipelineId)
         }
 
         onSourceActivated: (sourceId) => {
-            sidebar.currentIndex = 2
-            sidebar.navigateTo(Qt.resolvedUrl("views/SourceListView.qml"))
-            const sources = stack.currentItem as SourceListView
+            Shell.setSection("automation", "sources")
+            Shell.currentArea = "automation"
+            const area = automationSlot.item as AutomationArea
+            if (area && area.stack.depth > 1)
+                area.stack.pop(null)
+            const sources = (area ? area.stack.currentItem : null) as SourceListView
             if (sources)
                 sources.flashSource(sourceId)
         }
     }
 
-    Shortcut {
-        sequence: "Ctrl+K"
-        context: Qt.ApplicationShortcut
-        onActivated: commandPalette.open()
+    CommandAction {
+        commandId: "search.open"
+        onTriggered: commandPalette.open()
+    }
+    CommandAction {
+        commandId: "shortcuts.open"
+        onTriggered: shortcutSheet.open()
     }
 
-    /* ----- Global undo-delete toast -----
-       Backs PendingDeletes.qml (see that file for why a global singleton is
-       needed instead of the local PendingDeleteQueue + Toast pair CameraPanel
-       still uses): a page-local Toast would be destroyed by App.qml's own
-       StackView before a deferred delete could show anything. */
-    Toast {
-        id: globalToast
-        objectName: "globalToast"
+    /* ----- Toasts -----
+       Bottom right above the status bar. PendingDeletes (see that file)
+       asks for its Undo toast here, since a page-local one would be
+       destroyed by App.qml's own StackView before a deferred delete could
+       show anything. */
+    ToastStack {
+        objectName: "toastStack"
+        // Left of an open inspector, so its Save button stays reachable.
+        anchors { right: parent.right; bottom: statusBar.top; margins: Theme.spaceM }
+        anchors.rightMargin: Theme.spaceM + (root.currentAreaItem && root.currentAreaItem.inspectorShown
+                                             ? Theme.inspectorWidth : 0)
         z: 1500
     }
 
     Connections {
         target: PendingDeletes
         function onToastRequested(message, ids, durationMs) {
-            globalToast.showWithAction(message, "Undo", ids, durationMs)
+            Toasts.showWithAction(message, qsTr("Undo"), ids, durationMs)
         }
     }
 
     Connections {
-        target: globalToast
+        target: Toasts
         function onActionTriggered(ids) {
             for (const id of ids)
                 PendingDeletes.cancel(id)
@@ -383,7 +265,7 @@ Item {
         target: PipelineModel
         function onDeletePipelineFailed(id, message) {
             PendingDeletes.clearFailed(id)
-            globalToast.show(qsTr("Couldn't delete pipeline: %1").arg(message), 5000)
+            Toasts.showError(qsTr("Couldn't delete pipeline: %1").arg(message))
         }
     }
 
@@ -393,7 +275,7 @@ Item {
         target: SourceModel
         function onDeleteSourceFailed(id, message) {
             PendingDeletes.clearFailed(id)
-            globalToast.show(qsTr("Couldn't delete source: %1").arg(message), 5000)
+            Toasts.showError(qsTr("Couldn't delete source: %1").arg(message))
         }
     }
 
@@ -401,7 +283,7 @@ Item {
         target: DestinationModel
         function onDeleteDestinationFailed(id, message) {
             PendingDeletes.clearFailed(id)
-            globalToast.show(qsTr("Couldn't delete destination: %1").arg(message), 5000)
+            Toasts.showError(qsTr("Couldn't delete destination: %1").arg(message))
         }
     }
 
@@ -422,8 +304,21 @@ Item {
         objectName: "loginView"
         anchors.fill: parent
         z: 2000
-        visible: root.needsLogin && !root._activeSiteIsCoordinator
+        // First run signs in as one of its steps.
+        // An untrusted server is ServerTrustView's, which lets Sites through.
+        visible: root.needsLogin && !root._activeSiteIsCoordinator && !FirstRun.active
+                 && !root._activeClient.trustBlocked
         siteName: SiteManager.activeSiteName
+        client: root._activeClient
+    }
+
+    // Above the sign-in gate: a server that isn't trusted gets no password.
+    ServerTrustView {
+        objectName: "serverTrustView"
+        anchors.fill: parent
+        z: 2001
+        visible: root._activeClient !== null && root._activeClient.trustBlocked
+                 && !FirstRun.active && Shell.currentArea !== "sites"
         client: root._activeClient
     }
 
@@ -431,6 +326,13 @@ Item {
         id: coordinatorSignInDialog
         objectName: "coordinatorSignInDialog"
     }
+
+    // A layout that mixes sites: its sites, and signing in to them.
+    LayoutSitesPopup {}
+    LayoutSignInDialog {}
+
+    // Switching profiles or quitting with unsaved changes.
+    LeaveProfileDialog {}
 
     // Checks CoordinatorManager directly rather than SiteManager's active site:
     // SiteManager only learns about a Coordinator site via GET /me/sites, which

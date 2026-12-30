@@ -2,8 +2,10 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include "AppDatabase.h"
+#include "SecretStore.h"
 #include <QDebug>
 #include <QDir>
+#include <QFile>
 #include <QSqlError>
 #include <QSqlQuery>
 #include <QStandardPaths>
@@ -20,7 +22,15 @@ AppDatabase::AppDatabase(QObject* parent) : QObject(parent) {
     if (!m_db.open())
         qFatal("AppDatabase: cannot open app.db: %s", qPrintable(m_db.lastError().text()));
 
-    migrate();
+    // Only its owner reads it: while the keychain is out of reach it holds
+    // sign-in tokens.
+    for (const QString& suffix : {QString(), QStringLiteral("-journal"), QStringLiteral("-wal"),
+                                  QStringLiteral("-shm")})
+        if (QFile::exists(dir + "/app.db" + suffix))
+            QFile::setPermissions(dir + "/app.db" + suffix, QFile::ReadOwner | QFile::WriteOwner);
+
+    createSchema();
+    m_secrets = new SecretStore(this, this);
 }
 
 AppDatabase::~AppDatabase() {
@@ -28,13 +38,20 @@ AppDatabase::~AppDatabase() {
     QSqlDatabase::removeDatabase("reeframe");
 }
 
-void AppDatabase::migrate() {
+void AppDatabase::createSchema() {
     exec("PRAGMA foreign_keys = ON");
+    // Deleted rows are overwritten, so a token moved to the keychain leaves
+    // nothing behind in the file.
+    exec("PRAGMA secure_delete = ON");
 
-    int version = preference("schema_version", "0").toInt();
-
-    if (version < 1) {
+    // One schema, no upgrade steps: there are no earlier databases to carry
+    // forward.
+    {
         exec(R"(CREATE TABLE IF NOT EXISTS preferences (
+                    key   TEXT PRIMARY KEY,
+                    value TEXT NOT NULL
+                ))");
+        exec(R"(CREATE TABLE IF NOT EXISTS secrets (
                     key   TEXT PRIMARY KEY,
                     value TEXT NOT NULL
                 ))");
@@ -49,6 +66,10 @@ void AppDatabase::migrate() {
                     url        TEXT NOT NULL,
                     created_at INTEGER NOT NULL
                 ))");
+        exec(R"(CREATE TABLE IF NOT EXISTS node_pins (
+                    node_id     TEXT PRIMARY KEY REFERENCES nodes(id) ON DELETE CASCADE,
+                    fingerprint TEXT NOT NULL
+                ))");
         exec(R"(CREATE TABLE IF NOT EXISTS matrix_profiles (
                     id         TEXT PRIMARY KEY,
                     name       TEXT NOT NULL,
@@ -60,11 +81,6 @@ void AppDatabase::migrate() {
                     token      TEXT NOT NULL,
                     expires_at INTEGER NOT NULL
                 ))");
-        setPreference("schema_version", "1");
-        version = 1;
-    }
-
-    if (version < 2) {
         exec(R"(CREATE TABLE IF NOT EXISTS tile_profiles (
                     id      TEXT PRIMARY KEY,
                     name    TEXT NOT NULL,
@@ -83,15 +99,34 @@ void AppDatabase::migrate() {
                     tile_id    TEXT NOT NULL REFERENCES tile_formations(id) ON DELETE CASCADE,
                     site_id    TEXT NOT NULL,
                     camera_id  TEXT NOT NULL DEFAULT '',
-                    PRIMARY KEY (profile_id, tile_id, site_id)
+                    PRIMARY KEY (profile_id, tile_id)
                 ))");
+        exec(R"(CREATE TABLE IF NOT EXISTS tile_profile_state (
+                    profile_id   TEXT PRIMARY KEY REFERENCES tile_profiles(id) ON DELETE CASCADE,
+                    grid_columns INTEGER NOT NULL DEFAULT 8,
+                    template     TEXT NOT NULL DEFAULT 'custom',
+                    saved_layout TEXT NOT NULL DEFAULT ''
+                ))");
+        exec(R"(CREATE TABLE IF NOT EXISTS profile_matrices (
+                    matrix_id   TEXT PRIMARY KEY,
+                    profile_id  TEXT NOT NULL REFERENCES tile_profiles(id) ON DELETE CASCADE,
+                    position    INTEGER NOT NULL DEFAULT 0,
+                    floating    INTEGER NOT NULL DEFAULT 0,
+                    x           INTEGER NOT NULL DEFAULT 0,
+                    y           INTEGER NOT NULL DEFAULT 0,
+                    width       INTEGER NOT NULL DEFAULT 0,
+                    height      INTEGER NOT NULL DEFAULT 0,
+                    screen      TEXT NOT NULL DEFAULT '',
+                    full_screen INTEGER NOT NULL DEFAULT 0,
+                    parked      INTEGER NOT NULL DEFAULT 0
+                ))");
+        // The table came out before parked did: a database from then gets it.
+        QSqlQuery(m_db).exec("ALTER TABLE profile_matrices ADD COLUMN parked INTEGER NOT NULL DEFAULT 0");
         exec(R"(CREATE TABLE IF NOT EXISTS profile_site_assignments (
                     profile_id TEXT NOT NULL REFERENCES tile_profiles(id) ON DELETE CASCADE,
                     site_id    TEXT NOT NULL,
                     PRIMARY KEY (profile_id, site_id)
                 ))");
-        setPreference("schema_version", "2");
-        version = 2;
     }
 }
 
@@ -141,6 +176,22 @@ void AppDatabase::insertNode(const QString& id, const QString& siteId, const QSt
     q.addBindValue(siteId);
     q.addBindValue(url);
     q.addBindValue(createdAt);
+    q.exec();
+}
+
+QString AppDatabase::nodePin(const QString& nodeId) const {
+    QSqlQuery q(m_db);
+    q.prepare("SELECT fingerprint FROM node_pins WHERE node_id = ?");
+    q.addBindValue(nodeId);
+    q.exec();
+    return q.next() ? q.value(0).toString() : QString();
+}
+
+void AppDatabase::setNodePin(const QString& nodeId, const QString& fingerprint) {
+    QSqlQuery q(m_db);
+    q.prepare("INSERT OR REPLACE INTO node_pins (node_id, fingerprint) VALUES (?, ?)");
+    q.addBindValue(nodeId);
+    q.addBindValue(fingerprint);
     q.exec();
 }
 
@@ -199,9 +250,47 @@ void AppDatabase::setPreference(const QString& key, const QString& value) {
     QSqlQuery q(m_db);
     q.prepare("INSERT OR REPLACE INTO preferences (key, value) VALUES (?, ?)");
     q.addBindValue(key);
+    // A null QString would bind as SQL NULL, which the column refuses.
+    q.addBindValue(value.isNull() ? QStringLiteral("") : value);
+    q.exec();
+}
+
+QHash<QString, QString> AppDatabase::loadSecrets() const {
+    QSqlQuery q(m_db);
+    q.exec("SELECT key, value FROM secrets");
+    QHash<QString, QString> out;
+    while (q.next())
+        out.insert(q.value(0).toString(), q.value(1).toString());
+    return out;
+}
+
+void AppDatabase::saveSecret(const QString& key, const QString& value) {
+    QSqlQuery q(m_db);
+    q.prepare("INSERT OR REPLACE INTO secrets (key, value) VALUES (?, ?)");
+    q.addBindValue(key);
     q.addBindValue(value);
     q.exec();
 }
+
+void AppDatabase::saveSecrets(const QHash<QString, QString>& values) {
+    m_db.transaction();
+    for (auto it = values.cbegin(); it != values.cend(); ++it) {
+        if (it.value().isEmpty())
+            deleteSecret(it.key());
+        else
+            saveSecret(it.key(), it.value());
+    }
+    m_db.commit();
+}
+
+void AppDatabase::deleteSecret(const QString& key) {
+    QSqlQuery q(m_db);
+    q.prepare("DELETE FROM secrets WHERE key = ?");
+    q.addBindValue(key);
+    q.exec();
+}
+
+void AppDatabase::clearSecrets() { exec("DELETE FROM secrets"); }
 
 void AppDatabase::exec(const QString& sql) {
     QSqlQuery q(m_db);
@@ -214,11 +303,11 @@ void AppDatabase::exec(const QString& sql) {
 QList<TileProfileRecord> AppDatabase::loadTileProfilesForSite(const QString& siteId) const {
     QSqlQuery q(m_db);
     q.prepare(R"(
-        SELECT id, name, site_id FROM tile_profiles WHERE site_id = ?
-        UNION
-        SELECT tp.id, tp.name, tp.site_id FROM tile_profiles tp
-          JOIN profile_site_assignments psa ON psa.profile_id = tp.id
-          WHERE psa.site_id = ?
+        SELECT id, name, site_id FROM tile_profiles
+          WHERE (site_id = ?
+                 OR id IN (SELECT profile_id FROM profile_site_assignments WHERE site_id = ?))
+            AND id NOT IN (SELECT matrix_id FROM profile_matrices WHERE matrix_id != profile_id)
+          ORDER BY rowid
     )");
     q.addBindValue(siteId);
     q.addBindValue(siteId);
@@ -227,6 +316,28 @@ QList<TileProfileRecord> AppDatabase::loadTileProfilesForSite(const QString& sit
     while (q.next())
         rows.append({q.value(0).toString(), q.value(1).toString(), q.value(2).toString()});
     return rows;
+}
+
+QList<TileProfileRecord> AppDatabase::loadAllTileProfiles() const {
+    QSqlQuery q(m_db);
+    q.exec("SELECT id, name, site_id FROM tile_profiles WHERE id NOT IN "
+           "(SELECT matrix_id FROM profile_matrices WHERE matrix_id != profile_id) ORDER BY rowid");
+    QList<TileProfileRecord> rows;
+    while (q.next())
+        rows.append({q.value(0).toString(), q.value(1).toString(), q.value(2).toString()});
+    return rows;
+}
+
+QStringList AppDatabase::profileCameraSiteIds(const QString& profileId) const {
+    QSqlQuery q(m_db);
+    q.prepare("SELECT DISTINCT site_id FROM tile_camera_bindings "
+              "WHERE profile_id = ? AND camera_id != '' ORDER BY site_id");
+    q.addBindValue(profileId);
+    q.exec();
+    QStringList ids;
+    while (q.next())
+        ids.append(q.value(0).toString());
+    return ids;
 }
 
 TileProfileRecord AppDatabase::loadTileProfile(const QString& id) const {
@@ -258,9 +369,76 @@ void AppDatabase::renameTileProfile(const QString& id, const QString& name) {
 
 void AppDatabase::deleteTileProfile(const QString& id) {
     QSqlQuery q(m_db);
+    // The profile's extra matrices are tile profiles too.
+    q.prepare("DELETE FROM tile_profiles WHERE id IN (SELECT matrix_id FROM profile_matrices "
+              "WHERE profile_id = ? AND matrix_id != profile_id)");
+    q.addBindValue(id);
+    q.exec();
+    q.prepare("DELETE FROM profile_matrices WHERE matrix_id = ?");
+    q.addBindValue(id);
+    q.exec();
     q.prepare("DELETE FROM tile_profiles WHERE id = ?");
     q.addBindValue(id);
     q.exec();
+}
+
+// - A profile's matrices -
+
+QList<ProfileMatrixRecord> AppDatabase::loadProfileMatrices(const QString& profileId) const {
+    QSqlQuery q(m_db);
+    q.prepare("SELECT matrix_id, position, floating, x, y, width, height, screen, full_screen, parked "
+              "FROM profile_matrices WHERE profile_id = ? ORDER BY position, rowid");
+    q.addBindValue(profileId);
+    q.exec();
+    QList<ProfileMatrixRecord> rows;
+    while (q.next()) {
+        ProfileMatrixRecord r;
+        r.matrixId = q.value(0).toString();
+        r.profileId = profileId;
+        r.position = q.value(1).toInt();
+        r.floating = q.value(2).toBool();
+        r.geometry = QRect(q.value(3).toInt(), q.value(4).toInt(), q.value(5).toInt(), q.value(6).toInt());
+        r.screen = q.value(7).toString();
+        r.fullScreen = q.value(8).toBool();
+        r.parked = q.value(9).toBool();
+        rows.append(r);
+    }
+    return rows;
+}
+
+void AppDatabase::saveProfileMatrix(const ProfileMatrixRecord& m) {
+    QSqlQuery q(m_db);
+    q.prepare("INSERT OR REPLACE INTO profile_matrices "
+              "(matrix_id, profile_id, position, floating, x, y, width, height, screen, full_screen, parked) "
+              "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+    q.addBindValue(m.matrixId);
+    q.addBindValue(m.profileId);
+    q.addBindValue(m.position);
+    q.addBindValue(m.floating ? 1 : 0);
+    q.addBindValue(m.geometry.x());
+    q.addBindValue(m.geometry.y());
+    q.addBindValue(m.geometry.width());
+    q.addBindValue(m.geometry.height());
+    q.addBindValue(m.screen);
+    q.addBindValue(m.fullScreen ? 1 : 0);
+    q.addBindValue(m.parked ? 1 : 0);
+    q.exec();
+}
+
+void AppDatabase::deleteProfileMatrix(const QString& matrixId) {
+    QSqlQuery q(m_db);
+    q.prepare("SELECT profile_id FROM profile_matrices WHERE matrix_id = ?");
+    q.addBindValue(matrixId);
+    q.exec();
+    const bool extra = q.next() && q.value(0).toString() != matrixId;
+    q.prepare("DELETE FROM profile_matrices WHERE matrix_id = ?");
+    q.addBindValue(matrixId);
+    q.exec();
+    if (extra) {
+        q.prepare("DELETE FROM tile_profiles WHERE id = ?");
+        q.addBindValue(matrixId);
+        q.exec();
+    }
 }
 
 // - Tile formations -
@@ -313,13 +491,11 @@ void AppDatabase::deleteTileFormation(const QString& id) {
 
 // - Camera bindings -
 
-QList<TileCameraBindingRecord> AppDatabase::loadTileCameraBindings(const QString& profileId,
-                                                                     const QString& siteId) const {
+QList<TileCameraBindingRecord> AppDatabase::loadTileCameraBindings(const QString& profileId) const {
     QSqlQuery q(m_db);
     q.prepare("SELECT profile_id, tile_id, site_id, camera_id "
-              "FROM tile_camera_bindings WHERE profile_id = ? AND site_id = ?");
+              "FROM tile_camera_bindings WHERE profile_id = ?");
     q.addBindValue(profileId);
-    q.addBindValue(siteId);
     q.exec();
     QList<TileCameraBindingRecord> rows;
     while (q.next())
@@ -356,5 +532,49 @@ void AppDatabase::insertProfileSiteAssignment(const QString& profileId, const QS
     q.prepare("INSERT OR IGNORE INTO profile_site_assignments (profile_id, site_id) VALUES (?, ?)");
     q.addBindValue(profileId);
     q.addBindValue(siteId);
+    q.exec();
+}
+
+QStringList AppDatabase::profileSiteAssignments(const QString& profileId) const {
+    QSqlQuery q(m_db);
+    q.prepare("SELECT site_id FROM profile_site_assignments WHERE profile_id = ? ORDER BY site_id");
+    q.addBindValue(profileId);
+    q.exec();
+    QStringList sites;
+    while (q.next())
+        sites << q.value(0).toString();
+    return sites;
+}
+
+void AppDatabase::deleteProfileSiteAssignments(const QString& profileId) {
+    QSqlQuery q(m_db);
+    q.prepare("DELETE FROM profile_site_assignments WHERE profile_id = ?");
+    q.addBindValue(profileId);
+    q.exec();
+}
+
+TileProfileState AppDatabase::loadTileProfileState(const QString& profileId) const {
+    QSqlQuery q(m_db);
+    q.prepare("SELECT grid_columns, template, saved_layout FROM tile_profile_state "
+              "WHERE profile_id = ?");
+    q.addBindValue(profileId);
+    q.exec();
+    TileProfileState state;
+    if (q.next()) {
+        state.columns = q.value(0).toInt();
+        state.templateId = q.value(1).toString();
+        state.savedLayout = q.value(2).toString();
+    }
+    return state;
+}
+
+void AppDatabase::saveTileProfileState(const QString& profileId, const TileProfileState& state) {
+    QSqlQuery q(m_db);
+    q.prepare("INSERT OR REPLACE INTO tile_profile_state "
+              "(profile_id, grid_columns, template, saved_layout) VALUES (?, ?, ?, ?)");
+    q.addBindValue(profileId);
+    q.addBindValue(state.columns);
+    q.addBindValue(state.templateId);
+    q.addBindValue(state.savedLayout);
     q.exec();
 }

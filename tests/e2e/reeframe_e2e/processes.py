@@ -6,6 +6,7 @@
 import json
 import os
 import signal
+import ssl
 import subprocess
 import urllib.request
 from pathlib import Path
@@ -21,24 +22,39 @@ def build_dir():
 
 
 class FakeBackend:
-    def __init__(self, scenario=HERE / "scenario.json"):
+    """args go to the fake backend, e.g. ("--deployment-id", "dep-other")."""
+
+    def __init__(self, scenario=HERE / "scenario.json", args=()):
         self.proc = subprocess.Popen(
-            [str(build_dir() / "reeframe-fe-fakebackend"), "--scenario", str(scenario)],
+            [str(build_dir() / "reeframe-fe-fakebackend"), "--scenario", str(scenario), *args],
             stdout=subprocess.PIPE,
             text=True,
         )
         self.url = self.proc.stdout.readline().strip()
-        if not self.url.startswith("http://"):
+        if not self.url.startswith(("http://", "https://")):
             raise RuntimeError(f"fake backend didn't start: {self.url!r}")
+        # The test's own requests: its certificate is self-signed, and the
+        # app is the one under test for checking it.
+        self._context = ssl._create_unverified_context() if self.url.startswith("https") else None
 
     def requests(self, method=None, path_prefix=""):
         """Requests the app sent so far, oldest first."""
-        with urllib.request.urlopen(self.url + "/__fake/requests", timeout=5) as reply:
+        with urllib.request.urlopen(self.url + "/__fake/requests", timeout=5,
+                                    context=self._context) as reply:
             seen = json.load(reply)
         return [
             r for r in seen
             if (method is None or r["method"] == method) and r["path"].startswith(path_prefix)
         ]
+
+    def add_event(self, camera_id, event_type="motion_started"):
+        """A new event happening now on the fake server."""
+        request = urllib.request.Request(
+            self.url + "/__fake/events", method="POST",
+            data=json.dumps({"camera_id": camera_id, "event_type": event_type}).encode(),
+            headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(request, timeout=5, context=self._context) as reply:
+            return json.load(reply)
 
     def stop(self):
         self.proc.send_signal(signal.SIGTERM)

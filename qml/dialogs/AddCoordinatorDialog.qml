@@ -110,10 +110,8 @@ Popup {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            CoordinatorManager.addConnection(urlField.text.trim())
-                            root.close()
-                        }
+                        // Closes by itself once Coordinator mode starts.
+                        onClicked: Connection.addCoordinator(urlField.text.trim())
                     }
 
                     Behavior on color { ColorAnimation { duration: Theme.durationFast } }

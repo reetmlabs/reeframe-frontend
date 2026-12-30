@@ -5,14 +5,14 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 
-// Manages Coordinator connections. Mirrors SiteManagerView's shape
-// deliberately (same header/list/empty-state structure) but without its
-// undoable-delete pattern: removing a Coordinator connection is a simpler,
-// immediate operation gated by ConfirmDialog alone.
+// The one Coordinator this app signs in to: its sign-in, and the endpoints
+// it is reached at, shown as connection details rather than accounts. In
+// direct mode it offers the switch; with no mode yet, Add Coordinator.
 Item {
     id: root
 
-    property string pendingUrl: ""
+    readonly property bool coordinatorMode: Connection.mode === "coordinator"
+    readonly property var client: root.coordinatorMode ? CoordinatorManager.clientFor(CoordinatorManager.activeEndpoint) : null
 
     // ----- Header -----
     Rectangle {
@@ -22,41 +22,44 @@ Item {
         anchors { left: parent.left; right: parent.right; top: parent.top }
 
         Text {
-            text: qsTr("Coordinators")
+            text: root.coordinatorMode ? qsTr("Coordinator · %1").arg(Connection.coordinatorName)
+                                       : qsTr("Coordinator")
+            Accessible.role: Accessible.Heading
+            Accessible.name: text
             font.pixelSize: Theme.fontM
             font.weight: Font.Medium
             color: Theme.textPrimary
-            anchors { left: parent.left; leftMargin: Theme.spaceL; verticalCenter: parent.verticalCenter }
+            elide: Text.ElideRight
+            anchors { left: parent.left; leftMargin: Theme.spaceL; right: headerActions.left; rightMargin: Theme.spaceM; verticalCenter: parent.verticalCenter }
         }
 
-        Rectangle {
-            id: addBtn
-            Accessible.role: Accessible.Button
-            Accessible.name: qsTr("+ Add Coordinator")
-            objectName: "addCoordinatorButton"
-            width: 140
-            height: 30
-            radius: Theme.radiusS
-            color: addMouse.containsMouse ? Qt.darker(Theme.accent, 1.1) : Theme.accent
+        Row {
+            id: headerActions
             anchors { right: parent.right; rightMargin: Theme.spaceL; verticalCenter: parent.verticalCenter }
+            spacing: Theme.spaceXs
+            visible: root.coordinatorMode
 
-            Text {
-                anchors.centerIn: parent
-                text: qsTr("+ Add Coordinator")
-                font.pixelSize: Theme.fontS
-                font.weight: Font.Medium
-                color: Theme.textOnAccent
+            ToolbarButton {
+                objectName: "addEndpointButton"
+                text: qsTr("Add endpoint")
+                showText: true
+                iconName: "plus"
+                onClicked: Connection.openEndpointDialog()
             }
-
-            MouseArea {
-                id: addMouse
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: addDialog.open()
+            ToolbarButton {
+                objectName: "changeCoordinatorButton"
+                text: qsTr("Change Coordinator…")
+                showText: true
+                iconSize: 0
+                onClicked: Connection.requestChangeCoordinator()
             }
-
-            Behavior on color { ColorAnimation { duration: Theme.durationFast } }
+            ToolbarButton {
+                objectName: "useDirectSitesButton"
+                text: qsTr("Use direct sites instead…")
+                showText: true
+                iconSize: 0
+                onClicked: Connection.requestSwitchToDirect()
+            }
         }
 
         Rectangle {
@@ -66,160 +69,170 @@ Item {
         }
     }
 
-    // ----- Connection list -----
+    // ----- Sign-in -----
+    Rectangle {
+        id: signInRow
+        visible: root.coordinatorMode
+        height: visible ? 52 : 0
+        color: "transparent"
+        anchors { left: parent.left; right: parent.right; top: header.bottom }
+
+        Column {
+            anchors { left: parent.left; leftMargin: Theme.spaceL; right: signInActions.left; rightMargin: Theme.spaceM; verticalCenter: parent.verticalCenter }
+            spacing: 2
+            Text {
+                objectName: "coordinatorSessionLabel"
+                text: CoordinatorManager.hasUnsignedConnection ? qsTr("Not signed in")
+                    : root.client ? qsTr("Signed in as %1").arg(root.client.username) : ""
+                font.pixelSize: Theme.fontS
+                font.weight: Font.Medium
+                color: CoordinatorManager.hasUnsignedConnection ? Theme.textDisabled : Theme.success
+            }
+            Text {
+                text: qsTr("One sign-in covers every site and endpoint of this Coordinator.")
+                font.pixelSize: Theme.fontXs
+                color: Theme.textSecondary
+                elide: Text.ElideRight
+                width: parent.width
+            }
+        }
+
+        Row {
+            id: signInActions
+            anchors { right: parent.right; rightMargin: Theme.spaceL; verticalCenter: parent.verticalCenter }
+            spacing: Theme.spaceXs
+
+        // Ends every session of the user, so it asks first and is kept apart
+        // from the plain Sign out, which only signs this app out.
+        ToolbarButton {
+            objectName: "signOutAllDevicesButton"
+            visible: !CoordinatorManager.hasUnsignedConnection
+            text: qsTr("Sign out on all devices…")
+            showText: true
+            iconSize: 0
+            onClicked: Connection.requestSignOutAllDevices()
+        }
+
+        ToolbarButton {
+            id: signInButton
+            objectName: "coordinatorSignInButton"
+            text: CoordinatorManager.hasUnsignedConnection ? qsTr("Sign in") : qsTr("Sign out")
+            showText: true
+            iconName: CoordinatorManager.hasUnsignedConnection ? "key" : "logout"
+            onClicked: {
+                if (CoordinatorManager.hasUnsignedConnection) {
+                    loginDialog.coordinatorUrl = CoordinatorManager.activeEndpoint
+                    loginDialog.client = root.client
+                    loginDialog.open()
+                } else {
+                    CoordinatorManager.logout()
+                }
+            }
+        }
+        }
+
+        Rectangle {
+            height: 1
+            color: Theme.border
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+        }
+    }
+
+    Text {
+        id: endpointsHeading
+        visible: root.coordinatorMode
+        text: qsTr("Endpoints")
+        Accessible.role: Accessible.Heading
+        Accessible.name: text
+        font.pixelSize: Theme.fontXs
+        font.weight: Font.Medium
+        color: Theme.textSecondary
+        topPadding: Theme.spaceM
+        bottomPadding: Theme.spaceXs
+        anchors { left: parent.left; leftMargin: Theme.spaceL; top: signInRow.bottom }
+    }
+
+    // ----- Endpoints of the deployment -----
     ListView {
         id: list
-        model: CoordinatorManager
+        model: root.coordinatorMode ? CoordinatorManager : null
         clip: true
-        anchors { left: parent.left; right: parent.right; top: header.bottom; bottom: parent.bottom }
+        anchors { left: parent.left; right: parent.right; top: endpointsHeading.bottom; bottom: parent.bottom }
+        Accessible.role: Accessible.List
+        Accessible.name: qsTr("Endpoints")
 
         delegate: Rectangle {
             id: row
             objectName: "coordinatorRow_" + url
 
             required property string url
-            required property bool hasSession
-            required property int index
-
-            readonly property var client: CoordinatorManager.clientFor(row.url)
+            required property bool active
 
             width: list.width
-            height: 52
-            color: rowMouse.containsMouse ? Theme.surfaceHover : "transparent"
+            height: 40
+            color: "transparent"
+            Accessible.role: Accessible.ListItem
+            Accessible.name: row.active ? qsTr("%1, in use").arg(row.url) : row.url
 
-            Row {
-                id: rightButtons
+            TblIcon {
+                id: endpointIcon
+                anchors { left: parent.left; leftMargin: Theme.spaceL; verticalCenter: parent.verticalCenter }
+                source: "qrc:/tb/server.svg"
+                size: Theme.iconS
+                color: row.active ? Theme.accent : Theme.textSecondary
+            }
+            Text {
+                anchors { left: endpointIcon.right; leftMargin: Theme.spaceS; right: inUse.left; rightMargin: Theme.spaceM; verticalCenter: parent.verticalCenter }
+                text: row.url
+                font.pixelSize: Theme.fontS
+                color: Theme.textPrimary
+                elide: Text.ElideMiddle
+            }
+            Text {
+                id: inUse
+                anchors { right: removeButton.left; rightMargin: Theme.spaceS; verticalCenter: parent.verticalCenter }
+                visible: row.active
+                text: qsTr("In use")
+                font.pixelSize: Theme.fontXs
+                color: Theme.accent
+            }
+            ToolbarButton {
+                id: removeButton
                 anchors { right: parent.right; rightMargin: Theme.spaceM; verticalCenter: parent.verticalCenter }
-                spacing: Theme.spaceS
-
-                Rectangle {
-                    Accessible.role: Accessible.Button
-                    Accessible.name: qsTr("Sign in")
-                    objectName: "coordinatorSignInButton_" + row.url
-                    visible: !row.hasSession
-                    width: visible ? 70 : 0
-                    height: 28
-                    radius: Theme.radiusS
-                    color: signInMouse.containsMouse ? Theme.surfaceHover : "transparent"
-                    border.color: Theme.border
-
-                    Text {
-                        anchors.centerIn: parent
-                        text: qsTr("Sign in")
-                        font.pixelSize: Theme.fontXs
-                        color: Theme.textPrimary
-                    }
-
-                    MouseArea {
-                        id: signInMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            loginDialog.coordinatorUrl = row.url
-                            loginDialog.client = row.client
-                            loginDialog.open()
-                        }
-                    }
-
-                    Behavior on color { ColorAnimation { duration: Theme.durationFast } }
-                }
-
-                Rectangle {
-                    width: 28
-                    height: 28
-                    radius: Theme.radiusS
-                    color: removeMouse.containsMouse ? Qt.rgba(Theme.error.r, Theme.error.g, Theme.error.b, 0.15) : "transparent"
-
-                    Text {
-                        anchors.centerIn: parent
-                        text: "✕"
-                        font.pixelSize: Theme.fontXs
-                        color: removeMouse.containsMouse ? Theme.error : Theme.textSecondary
-                    }
-
-                    MouseArea {
-                        id: removeMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            root.pendingUrl = row.url
-                            confirmDialog.open()
-                        }
-                    }
-
-                    Behavior on color { ColorAnimation { duration: Theme.durationFast } }
-                }
-            }
-
-            Column {
-                anchors {
-                    left: parent.left
-                    leftMargin: Theme.spaceL
-                    right: rightButtons.left
-                    rightMargin: Theme.spaceM
-                    verticalCenter: parent.verticalCenter
-                }
-                spacing: 2
-
-                Text {
-                    text: row.url
-                    font.pixelSize: Theme.fontS
-                    font.weight: Font.Medium
-                    color: Theme.textPrimary
-                    elide: Text.ElideMiddle
-                    width: parent.width
-                }
-
-                Text {
-                    objectName: "coordinatorRowSessionLabel_" + row.url
-                    text: row.hasSession && row.client
-                        ? qsTr("Signed in as %1").arg(row.client.username)
-                        : qsTr("Not signed in")
-                    font.pixelSize: Theme.fontXs
-                    color: row.hasSession ? Theme.success : Theme.textDisabled
-                    elide: Text.ElideRight
-                    width: parent.width
-                }
-            }
-
-            MouseArea {
-                id: rowMouse
-                anchors.fill: parent
-                hoverEnabled: true
-                z: -1
+                visible: CoordinatorManager.count > 1
+                text: qsTr("Remove endpoint %1").arg(row.url)
+                iconName: "x"
+                onClicked: Connection.removeEndpoint(row.url)
             }
         }
     }
 
-    // Declared after the ListView above so it stacks on top. ListView is a
-    // Flickable and captures clicks across its bounds even with no
-    // delegates, which would otherwise swallow clicks on this button.
+    // Declared after the ListView above so it stacks on top.
     EmptyState {
-        visible: CoordinatorManager.count === 0
+        objectName: "coordinatorEmptyState"
+        visible: !root.coordinatorMode
         anchors.centerIn: parent
         icon: "qrc:/tb/broadcast.svg"
-        title: qsTr("No Coordinators connected")
-        message: qsTr("Connect to a Coordinator to manage sites across a fleet.")
-        actionText: qsTr("+ Add Coordinator")
-        onActionClicked: addDialog.open()
+        title: Connection.mode === "direct" ? qsTr("This app connects to its sites directly")
+                                             : qsTr("No Coordinator")
+        message: Connection.mode === "direct"
+                 ? qsTr("To reach sites through a Coordinator instead, the direct sites are removed from this app first.")
+                 : qsTr("Sign in through a Coordinator to reach all its sites with one sign-in.")
+        actionText: Connection.mode === "direct" ? qsTr("Use a Coordinator instead…")
+                                                 : qsTr("+ Add Coordinator")
+        onActionClicked: Connection.requestAddCoordinator()
     }
 
     // ----- Dialogs -----
     AddCoordinatorDialog {
         id: addDialog
+        visible: Connection.pendingAdd === "coordinator"
+        onClosed: Connection.clearPendingAdd()
     }
+
+    AddEndpointDialog {}
 
     CoordinatorLoginDialog {
         id: loginDialog
-    }
-
-    ConfirmDialog {
-        id: confirmDialog
-        title: qsTr("Remove Coordinator connection")
-        message: qsTr("Remove this Coordinator connection? Its sites will no longer be reachable.")
-        confirmLabel: qsTr("Remove")
-        onConfirmed: CoordinatorManager.removeConnection(root.pendingUrl)
     }
 }

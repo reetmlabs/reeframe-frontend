@@ -5,9 +5,9 @@ import QtQuick
 import QtTest
 import Reeframe
 
-// A backend's restream login is fetched once a session exists and is added
-// only to the URL the player opens. A backend that answers 404 needs no
-// login, so its restream URLs stay as they are.
+// A backend's restream login is fetched once a session exists and goes to
+// the player next to the restream URL, never into it. A backend that answers
+// 404 needs no login.
 TestCase {
     id: testCase
     name: "RestreamCredentials"
@@ -33,16 +33,15 @@ TestCase {
         wait(100);
     }
 
-    function test_theLoginIsAddedToRestreamUrlsOfThatBackend() {
+    function test_theLoginGoesWithRestreamUrlsOfThatBackend() {
         EmptyBackend.restreamPassword = "s3cret";
         signInAndSettle();
         tryCompare(testCase.client, "hasRestreamCredentials", true, 2000);
 
         TestFactory.bindRestreamUrl("rtsp://10.0.0.5:8554/cam_1/sub", testCase.client);
-        compare(TestFactory.authenticatedRestreamUrl("rtsp://10.0.0.5:8554/cam_2/main"),
-                "rtsp://restream:s3cret@10.0.0.5:8554/cam_2/main");
-        compare(TestFactory.authenticatedRestreamUrl("rtsp://10.0.0.6:8554/cam_1/sub"),
-                "rtsp://10.0.0.6:8554/cam_1/sub", "another server gets no login");
+        compare(TestFactory.restreamLoginFor("rtsp://10.0.0.5:8554/cam_2/main"), "restream:s3cret");
+        compare(TestFactory.restreamLoginFor("rtsp://10.0.0.6:8554/cam_1/sub"), "",
+                "another server gets no login");
     }
 
     function test_aBackendAnswering404NeedsNoLogin() {
@@ -50,8 +49,7 @@ TestCase {
         compare(testCase.client.hasRestreamCredentials, false);
 
         TestFactory.bindRestreamUrl("rtsp://10.0.1.5:8554/cam_1/sub", testCase.client);
-        compare(TestFactory.authenticatedRestreamUrl("rtsp://10.0.1.5:8554/cam_1/sub"),
-                "rtsp://10.0.1.5:8554/cam_1/sub");
+        compare(TestFactory.restreamLoginFor("rtsp://10.0.1.5:8554/cam_1/sub"), "");
     }
 
     function test_signingOutForgetsTheLogin() {
@@ -62,20 +60,17 @@ TestCase {
         testCase.client.logout();
         tryCompare(testCase.client, "hasRestreamCredentials", false, 2000);
         TestFactory.bindRestreamUrl("rtsp://10.0.2.5:8554/cam_1/sub", testCase.client);
-        compare(TestFactory.authenticatedRestreamUrl("rtsp://10.0.2.5:8554/cam_1/sub"),
-                "rtsp://10.0.2.5:8554/cam_1/sub");
+        compare(TestFactory.restreamLoginFor("rtsp://10.0.2.5:8554/cam_1/sub"), "");
     }
 
-    function test_urlsWithTheirOwnLoginOrOtherSchemesAreLeftAlone() {
+    function test_otherSchemesGetNoLogin() {
         EmptyBackend.restreamPassword = "s3cret";
         signInAndSettle();
         tryCompare(testCase.client, "hasRestreamCredentials", true, 2000);
 
-        TestFactory.bindRestreamUrl("rtsp://10.0.3.5:8554/cam_1/sub", testCase.client);
-        compare(TestFactory.authenticatedRestreamUrl("rtsp://me:pw@10.0.3.5:8554/cam_1/sub"),
-                "rtsp://me:pw@10.0.3.5:8554/cam_1/sub");
+        TestFactory.bindRestreamUrl("rtsps://10.0.3.5:8322/cam_1/sub", testCase.client);
+        compare(TestFactory.restreamLoginFor("rtsps://10.0.3.5:8322/cam_1/sub"), "restream:s3cret");
         TestFactory.bindRestreamUrl("http://10.0.3.5:8554/x", testCase.client);
-        compare(TestFactory.authenticatedRestreamUrl("http://10.0.3.5:8554/x"),
-                "http://10.0.3.5:8554/x");
+        compare(TestFactory.restreamLoginFor("http://10.0.3.5:8554/x"), "");
     }
 }

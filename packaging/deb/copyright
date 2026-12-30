@@ -7,6 +7,12 @@ Copyright: 2026 Reeframe contributors
 License: Apache-2.0
  See /opt/reeframe/licenses/Reeframe-LICENSE.txt.
 
+Files: opt/reeframe/bin/*
+Copyright: 2026 Reeframe contributors; Frank Osterfeld and QtKeychain contributors
+License: Apache-2.0 and BSD-3-Clause
+ The app is built with QtKeychain, under the BSD 3-Clause license in
+ /opt/reeframe/licenses/QtKeychain-LICENSE.txt.
+
 Files: opt/reeframe/lib/* opt/reeframe/plugins/* opt/reeframe/qml/*
 Copyright: The Qt Company Ltd. and other contributors; FFmpeg contributors;
  Unicode, Inc. and others

@@ -57,6 +57,7 @@ cp /usr/share/common-licenses/LGPL-3 "$lic/Qt-LGPL-3.0.txt"
 cp /usr/share/common-licenses/GPL-3 "$lic/Qt-GPL-3.0.txt"
 cp /usr/share/common-licenses/LGPL-2.1 "$lic/FFmpeg-LGPL-2.1.txt"
 cp "$here/licenses/ICU-LICENSE.txt" "$lic/ICU-LICENSE.txt"
+cp "$here/licenses/QtKeychain-LICENSE.txt" "$lic/QtKeychain-LICENSE.txt"
 ffmpeg_report=$(python3 "$here/ffmpeg-license.py" "$app/lib")
 
 # The source tarballs in lgpl-sources.txt must be exactly those of the Qt

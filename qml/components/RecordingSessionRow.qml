@@ -15,18 +15,7 @@ Rectangle {
     required property var sizeBytes
     required property int index
 
-    // True while ExportModel is tracking an export THIS row started.
-    // The caller decides this (by comparing its own "which range is
-    // exporting" tracker against this row's startTime) since ExportModel
-    // itself only ever tracks one export job at a time, app-wide.
-    property bool exportBusy: false
-    // True while some OTHER row's export is in flight. Disables this
-    // row's button rather than letting two exports race.
-    property bool exportBlocked: false
-
-    // Emitted right before this row calls ExportModel.requestExport().
-    // The caller uses this to start tracking this row as the busy one.
-    signal exportRequested()
+    property string cameraName: ""
 
     objectName: "recordingSessionRow_" + index
     height: 36
@@ -57,7 +46,7 @@ Rectangle {
     Column {
         anchors {
             left: parent.left; leftMargin: Theme.spaceS
-            right: exportArea.left; rightMargin: Theme.spaceS
+            right: exportButton.left; rightMargin: Theme.spaceS
             verticalCenter: parent.verticalCenter
         }
 
@@ -87,63 +76,24 @@ Rectangle {
         onTapped: TimelineController.seekTo(root.startTime)
     }
 
-    /* ----- Export action ----- */
-    Item {
-        id: exportArea
-        width: root.exportBusy ? 70 : 24
-        height: 24
-        anchors { right: parent.right; rightMargin: Theme.spaceS; verticalCenter: parent.verticalCenter }
+    /* ----- Export action: the clip goes to the Jobs list ----- */
+    TblIcon {
+        id: exportButton
+        objectName: "recordingSessionRowExportButton_" + root.index
+        Accessible.role: Accessible.Button
+        Accessible.name: qsTr("Export session")
+        Accessible.onPressAction: Jobs.addRange(root.cameraId, root.cameraName, root.startTime, root.endTime)
+        anchors { right: parent.right; rightMargin: Theme.spaceS + 4; verticalCenter: parent.verticalCenter }
+        source: "qrc:/tb/download.svg"
+        size: 16
+        color: exportMouse.containsMouse ? Theme.textPrimary : Theme.textSecondary
 
-        TblIcon {
-            objectName: "recordingSessionRowExportButton_" + root.index
-            visible: !root.exportBusy
-            source: "qrc:/tb/download.svg"
-            size: 16
-            color: root.exportBlocked ? Theme.textDisabled
-                 : (exportMouse.containsMouse ? Theme.textPrimary : Theme.textSecondary)
-            anchors.centerIn: parent
-
-            MouseArea {
-                id: exportMouse
-                anchors.fill: parent
-                hoverEnabled: true
-                enabled: !root.exportBlocked
-                cursorShape: Qt.PointingHandCursor
-                onClicked: {
-                    root.exportRequested()
-                    const endIso = root.endTime || new Date().toISOString()
-                    ExportModel.requestExport(root.cameraId, root.startTime, endIso)
-                }
-            }
-        }
-
-        Text {
-            objectName: "recordingSessionRowExportStatus_" + root.index
-            visible: root.exportBusy && ExportModel.status !== "completed"
-            anchors.centerIn: parent
-            text: ExportModel.status === "failed" ? qsTr("Failed") : qsTr("Exporting…")
-            font.pixelSize: Theme.fontXs - 1
-            color: ExportModel.status === "failed" ? Theme.error : Theme.textSecondary
-        }
-
-        Text {
-            objectName: "recordingSessionRowExportSaveButton_" + root.index
-            visible: root.exportBusy && ExportModel.status === "completed"
-            anchors.centerIn: parent
-            text: qsTr("Save…")
-            font.pixelSize: Theme.fontXs
-            font.weight: Font.Medium
-            color: Theme.accent
-
-            MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: {
-                    const path = ExportModel.chooseSaveLocation()
-                    if (path.length > 0)
-                        ExportModel.downloadTo(path)
-                }
-            }
+        MouseArea {
+            id: exportMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: Jobs.addRange(root.cameraId, root.cameraName, root.startTime, root.endTime)
         }
     }
 }

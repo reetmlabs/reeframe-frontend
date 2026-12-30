@@ -65,11 +65,22 @@ Popup {
                 elide: Text.ElideMiddle
             }
 
+            Text {
+                objectName: "coordinatorLoginEndedReason"
+                visible: text.length > 0
+                text: root.client ? root.client.endedReason : ""
+                font.pixelSize: Theme.fontS
+                color: Theme.textSecondary
+                width: parent.width
+                wrapMode: Text.WordWrap
+            }
+
             Item { width: 1; height: Theme.spaceXs }
 
             TextField {
                 id: usernameField
                 objectName: "coordinatorLoginUsernameField"
+                Accessible.name: qsTr("Username")
                 width: parent.width
                 height: 36
                 placeholderText: qsTr("Username")

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include "SiteManager.h"
+#include "SecretStore.h"
 #include "AppDatabase.h"
 #include "CoordinatorClient.h"
 #include "CoordinatorManager.h"
@@ -16,6 +17,7 @@
 #include <QStringList>
 #include <QUrl>
 #include <QUuid>
+#include <algorithm>
 #include <iterator>
 
 // Matches BackendClient's own health-poll interval, for the same reason: light
@@ -31,8 +33,11 @@ constexpr auto kDefaultSitesImportedKey = "default_sites_imported";
 SiteManager::SiteManager(AppDatabase* db, CoordinatorManager* coordinatorManager, QObject* parent)
     : QAbstractListModel(parent), m_db(db), m_coordinatorManager(coordinatorManager) {
     connect(this, &QAbstractListModel::rowsInserted, this, &SiteManager::countChanged);
+    connect(this, &SiteManager::activeSiteChanged, this, &SiteManager::activeSiteIndexChanged);
     connect(this, &QAbstractListModel::rowsRemoved, this, &SiteManager::countChanged);
-    connect(m_coordinatorManager, &CoordinatorManager::countChanged, this,
+    // Only a mode change rebuilds: adding or removing an endpoint of the
+    // deployment keeps the same sites.
+    connect(m_coordinatorManager, &CoordinatorManager::modeChanged, this,
             &SiteManager::rebuildForModeChange);
     // A session change (sign-in or sign-out) needs the same rebuild: a fresh
     // GET /me/sites, or pruning a signed-out connection's sites from the
@@ -97,6 +102,8 @@ QVariant SiteManager::data(const QModelIndex& index, int role) const {
     }
     case SiteCoordinatorUrlRole:
         return site.coordinatorUrl;
+    case SiteProRequiredRole:
+        return site.proRequired;
     default:
         return {};
     }
@@ -111,14 +118,30 @@ QHash<int, QByteArray> SiteManager::roleNames() const {
         {SitePrimaryUrlRole, "sitePrimaryUrl"},
         {SiteVersionRole, "siteVersion"},
         {SiteCoordinatorUrlRole, "siteCoordinatorUrl"},
+        {SiteProRequiredRole, "siteProRequired"},
     };
 }
 
 void SiteManager::setActiveSiteIndex(int i) {
-    if (i == m_activeSiteIndex || i < 0 || i >= m_sites.size())
+    if (i == m_activeSiteIndex || i < 0 || i >= m_sites.size() || m_sites.at(i).proRequired)
         return;
     m_activeSiteIndex = i;
     emit activeSiteChanged();
+}
+
+void SiteManager::requestActiveSite(int i) {
+    if (i == m_activeSiteIndex || i < 0 || i >= m_sites.size() || m_sites.at(i).proRequired) {
+        emit activeSiteIndexChanged();
+        return;
+    }
+    const QString id = m_sites.at(i).id;
+    auto go = [this, id] { setActiveSiteIndex(siteIndexById(id)); };
+    if (!m_switchGuard) {
+        go();
+        return;
+    }
+    m_switchGuard(tr("Save the changes to the layout before switching to %1?").arg(m_sites.at(i).name),
+                  go, [this] { emit activeSiteIndexChanged(); });
 }
 
 QString SiteManager::activeSiteId() const {
@@ -173,22 +196,22 @@ int SiteManager::importDefaultSites(const QString& path) {
         entries.append({name, url});
     }
 
-    // Local mode holds a single site, so only the first entry is added.
-    if (entries.size() > 1) {
-        QStringList skipped;
-        for (qsizetype i = 1; i < entries.size(); ++i)
-            skipped.append(entries.at(i).first);
-        qInfo() << "SiteManager: local mode holds one site, so only" << entries.first().first
-                << "was imported from" << path << "and these were skipped:" << skipped;
-    }
+    // Direct mode holds any number of sites, each with its own sign-in.
+    for (const auto& entry : entries)
+        addNode(addSite(entry.first), entry.second);
     if (!entries.isEmpty())
-        addNode(addSite(entries.first().first), entries.first().second);
+        setActiveSiteIndex(0);
     m_db->setPreference(kDefaultSitesImportedKey, "1");
-    return entries.isEmpty() ? 0 : 1;
+    return int(entries.size());
 }
 
 void SiteManager::resetDefaultSitesImportForTest() {
     m_db->setPreference(kDefaultSitesImportedKey, "0");
+}
+
+QString SiteManager::siteName(const QString& siteId) const {
+    const int i = siteIndexById(siteId);
+    return i < 0 ? QString() : m_sites.at(i).name;
 }
 
 QString SiteManager::activeSiteName() const {
@@ -236,8 +259,14 @@ void SiteManager::removeSite(const QString& siteId) {
     const int i = siteIndexById(siteId);
     if (i < 0)
         return;
-    for (const auto& node : m_sites.at(i).nodes)
+    for (const auto& node : m_sites.at(i).nodes) {
         delete m_clients.take(node.id);
+        // The site's sign-in goes with it.
+        if (m_sites.at(i).coordinatorUrl.isEmpty()) {
+            m_db->setPreference("auth." + node.id + ".username", {});
+            m_db->secrets()->removePrefix("auth." + node.id + ".");
+        }
+    }
     m_db->deleteSite(siteId);
     beginRemoveRows({}, i, i);
     m_sites.removeAt(i);
@@ -252,7 +281,8 @@ void SiteManager::removeSite(const QString& siteId) {
     emit activeSiteChanged();
 }
 
-void SiteManager::addNode(const QString& siteId, const QString& url) {
+void SiteManager::addNode(const QString& siteId, const QString& address) {
+    const QString url = normalisedUrl(address);
     if (m_coordinatorManager->isCoordinatorMode())
         return;
     const int i = siteIndexById(siteId);
@@ -260,6 +290,9 @@ void SiteManager::addNode(const QString& siteId, const QString& url) {
         return;
     const QString id = QUuid::createUuid().toString(QUuid::WithoutBraces);
     m_db->insertNode(id, siteId, url, QDateTime::currentSecsSinceEpoch());
+    const QString pin = m_trustedUrls.take(url);
+    if (!pin.isEmpty())
+        m_db->setNodePin(id, pin);
     m_sites[i].nodes.append({id, url});
     createClient(id, url, siteId)->checkHealth();
     const auto idx = index(i);
@@ -297,18 +330,47 @@ void SiteManager::checkHealth(const QString& siteId) {
     }
 }
 
-void SiteManager::testConnection(const QString& url) {
+void SiteManager::testConnection(const QString& address) {
+    const QString url = normalisedUrl(address);
     delete m_testClient;
+    m_testUrl = url;
+    if (!m_testFingerprint.isEmpty()) {
+        m_testFingerprint.clear();
+        emit testFingerprintChanged();
+    }
     m_testClient = new BackendClient("_test", QUrl(url), this);
+    m_testClient->setPinnedFingerprint(m_trustedUrls.value(url));
     connect(m_testClient, &BackendClient::statusChanged, this, [this] {
         if (m_testClient->status() == BackendClient::Status::Connecting)
             return;
         const bool ok = m_testClient->status() == BackendClient::Status::Online;
+        if (!ok && m_testClient->trust() == QLatin1String("unknown")) {
+            m_testFingerprint = m_testClient->serverFingerprint();
+            emit testFingerprintChanged();
+        }
         emit testConnectionResult(ok, m_testClient->version());
         m_testClient->deleteLater();
         m_testClient = nullptr;
     });
     m_testClient->checkHealth();
+}
+
+QString SiteManager::trustText() const { return BackendClient::unknownServerText(); }
+
+QString SiteManager::normalisedUrl(const QString& url) {
+    QString u = url.trimmed();
+    if (!u.isEmpty() && !u.contains(QStringLiteral("://")))
+        u.prepend(QStringLiteral("https://"));
+    while (u.endsWith(QLatin1Char('/')))
+        u.chop(1);
+    return u;
+}
+
+void SiteManager::trustTestedServer() {
+    if (m_testFingerprint.isEmpty() || m_testUrl.isEmpty())
+        return;
+    m_trustedUrls.insert(m_testUrl, m_testFingerprint);
+    testConnection(m_testUrl);
 }
 
 BackendClient* SiteManager::clientForNode(const QString& nodeId) const {
@@ -326,21 +388,41 @@ BackendClient* SiteManager::createClient(const QString& nodeId, const QString& u
                                          const QString& siteId, const QString& coordinatorUrl) {
     auto* client = new BackendClient(nodeId, QUrl(url), this);
     m_clients.insert(nodeId, client);
+    // A site added here is trusted by the certificate pinned for it; one
+    // from a Coordinator by the usual certificate checks.
+    client->setRequiresPin(coordinatorUrl.isEmpty());
+    client->setPinnedFingerprint(m_db->nodePin(nodeId));
+    connect(client, &BackendClient::pinned, this,
+            [this, nodeId](const QString& fingerprint) { m_db->setNodePin(nodeId, fingerprint); });
 
     if (coordinatorUrl.isEmpty()) {
         // Each node manages its own user database (see BackendClient::signIn's
         // per-node setup/login), so a session is persisted and restored per
         // node, not per site.
-        const QString accessToken = m_db->preference("auth." + nodeId + ".access_token");
+        // The tokens are kept in the secret store; ones an earlier version
+        // kept as preferences move there.
+        SecretStore* secrets = m_db->secrets();
+        const QString accessKey = "auth." + nodeId + ".access_token";
+        const QString refreshKey = "auth." + nodeId + ".refresh_token";
+        for (const QString& key : {accessKey, refreshKey}) {
+            const QString old = m_db->preference(key);
+            if (old.isEmpty())
+                continue;
+            if (secrets->value(key).isEmpty())
+                secrets->setValue(key, old);
+            m_db->setPreference(key, {});
+        }
+        const QString accessToken = secrets->value(accessKey);
         if (!accessToken.isEmpty()) {
             client->restoreSession(m_db->preference("auth." + nodeId + ".username"), accessToken,
-                                   m_db->preference("auth." + nodeId + ".refresh_token"));
+                                   secrets->value(refreshKey));
         }
-        connect(client, &BackendClient::sessionChanged, this, [this, nodeId, client] {
-            m_db->setPreference("auth." + nodeId + ".username", client->username());
-            m_db->setPreference("auth." + nodeId + ".access_token", client->accessToken());
-            m_db->setPreference("auth." + nodeId + ".refresh_token", client->refreshToken());
-        });
+        connect(client, &BackendClient::sessionChanged, this,
+                [this, nodeId, client, accessKey, refreshKey] {
+                    m_db->setPreference("auth." + nodeId + ".username", client->username());
+                    m_db->secrets()->setValue(accessKey, client->accessToken());
+                    m_db->secrets()->setValue(refreshKey, client->refreshToken());
+                });
     } else {
         // Coordinator mode: this site's session is a Coordinator-issued, site-scoped
         // token, never this BE's own local login. nodeId is the be_id
@@ -382,6 +464,25 @@ int SiteManager::siteIndexById(const QString& siteId) const {
     return -1;
 }
 
+QStringList SiteManager::storedDirectSiteNames() const {
+    QStringList names;
+    for (const auto& site : m_db->loadSites())
+        names.append(site.name);
+    return names;
+}
+
+void SiteManager::forgetDirectSites() {
+    if (m_coordinatorManager->isCoordinatorMode())
+        return;
+    while (!m_sites.isEmpty())
+        removeSite(m_sites.first().id);
+}
+
+bool SiteManager::siteProRequired(const QString& siteId) const {
+    const int i = siteIndexById(siteId);
+    return i >= 0 && m_sites.at(i).proRequired;
+}
+
 BackendClient::Status SiteManager::worstStatus(const SiteEntry& site) const {
     auto result = BackendClient::Status::Disconnected;
     for (const auto& node : site.nodes) {
@@ -416,41 +517,29 @@ void SiteManager::refreshCoordinatorSites() {
     if (!m_coordinatorManager->isCoordinatorMode())
         return;
     ++m_coordinatorRefreshAttemptCount;
-
-    const int n = m_coordinatorManager->rowCount();
-    for (int i = 0; i < n; ++i) {
-        const QString url =
-            m_coordinatorManager->data(m_coordinatorManager->index(i), CoordinatorManager::UrlRole)
-                .toString();
-        auto* client = m_coordinatorManager->clientFor(url);
-        if (!client)
-            continue;
-
-        client->get("/me/sites", this, [this, url](QRestReply& reply) {
-            if (!reply.isSuccess())
-                return;
-            const auto doc = reply.readJson();
-            QList<RemoteSiteDto> parsed;
-            if (doc && doc->isArray()) {
-                for (const auto& v : doc->array())
-                    parsed.append(fromJson(v.toObject(), url));
-            }
-            applyRemoteSites(url, parsed);
-        });
-    }
+    auto* client = m_coordinatorManager->client();
+    if (!client)
+        return;
+    // One deployment, one site list. A failed request (every endpoint down)
+    // keeps the list as it was: losing an endpoint never drops sites.
+    const QString url = m_coordinatorManager->primaryUrl();
+    client->get("/me/sites", this, [this, url](QRestReply& reply) {
+        if (!reply.isSuccess())
+            return;
+        const auto doc = reply.readJson();
+        QList<RemoteSiteDto> parsed;
+        if (doc && doc->isArray()) {
+            for (const auto& v : doc->array())
+                parsed.append(fromJson(v.toObject(), url));
+        }
+        applyRemoteSites(parsed);
+    });
 }
 
 void SiteManager::wireCoordinatorSessionRetries() {
-    if (!m_coordinatorManager->isCoordinatorMode())
-        return;
-    for (int i = 0; i < m_coordinatorManager->rowCount(); ++i) {
-        const QString url =
-            m_coordinatorManager->data(m_coordinatorManager->index(i), CoordinatorManager::UrlRole)
-                .toString();
-        if (auto* client = m_coordinatorManager->clientFor(url)) {
-            connect(client, &CoordinatorClient::sessionChanged, this,
-                    &SiteManager::refreshCoordinatorSites, Qt::UniqueConnection);
-        }
+    if (auto* client = m_coordinatorManager->client()) {
+        connect(client, &CoordinatorClient::sessionChanged, this,
+                &SiteManager::refreshCoordinatorSites, Qt::UniqueConnection);
     }
 }
 
@@ -482,70 +571,69 @@ void SiteManager::requestCoordinatorSiteToken(const QString& coordinatorUrl, con
 }
 
 void SiteManager::seedRemoteSiteForTest(const QString& coordinatorUrl, const QString& beId,
-                                        const QString& name, const QString& beUrl) {
-    auto sites = m_remoteSitesByConnection.value(coordinatorUrl);
-    sites.append({beId, name, beUrl, coordinatorUrl});
-    applyRemoteSites(coordinatorUrl, sites);
+                                        const QString& name, const QString& beUrl,
+                                        bool proRequired) {
+    if (!m_coordinatorManager->clientFor(coordinatorUrl))
+        return;
+    auto sites = m_remoteSites;
+    sites.append({beId, name, beUrl, m_coordinatorManager->primaryUrl(), proRequired});
+    applyRemoteSites(sites);
 }
 
 void SiteManager::clearRemoteSitesForTest() {
-    m_remoteSitesByConnection.clear();
-    // Only rebuild the visible list from it in Coordinator mode. In local
-    // mode the visible list is local sites, and rebuildVisibleSitesFromRemote()
-    // would otherwise wipe them from the in-memory model (though not from
-    // AppDatabase) for no reason.
+    m_remoteSites.clear();
+    // Only rebuild the visible list from it in Coordinator mode. In direct
+    // mode the visible list is the direct sites.
     if (m_coordinatorManager->isCoordinatorMode())
         rebuildVisibleSitesFromRemote();
 }
 
-void SiteManager::applyRemoteSites(const QString& coordinatorUrl,
-                                   const QList<RemoteSiteDto>& sites) {
-    m_remoteSitesByConnection.insert(coordinatorUrl, sites);
+void SiteManager::applyRemoteSites(const QList<RemoteSiteDto>& sites) {
+    // A site listed twice (one be_id) is one site.
+    QList<RemoteSiteDto> unique;
+    QSet<QString> seen;
+    for (const auto& site : sites) {
+        if (!site.beId.isEmpty() && !seen.contains(site.beId)) {
+            seen.insert(site.beId);
+            unique.append(site);
+        }
+    }
+    m_remoteSites = unique;
     rebuildVisibleSitesFromRemote();
 }
 
-// Rebuilds the whole visible list from the union of every connection's
-// last-known answer each time any one of them changes, rather than trying
-// to patch the model incrementally. Connections are few and this runs
-// only on a Coordinator response, never on a hot path.
+// Rebuilds the whole visible list from the deployment's last-known answer
+// rather than patching the model. It runs only on a Coordinator response,
+// never on a hot path.
 void SiteManager::rebuildVisibleSitesFromRemote() {
     beginResetModel();
     clearSitesAndClients();
-    for (auto it = m_remoteSitesByConnection.constBegin();
-         it != m_remoteSitesByConnection.constEnd(); ++it) {
-        for (const auto& remote : it.value()) {
-            SiteEntry site{
-                remote.beId, remote.name, {{remote.beId, remote.beUrl}}, remote.coordinatorUrl};
-            m_sites.append(std::move(site));
+    for (const auto& remote : m_remoteSites) {
+        SiteEntry site{remote.beId, remote.name, {{remote.beId, remote.beUrl}},
+                       remote.coordinatorUrl, remote.proRequired};
+        m_sites.append(std::move(site));
+        // A site the Coordinator won't open is listed without a client, so
+        // the app never asks for its token or reaches it.
+        if (!remote.proRequired)
             createClient(remote.beId, remote.beUrl, remote.beId, remote.coordinatorUrl)
                 ->checkHealth();
-        }
     }
     endResetModel();
-    m_activeSiteIndex = 0;
+    // The active site is the first one the Coordinator opens.
+    const auto usable = std::find_if(m_sites.cbegin(), m_sites.cend(),
+                                     [](const SiteEntry& s) { return !s.proRequired; });
+    m_activeSiteIndex = usable == m_sites.cend() ? 0 : int(usable - m_sites.cbegin());
     emit countChanged();
     emit activeSiteChanged();
 }
 
-// Prunes any connection that's removed or has lost its session (signed
-// out) from the remote-sites cache, so its sites stop showing in the
-// dropdown/menus as if still reachable. Falls back to local AppDatabase
-// sites only once no connection remains.
+// Coordinator mode started or ended, or the deployment's session changed.
+// Signed out, its sites stop showing as if still reachable. Without a
+// Coordinator the direct sites show.
 void SiteManager::rebuildForModeChange() {
-    QSet<QString> liveSignedInUrls;
-    for (int i = 0; i < m_coordinatorManager->rowCount(); ++i) {
-        const QString url =
-            m_coordinatorManager->data(m_coordinatorManager->index(i), CoordinatorManager::UrlRole)
-                .toString();
-        if (m_coordinatorManager->hasSession(url))
-            liveSignedInUrls.insert(url);
-    }
-    for (auto it = m_remoteSitesByConnection.begin(); it != m_remoteSitesByConnection.end();) {
-        it = liveSignedInUrls.contains(it.key()) ? std::next(it)
-                                                 : m_remoteSitesByConnection.erase(it);
-    }
-
     if (m_coordinatorManager->isCoordinatorMode()) {
+        if (!m_coordinatorManager->hasSession())
+            m_remoteSites.clear();
         rebuildVisibleSitesFromRemote();
         refreshCoordinatorSites();
         wireCoordinatorSessionRetries();
@@ -554,7 +642,7 @@ void SiteManager::rebuildForModeChange() {
 
     beginResetModel();
     clearSitesAndClients();
-    m_remoteSitesByConnection.clear();
+    m_remoteSites.clear();
     loadLocalSites();
     endResetModel();
     m_activeSiteIndex = 0;
@@ -564,5 +652,6 @@ void SiteManager::rebuildForModeChange() {
 
 RemoteSiteDto SiteManager::fromJson(const QJsonObject& obj, const QString& coordinatorUrl) {
     return {obj.value("be_id").toString(), obj.value("name").toString(),
-            obj.value("be_url").toString(), coordinatorUrl};
+            obj.value("be_url").toString(), coordinatorUrl,
+            obj.value("pro_required").toBool()};
 }

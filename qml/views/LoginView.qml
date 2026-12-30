@@ -4,6 +4,8 @@
 import QtQuick
 import QtQuick.Controls.Basic
 
+import "../ui"
+
 // Blocking sign-in screen for a single site's primary node. Shown by
 // App.qml whenever the active site has a configured node but no session.
 // Every route except the health check requires a valid token, so nothing
@@ -22,7 +24,7 @@ Item {
             return
         root.signingIn = true
         root.errorMessage = ""
-        root.client.signIn(usernameField.text, passwordField.text)
+        root.client.signIn(usernameField.text, passwordField.text, setupTokenField.text)
     }
 
     onClientChanged: {
@@ -30,6 +32,7 @@ Item {
         root.errorMessage = ""
         usernameField.text = ""
         passwordField.text = ""
+        setupTokenField.text = ""
     }
 
     Connections {
@@ -54,6 +57,12 @@ Item {
         anchors.centerIn: parent
         spacing: Theme.spaceM
         width: 280
+
+        Item {
+            width: parent.width
+            height: loginLogo.height + Theme.spaceXl
+            BrandLogo { id: loginLogo; objectName: "loginLogo"; anchors.horizontalCenter: parent.horizontalCenter }
+        }
 
         Text {
             text: qsTr("Sign in to %1").arg(root.siteName)
@@ -96,6 +105,34 @@ Item {
             background: Rectangle {
                 color: Theme.surfaceCard
                 border.color: passwordField.activeFocus ? Theme.accent : Theme.border
+                radius: Theme.radiusS
+                Behavior on border.color { ColorAnimation { duration: Theme.durationFast } }
+            }
+            onAccepted: root.attemptSignIn()
+        }
+
+        // Only a new server asks for it, to create its first user.
+        Text {
+            visible: root.client !== null && root.client.setupTokenNeeded
+            text: root.client ? root.client.setupTokenText : ""
+            color: Theme.textSecondary
+            font.pixelSize: Theme.fontXs
+            width: parent.width
+            wrapMode: Text.WordWrap
+        }
+
+        TextField {
+            id: setupTokenField
+            objectName: "loginSetupTokenField"
+            visible: root.client !== null && root.client.setupTokenNeeded
+            Accessible.name: qsTr("Setup token")
+            width: parent.width; height: 36
+            placeholderText: qsTr("Setup token")
+            color: Theme.textPrimary; placeholderTextColor: Theme.textDisabled
+            font.pixelSize: Theme.fontS; leftPadding: Theme.spaceM; selectionColor: Theme.accent
+            background: Rectangle {
+                color: Theme.surfaceCard
+                border.color: setupTokenField.activeFocus ? Theme.accent : Theme.border
                 radius: Theme.radiusS
                 Behavior on border.color { ColorAnimation { duration: Theme.durationFast } }
             }

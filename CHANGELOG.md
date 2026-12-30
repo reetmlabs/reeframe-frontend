@@ -1,9 +1,72 @@
 # Changelog
 
-## Unreleased
+## v0.4.0
+
+A new interface, and secure connections to sites.
+
+### Security
+
+- Sites use HTTPS by default. The first time the app reaches a server it
+  shows the server's certificate fingerprint (SHA-256) and saves it once you
+  trust it. A server that later shows another certificate is refused, and
+  nothing is sent to it, sign-in included. Sites reached through a
+  Coordinator use the usual certificate checks.
+- First run on a fresh server asks for the server's setup token when it
+  creates the first user, on the first run page and on the sign-in screen.
+- Sign-in tokens for sites and the Coordinator are kept in the system
+  keychain through QtKeychain. Where no keychain is available they stay in
+  the app database, which only its owner can read. Tokens saved by earlier
+  versions are moved over on first start.
+- The Coordinator sign-in follows refresh token rotation: the new refresh
+  token from every renewal replaces the old one in the keychain in the same
+  write as the access token. Only one renewal runs at a time, and requests
+  wait for it. When the Coordinator refuses the refresh token, the app signs
+  out of it and says why on the sign-in prompt; when it can't be reached,
+  the sign-in is kept and renewal is tried again.
+- Live view plays RTSPS restreams through a small tunnel inside the app,
+  which checks the site's saved certificate before any data is passed on.
+  The restream password is no longer part of the stream address.
+
+### New interface
+
+- A new window layout: an icon column for the areas (Live, Search, Events,
+  Cameras, Automation, Sites, Users and roles, Audit, System health), a top bar with the site, search and
+  account menu, and a status bar for site, recording, stream, export and
+  alert status. Brand palette and logo in dark, light and high contrast
+  themes, with the Inter font.
+- Keyboard first: every command has a shortcut, F1 shows them all, and a
+  command palette opens on double Shift.
+- Live: a restyled camera matrix with edge to edge video, hover actions and
+  a right-click menu, profiles in a side panel, a new timeline with
+  coverage, events, zoom and playback speed, and a date and time picker.
+  Live tiles decode with FFmpeg, on the GPU through VA-API when available.
+- Floating matrices: extra matrices and single cameras open in windows of
+  their own, and the Live matrix and timeline float with Ctrl+Shift+D.
+  Closing a floating matrix parks it in the profile; it reopens from the
+  Matrices list in the Live toolbar.
+- Cameras area with status filters, a camera table, a settings inspector and
+  an Add cameras dialog for cameras found on the network or typed in.
+- Events inbox with filters, playback and acknowledging, alert toasts and
+  desktop notifications. Search with camera lanes, a preview player and clip
+  export. Exports run through a Jobs list on the status bar.
+- Settings is a window of sections that apply at once, with find. Users and
+  roles, the activity log (Audit) and System health are new areas, shown
+  only to users with the permission.
+- Several sites at once in direct mode, each with its own sign-in, mixed
+  layouts across sites, site badges on tiles, and one Coordinator deployment
+  with several endpoints and failover.
+- Switching sites or profiles asks about unsaved layout changes.
+
+### Build
+
+- Building needs libsecret-1-dev. The package bundles QtKeychain (BSD
+  licence).
 
 ### Changed
 
+- On first start the client adds every site listed in
+  `/etc/reeframe/frontend-defaults.json`, not only the first, since direct
+  mode now holds several sites.
 - Live view signs in to the restream of a backend that asks for a login, as
   the reeflow backend does, with the credentials from
   `GET /restream/credentials`. Backends that answer 404 there, such as the
@@ -14,6 +77,9 @@
 
 ### Fixed
 
+- The camera list could stay empty for up to 30 seconds after signing in to
+  a Coordinator, when the site's new connection took the place of the old
+  one in memory.
 - A pipeline's enable switch can be used again once the backend has taken
   the change. It stayed disabled until the list was reloaded.
 - A wrong password on the sign-in screen shows the backend's message, such

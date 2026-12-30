@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include "RecordingModel.h"
+#include "CameraKey.h"
 #include "AuthenticatedRecordingDevice.h"
 #include "BackendClient.h"
 #include "SiteManager.h"
@@ -10,7 +11,6 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QMediaPlayer>
 #include <QRestReply>
 #include <QTimer>
 #include <QUrl>
@@ -70,14 +70,25 @@ QHash<int, QByteArray> RecordingModel::roleNames() const {
     };
 }
 
+BackendClient* RecordingModel::clientFor(const QString& cameraKey, QString* cameraId) const {
+    const CameraKey::Parts parts = CameraKey::split(cameraKey);
+    if (cameraId)
+        *cameraId = parts.cameraId;
+    if (!m_siteManager)
+        return nullptr;
+    return m_siteManager->clientForSite(
+        parts.siteId.isEmpty() ? m_siteManager->activeSiteId() : parts.siteId);
+}
+
 void RecordingModel::fetchRecordings(const QString& cameraId, const QString& from,
                                      const QString& to) {
-    auto* client = m_siteManager->clientForSite(m_siteManager->activeSiteId());
+    QString id;
+    auto* client = clientFor(cameraId, &id);
     if (!client)
         return;
     setLoading(true);
     const QString path = QString("/cameras/%1/recordings?from=%2&to=%3")
-                             .arg(cameraId, QString(QUrl::toPercentEncoding(from)),
+                             .arg(id, QString(QUrl::toPercentEncoding(from)),
                                   QString(QUrl::toPercentEncoding(to)));
     client->get(path, this, [this, cameraId](QRestReply& reply) {
         setLoading(false);
@@ -104,11 +115,12 @@ void RecordingModel::fetchRecordings(const QString& cameraId, const QString& fro
 }
 
 void RecordingModel::resolvePlayback(const QString& cameraId, const QString& at) {
-    auto* client = m_siteManager->clientForSite(m_siteManager->activeSiteId());
+    QString id;
+    auto* client = clientFor(cameraId, &id);
     if (!client)
         return;
     const QString path =
-        QString("/cameras/%1/playback?at=%2").arg(cameraId, QString(QUrl::toPercentEncoding(at)));
+        QString("/cameras/%1/playback?at=%2").arg(id, QString(QUrl::toPercentEncoding(at)));
     client->get(path, this, [this, cameraId, at](QRestReply& reply) {
         const auto doc = reply.readJson();
         if (reply.isSuccess()) {
@@ -142,28 +154,13 @@ void RecordingModel::resolvePlayback(const QString& cameraId, const QString& at)
     });
 }
 
-void RecordingModel::attachAuthenticatedPlayback(QObject* mediaPlayer, const QString& path) {
-    auto* player = qobject_cast<QMediaPlayer*>(mediaPlayer);
-    if (!player)
-        return;
-    auto* client = m_siteManager->clientForSite(m_siteManager->activeSiteId());
+RecordingDecoder::Source RecordingModel::recordingSource(const QString& path,
+                                                         const QString& cameraKey) const {
+    BackendClient* client = clientFor(cameraKey, nullptr);
     if (!client)
-        return;
-
-    // setSourceDevice() doesn't take ownership, so the previous device is
-    // torn down here, delayed, since it doesn't guarantee the backend has
-    // finished reading from that device by the time it returns.
-    if (auto previous = m_playbackDevices.take(mediaPlayer))
-        QTimer::singleShot(2000, previous, &QObject::deleteLater);
-
-    auto* device = new AuthenticatedRecordingDevice(client, path, mediaPlayer);
-    if (!device->open(QIODevice::ReadOnly)) {
-        qWarning() << "RecordingModel: failed to open authenticated playback device for" << path;
-        device->deleteLater();
-        return;
-    }
-    m_playbackDevices.insert(mediaPlayer, device);
-    player->setSourceDevice(device);
+        return {};
+    // Ranged, Bearer-authenticated reads (see AuthenticatedRecordingDevice).
+    return [client, path] { return std::make_unique<AuthenticatedRecordingDevice>(client, path); };
 }
 
 QVariantList RecordingModel::sessions(int gapToleranceSecs) const {
@@ -325,11 +322,12 @@ void RecordingModel::fetchRetentionDays() {
 
 void RecordingModel::fetchDailySummary(const QString& cameraId, const QString& from,
                                        const QString& to) {
-    auto* client = m_siteManager->clientForSite(m_siteManager->activeSiteId());
+    QString id;
+    auto* client = clientFor(cameraId, &id);
     if (!client)
         return;
     const QString path = QString("/cameras/%1/recordings/daily-summary?from=%2&to=%3")
-                             .arg(cameraId, QString(QUrl::toPercentEncoding(from)),
+                             .arg(id, QString(QUrl::toPercentEncoding(from)),
                                   QString(QUrl::toPercentEncoding(to)));
     client->get(path, this, [this, cameraId](QRestReply& reply) {
         if (!reply.isSuccess()) {

@@ -26,6 +26,10 @@ TestCase {
         anchors.fill: parent
     }
 
+    // Tiles move and resize only in edit mode.
+    function init() { LiveLayout.editMode = true }
+    function cleanup() { LiveLayout.editMode = false }
+
     function freshSite(label) {
         TileLayoutModel.activeSiteId = "qmltest-resize-" + label + "-" + Date.now();
     }

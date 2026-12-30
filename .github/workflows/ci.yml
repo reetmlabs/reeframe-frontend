@@ -8,9 +8,16 @@ on:
 permissions:
   contents: read
 
+# Both jobs run on the Qt the release pins (6.8.3) and on the newest one
+# (6.10.1), so a feature that needs a newer Qt fails here, not at release.
 jobs:
   build-and-test:
+    name: build-and-test (Qt ${{ matrix.qt }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        qt: ["6.8.3", "6.10.1"]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
@@ -26,14 +33,14 @@ jobs:
       - name: Install Qt
         uses: jurplel/install-qt-action@a9c63c7c123f3069cff414e7e482d95dfa9d8125 # v4.4.1
         with:
-          version: "6.8.*"
+          version: ${{ matrix.qt }}
           modules: "qtmultimedia"
           cache: true
 
       - name: Install system dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libgl1-mesa-dev libxkbcommon-dev
+          sudo apt-get install -y libgl1-mesa-dev libxkbcommon-dev libsecret-1-dev
 
       - name: Configure
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
@@ -74,21 +81,26 @@ jobs:
   # the fake backend, and compares key screens with their baselines. See
   # tests/e2e/README.md and tests/screenshots/README.md.
   e2e:
+    name: e2e (Qt ${{ matrix.qt }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        qt: ["6.8.3", "6.10.1"]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Install Qt
         uses: jurplel/install-qt-action@a9c63c7c123f3069cff414e7e482d95dfa9d8125 # v4.4.1
         with:
-          version: "6.8.*"
+          version: ${{ matrix.qt }}
           modules: "qtmultimedia"
           cache: true
 
       - name: Install system dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libgl1-mesa-dev libxkbcommon-dev \
+          sudo apt-get install -y libgl1-mesa-dev libxkbcommon-dev libsecret-1-dev \
             xvfb dbus at-spi2-core python3-gi gir1.2-atspi-2.0 python3-pytest imagemagick \
             libgl1-mesa-dri fonts-dejavu-core \
             libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 \
@@ -106,14 +118,16 @@ jobs:
           REEFRAME_E2E_ARTIFACTS: ${{ runner.temp }}/e2e-artifacts
         run: tests/e2e/run.sh build -v
 
+      # The baselines are taken with the newest Qt; text rendering differs
+      # slightly between Qt versions.
       - name: Compare screenshots
-        if: success() || failure()
+        if: matrix.qt == '6.10.1' && (success() || failure())
         env:
           REEFRAME_SCREENSHOT_OUTPUT: ${{ runner.temp }}/screenshots
         run: tests/screenshots/run.sh build
 
       - name: Upload changed screenshots
-        if: failure()
+        if: matrix.qt == '6.10.1' && failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: screenshots
@@ -124,6 +138,6 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-failures
+          name: e2e-failures-qt${{ matrix.qt }}
           path: ${{ runner.temp }}/e2e-artifacts
           if-no-files-found: ignore

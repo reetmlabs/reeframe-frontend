@@ -21,9 +21,10 @@ class TestFactory : public QObject {
     // A new BackendClient for url, owned by the calling JavaScript.
     Q_INVOKABLE QObject* newBackendClient(const QString& url);
 
-    // RestreamAuth for QML tests: bind() and the URL authenticated() returns.
+    // RestreamAuth for QML tests: bind(), and loginFor() as "user:password",
+    // or "" without a login.
     Q_INVOKABLE void bindRestreamUrl(const QString& restreamUrl, QObject* client);
-    Q_INVOKABLE QString authenticatedRestreamUrl(const QString& restreamUrl);
+    Q_INVOKABLE QString restreamLoginFor(const QString& restreamUrl);
 
   private:
     AppDatabase* m_db;

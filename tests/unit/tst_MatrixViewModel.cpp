@@ -5,6 +5,8 @@
 #include "CameraModel.h"
 #include "CoordinatorManager.h"
 #include "MatrixViewModel.h"
+#include "MultiSiteViewModel.h"
+#include "SiteCameraDirectory.h"
 #include "SiteManager.h"
 #include "TileLayoutModel.h"
 
@@ -26,6 +28,10 @@ class RecordingMatrixViewModel : public MatrixViewModel {
     void requestStream(const QString& cameraId, bool start) override {
         requests.append((start ? QStringLiteral("start ") : QStringLiteral("stop ")) + cameraId);
     }
+    void requestSiteStream(const QString& siteId, const QString& cameraId, bool start) override {
+        requests.append((start ? QStringLiteral("start ") : QStringLiteral("stop ")) + siteId +
+                        '/' + cameraId);
+    }
 };
 
 } // namespace
@@ -34,6 +40,28 @@ class TestMatrixViewModel : public QObject {
     Q_OBJECT
 
   private slots:
+    void cellsKeepVideosShapeUnlessRowsMustFit() {
+        // 8 columns of 160 px: a 90 px row makes a 2 x 2 tile 16:9.
+        QCOMPARE(MatrixViewModel::rowHeight(1280, 720, 1), 90.0);
+        // Ten rows can't be 90 px high in 720 px.
+        QCOMPARE(MatrixViewModel::rowHeight(1280, 720, 9), 72.0);
+        // An empty grid still has cells.
+        QCOMPARE(MatrixViewModel::rowHeight(1280, 720, -1), 90.0);
+    }
+
+    void templateCellsStaySixteenByNine() {
+        // 3 x 3 in 1280 x 600: rows fit the height and the columns narrow.
+        const qreal row = MatrixViewModel::rowHeight(1280, 600, 0, 3, 3);
+        QCOMPARE(row, 200.0);
+        QCOMPARE(MatrixViewModel::columnWidth(1280, row, 3, 3), 200.0 * 16 / 9);
+        // A wide enough height: the width decides and the cells fill it.
+        const qreal wide = MatrixViewModel::rowHeight(1280, 1000, 0, 2, 2);
+        QCOMPARE(wide, 360.0);
+        QCOMPARE(MatrixViewModel::columnWidth(1280, wide, 2, 2), 640.0);
+        // A custom grid always fills the width.
+        QCOMPARE(MatrixViewModel::columnWidth(1280, 72, 8, 0), 160.0);
+    }
+
     void initTestCase() {
         m_db = new AppDatabase(this);
         m_coordinators = new CoordinatorManager(m_db, this);
@@ -92,7 +120,7 @@ class TestMatrixViewModel : public QObject {
     }
 
     void droppingOnTheGridPlacesTheCameraInThatCell() {
-        m_vm->dropOnGrid(QStringLiteral("cam-yard"), 800 * 3 / 8.0, 170 * 1.2, 800, 170);
+        m_vm->dropOnGrid(QStringLiteral("cam-yard"), 800 * 3 / 8.0, 170 * 1.2, 100, 170);
         QCOMPARE(m_vm->rowCount(), 1);
         const QModelIndex tile = m_vm->index(0, 0);
         QCOMPARE(tile.data(TileLayoutModel::TileColRole).toInt(), 3);
@@ -100,7 +128,7 @@ class TestMatrixViewModel : public QObject {
         QCOMPARE(tile.data(TileLayoutModel::TileCameraIdRole).toString(), QStringLiteral("cam-yard"));
         QCOMPARE(m_vm->requests, QStringList{QStringLiteral("start cam-yard")});
 
-        m_vm->dropOnGrid(QStringLiteral("cam-yard"), 0, 0, 800, 170);
+        m_vm->dropOnGrid(QStringLiteral("cam-yard"), 0, 0, 100, 170);
         QCOMPARE(m_vm->rowCount(), 1);
     }
 
@@ -200,6 +228,90 @@ class TestMatrixViewModel : public QObject {
         QCOMPARE(params.value("cameraName").toString(), QStringLiteral("Front Door"));
         QCOMPARE(params.value("subRestreamUrl").toString(), QStringLiteral("rtsp://r/s"));
         QCOMPARE(params.value("isRecording").toBool(), true);
+    }
+
+    void aTileOfAnotherSiteStreamsThroughThatSite() {
+        SiteCameraDirectory directory(m_sites);
+        directory.insertTestCamera("other-site", "Depot East", "cam-front", "Depot Front Door");
+        m_vm->setSiteCameras(&directory);
+        m_vm->requests.clear();
+        m_vm->dropOnGrid("cam-front", 0, 0, 100, 100);
+        m_vm->dropOnGrid("cam-front", 400, 0, 100, 100, "other-site");
+        // The same camera id on two sites is two tiles, two streams.
+        QCOMPARE(m_vm->requests,
+                 (QStringList{"start cam-front", "start other-site/cam-front"}));
+        QCOMPARE(m_vm->rowCount(), 2);
+        const QModelIndex remote = m_vm->index(1, 0);
+        QCOMPARE(remote.data(MatrixViewModel::OtherSiteRole).toBool(), true);
+        QCOMPARE(remote.data(MatrixViewModel::CameraNameRole).toString(),
+                 QStringLiteral("Depot Front Door"));
+        QCOMPARE(remote.data(MatrixViewModel::SiteNameRole).toString(), QStringLiteral("Depot East"));
+        QCOMPARE(m_vm->index(0, 0).data(MatrixViewModel::OtherSiteRole).toBool(), false);
+
+        directory.setRestreamUrlForTest("other-site", "cam-front", "rtsp://depot/sub");
+        QCOMPARE(remote.data(MatrixViewModel::RestreamUrlRole).toString(),
+                 QStringLiteral("rtsp://depot/sub"));
+        m_vm->closeTile(remote.data(TileLayoutModel::TileIdRole).toString());
+        QCOMPARE(m_vm->requests.last(), QStringLiteral("stop other-site/cam-front"));
+        m_vm->setSiteCameras(nullptr);
+    }
+
+    // Settings > Live > Site badge on tiles: Auto shows it only while the
+    // layout mixes sites, Always on every tile with a camera, Never on none.
+    void theSiteBadgeFollowsTheSetting() {
+        SiteCameraDirectory directory(m_sites);
+        directory.insertTestCamera("other-site", "Depot East", "cam-front", "Depot Front Door");
+        m_vm->setSiteCameras(&directory);
+        m_vm->dropOnGrid("cam-front", 0, 0, 100, 100);
+        const auto shown = [this](int row) {
+            return m_vm->index(row, 0).data(MatrixViewModel::ShowSiteBadgeRole).toBool();
+        };
+        QCOMPARE(m_vm->siteBadgeMode(), QStringLiteral("auto"));
+        QCOMPARE(shown(0), false);
+        m_vm->setSiteBadgeMode("always");
+        QCOMPARE(shown(0), true);
+        m_vm->setSiteBadgeMode("auto");
+        m_vm->dropOnGrid("cam-front", 400, 0, 100, 100, "other-site");
+        QCOMPARE(shown(0), true);
+        QCOMPARE(shown(1), true);
+        const auto spoken = [this](int row) {
+            return m_vm->index(row, 0).data(MatrixViewModel::AccessibleNameRole).toString();
+        };
+        // With the badge shown a tile is read with its site's name, not its code.
+        QCOMPARE(spoken(1), QStringLiteral("Depot Front Door, Depot East"));
+        m_vm->setSiteBadgeMode("never");
+        QCOMPARE(shown(0), false);
+        QCOMPARE(shown(1), false);
+        QCOMPARE(spoken(1), QStringLiteral("Depot Front Door"));
+        m_vm->setSiteBadgeMode("auto");
+        m_vm->setSiteCameras(nullptr);
+    }
+
+    void aThirdSiteIsRefusedInlineInDirectMode() {
+        MultiSiteViewModel multiSite(m_sites, m_coordinators);
+        multiSite.followLayout(m_layout);
+        m_vm->setMultiSite(&multiSite);
+        m_vm->dropOnGrid("cam-front", 0, 0, 100, 100);
+        m_vm->dropOnGrid("cam-a", 200, 0, 100, 100, "site-two");
+        QCOMPARE(m_vm->rowCount(), 2);
+        // Two sites that don't report Pro run under the testing label.
+        QVERIFY(multiSite.gridLabelVisible());
+        QVERIFY(multiSite.noticeText().isEmpty());
+
+        m_vm->dropOnGrid("cam-b", 400, 0, 100, 100, "site-three");
+        QCOMPARE(m_vm->rowCount(), 2);
+        QVERIFY(multiSite.noticeText().contains("Reeframe Pro"));
+        // Replacing a camera with one of a site already shown is fine.
+        m_vm->dropOnTile(m_vm->index(1, 0).data(TileLayoutModel::TileIdRole).toString(), "cam-c",
+                         "site-two");
+        QCOMPARE(m_vm->index(1, 0).data(TileLayoutModel::TileCameraIdRole).toString(),
+                 QStringLiteral("cam-c"));
+        QVERIFY(multiSite.noticeText().isEmpty());
+        // Replacing the only tile of a site with a third site keeps two.
+        m_vm->dropOnTile(m_vm->index(1, 0).data(TileLayoutModel::TileIdRole).toString(), "cam-b",
+                         "site-three");
+        QCOMPARE(m_layout->siteIds().size(), 2);
+        m_vm->setMultiSite(nullptr);
     }
 
   private:

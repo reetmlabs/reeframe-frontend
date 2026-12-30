@@ -31,9 +31,9 @@ sudo apt install ./reeframe-frontend_<version>_amd64.deb
 reeframe
 ```
 
-On first start, when no site exists yet, the client adds the first site listed
-in `/etc/reeframe/frontend-defaults.json`, if that file exists, and logs any
-others as skipped. You sign in to it as usual:
+On first start, when no site exists yet, the client adds the sites listed in
+`/etc/reeframe/frontend-defaults.json`, if that file exists, and opens the
+first one. You sign in to each as usual:
 
 ```json
 {"sites": [{"name": "This computer", "url": "http://localhost:8080"}]}
@@ -56,6 +56,12 @@ cmake -S . -B build -DCMAKE_PREFIX_PATH=/path/to/Qt/6.8.x/gcc_64
 cmake --build build -j
 ./build/reeframe-fe
 ```
+
+Live tiles decode video with the FFmpeg libraries that Qt Multimedia ships.
+Qt does not ship their headers, so the first configure downloads the FFmpeg
+release Qt builds from (pinned by checksum in `cmake/QtFFmpeg.cmake`) into
+the build folder. To configure offline, pass that tarball with
+`-DREEFRAME_FFMPEG_TARBALL=<path>`.
 
 ## Running the tests
 

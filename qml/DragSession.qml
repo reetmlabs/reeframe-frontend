@@ -17,6 +17,8 @@ import QtQuick
 // properties DropArea checks against.
 QtObject {
     property bool active: false
+    // The camera's site; "" is the active site.
+    property string siteId: ""
     property string cameraId: ""
     property string cameraName: ""
     property real globalX: 0

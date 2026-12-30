@@ -10,9 +10,9 @@ OverlayPrefs::OverlayPrefs(AppDatabase* db, QObject* parent) : QObject(parent), 
     m_slotTl = load("overlay.slot_tl", "none");
     m_slotTc = load("overlay.slot_tc", "none");
     m_slotTr = load("overlay.slot_tr", "none");
-    m_slotBl = load("overlay.slot_bl", "timestamp");
+    m_slotBl = load("overlay.slot_bl", "none");
     m_slotBc = load("overlay.slot_bc", "none");
-    m_slotBr = load("overlay.slot_br", "location");
+    m_slotBr = load("overlay.slot_br", "none");
     m_customTl = load("overlay.custom_tl", "");
     m_customTc = load("overlay.custom_tc", "");
     m_customTr = load("overlay.custom_tr", "");
@@ -24,6 +24,9 @@ OverlayPrefs::OverlayPrefs(AppDatabase* db, QObject* parent) : QObject(parent), 
     m_bgOpacity = load("overlay.bg_opacity", "0.55").toDouble();
     m_headerShowClose = load("header.show_close", "true") == "true";
     m_headerShowExpand = load("header.show_expand", "true") == "true";
+    m_siteBadge = load("live.site_badge", "auto");
+    if (m_siteBadge != "always" && m_siteBadge != "never")
+        m_siteBadge = QStringLiteral("auto");
     // Defaults below only apply on first launch; any stored value always wins after that.
     m_cameraPanelOpen = load("cameraPanel.open", "true") == "true";
     m_recordingsPanelOpen = load("recordingsPanel.open", "false") == "true";
@@ -186,6 +189,16 @@ void OverlayPrefs::setHeaderShowExpand(bool v) {
     m_headerShowExpand = v;
     save("header.show_expand", v ? "true" : "false");
     emit headerShowExpandChanged();
+}
+
+void OverlayPrefs::setSiteBadge(const QString& mode) {
+    const QString clean =
+        mode == QLatin1String("always") || mode == QLatin1String("never") ? mode : QStringLiteral("auto");
+    if (m_siteBadge == clean)
+        return;
+    m_siteBadge = clean;
+    save("live.site_badge", clean);
+    emit siteBadgeChanged();
 }
 
 void OverlayPrefs::setCameraPanelOpen(bool v) {

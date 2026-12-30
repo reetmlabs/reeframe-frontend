@@ -20,6 +20,11 @@ class BackendClient : public QObject {
     Q_PROPERTY(bool hasSession READ hasSession NOTIFY sessionChanged)
     Q_PROPERTY(QString username READ username NOTIFY sessionChanged)
     Q_PROPERTY(QString role READ role NOTIFY sessionChanged)
+    // What the signed-in user may do, from GET /auth/me. Until it is known
+    // (or against a backend without /auth/me) permissionsKnown is false and
+    // nothing is hidden: the backend still refuses what isn't allowed.
+    Q_PROPERTY(QStringList permissions READ permissions NOTIFY permissionsChanged)
+    Q_PROPERTY(bool permissionsKnown READ permissionsKnown NOTIFY permissionsChanged)
     // True when the backend answered 401 to a token that was just issued, so
     // fetching another one would only be rejected again.
     Q_PROPERTY(bool tokenRejected READ tokenRejected NOTIFY tokenRejectedChanged)
@@ -27,6 +32,23 @@ class BackendClient : public QObject {
     // restream URLs never carry.
     Q_PROPERTY(bool hasRestreamCredentials READ hasRestreamCredentials NOTIFY
                    restreamCredentialsChanged)
+    // HTTPS only: "trusted" while the server shows the pinned certificate,
+    // "unknown" while nothing is pinned yet, "changed" when it shows another
+    // one; "" for plain HTTP or before any connection. Nothing is sent to a
+    // server that isn't trusted.
+    Q_PROPERTY(QString trust READ trust NOTIFY trustChanged)
+    // The fingerprint the server showed last, and the pinned one.
+    Q_PROPERTY(QString serverFingerprint READ serverFingerprint NOTIFY trustChanged)
+    Q_PROPERTY(QString pinnedFingerprint READ pinnedFingerprint NOTIFY trustChanged)
+    // True while trust is "unknown" or "changed": the user has to look
+    // before anything else works. The title and text say why.
+    Q_PROPERTY(bool trustBlocked READ trustBlocked NOTIFY trustChanged)
+    // A new server refused to create its first user without the setup
+    // token it printed when it was installed: sign in again with it.
+    Q_PROPERTY(bool setupTokenNeeded READ setupTokenNeeded NOTIFY setupTokenNeededChanged)
+    Q_PROPERTY(QString setupTokenText READ setupTokenText CONSTANT)
+    Q_PROPERTY(QString trustTitle READ trustTitle NOTIFY trustChanged)
+    Q_PROPERTY(QString trustText READ trustText NOTIFY trustChanged)
   public:
     enum class Status { Disconnected, Connecting, Online, Error };
     Q_ENUM(Status)
@@ -53,12 +75,36 @@ class BackendClient : public QObject {
     QString version() const { return m_version; }
 
     bool hasSession() const { return !m_accessToken.isEmpty(); }
+
+    QString trust() const { return m_trust; }
+    QString serverFingerprint() const { return m_serverFingerprint; }
+    QString pinnedFingerprint() const { return m_pinnedFingerprint; }
+    bool trustBlocked() const;
+    QString trustTitle() const;
+    QString trustText() const;
+    // What to show for a server not trusted yet, and for one whose
+    // certificate changed.
+    static QString unknownServerText();
+    static QString changedServerText();
+    void setPinnedFingerprint(const QString& fingerprint);
+    // A site added directly is held to its pin; a Coordinator's sites get
+    // Qt's usual certificate checks. On by default.
+    void setRequiresPin(bool requires) { m_requiresPin = requires; }
+    bool requiresPin() const { return m_requiresPin; }
+    // Pins the fingerprint the server just showed, while nothing is pinned,
+    // and connects again. A changed certificate is never pinned over.
+    Q_INVOKABLE void trustServer();
     QString username() const { return m_username; }
-    // Only known after a live signIn(). A session restored from disk reads
-    // empty until the next real sign-in. Display-only, never used for any
-    // access decision on the FE side.
+    // From the sign-in answer, or from /auth/me for a restored session.
+    // Display only: access decisions use permissions(), never the role name.
     QString role() const { return m_role; }
     bool tokenRejected() const { return m_tokenRejected; }
+    QStringList permissions() const { return m_permissions; }
+    bool permissionsKnown() const { return m_permissionsKnown; }
+    // True when the permission is granted, or while permissions are unknown.
+    Q_INVOKABLE bool allows(const QString& permission) const {
+        return !m_permissionsKnown || m_permissions.contains(permission);
+    }
     bool hasRestreamCredentials() const { return !m_restreamUsername.isEmpty(); }
     // The restream login, for the video player only. Deliberately not exposed
     // to QML, so the password never reaches the UI.
@@ -99,7 +145,12 @@ class BackendClient : public QObject {
     // Signs in against this node. Tries POST /auth/setup first (only
     // succeeds if no user exists yet); on a 409, falls back to POST
     // /auth/login with the same credentials.
-    Q_INVOKABLE void signIn(const QString& username, const QString& password);
+    // On a new server this creates the first user, with setupToken when
+    // given; otherwise it signs in.
+    Q_INVOKABLE void signIn(const QString& username, const QString& password,
+                            const QString& setupToken = {});
+    bool setupTokenNeeded() const { return m_setupTokenNeeded; }
+    static QString setupTokenText();
 
     // Wires this client to fetch its session from a Coordinator instead of
     // this node's own /auth/login|refresh. Set only for a Coordinator site.
@@ -129,9 +180,14 @@ class BackendClient : public QObject {
     void versionChanged();
     void sessionChanged();
     void signInFailed(const QString& message);
+    void setupTokenNeededChanged();
     void refreshFailed(const QString& message);
     void tokenRejectedChanged();
     void restreamCredentialsChanged();
+    void trustChanged();
+    // trustServer() pinned a fingerprint, to keep with the site.
+    void pinned(const QString& fingerprint);
+    void permissionsChanged();
 
   private:
     // transferTimeoutMs of 0 leaves the request without a timeout.
@@ -150,6 +206,8 @@ class BackendClient : public QObject {
     void handleUnauthorized(const QString& sentToken);
     void setTokenRejected(bool rejected);
     void clearSession();
+    void fetchPermissions();
+    void setPermissions(const QStringList& permissions, bool known);
     void setRestreamCredentials(const QString& username, const QString& password);
 
     // Schedules refreshAccessToken() to run shortly before
@@ -167,6 +225,10 @@ class BackendClient : public QObject {
     QString m_version;
     QString m_username;
     QString m_role;
+    QStringList m_permissions;
+    bool m_permissionsKnown = false;
+    // The token permissions were last fetched with.
+    QString m_permissionsToken;
     QString m_accessToken;
     QString m_refreshToken;
     qint64 m_accessTokenExpiresAt = 0;
@@ -179,6 +241,11 @@ class BackendClient : public QObject {
     QTimer m_expiryTimer;
     QTimer m_healthPollTimer;
     CoordinatorTokenProvider m_coordinatorTokenProvider;
+    QString m_trust;
+    QString m_serverFingerprint;
+    QString m_pinnedFingerprint;
+    bool m_requiresPin = true;
+    bool m_setupTokenNeeded = false;
     QString m_restreamUsername;
     QString m_restreamPassword;
     // Whether the backend has answered the credentials request since the

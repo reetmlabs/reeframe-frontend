@@ -33,15 +33,13 @@ TestCase {
         PipelineModel.insertTestPipeline(id, "Row Click Pipeline");
         wait(50);
 
-        const stack = findChild(appUnderTest, "overlayStack");
-        verify(stack !== null, "overlay stack not found");
-        stack.clear();
-
         const palette = findChild(appUnderTest, "commandPalette");
         verify(palette !== null, "command palette not found");
         palette.pipelineActivated(id);
         wait(50);
 
+        const stack = findChild(appUnderTest, "automationStack");
+        verify(stack !== null, "automation stack not found");
         const listView = stack.currentItem;
         verify(listView !== null, "pipeline list view not on top of the stack");
         listView.expandedId = "";

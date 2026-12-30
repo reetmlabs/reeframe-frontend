@@ -7,8 +7,11 @@ import QtMultimedia
 Item {
     id: root
     Accessible.role: Accessible.Grouping
-    Accessible.name: root.cameraName
+    Accessible.name: root.accessibleName
 
+    // What assistive tools read: the view model adds the site whenever the
+    // badge shows ("Lobby, Depot East").
+    property string accessibleName: cameraName
     property string cameraId: ""
     property string cameraName: ""
     property string cameraLocation: ""
@@ -17,127 +20,61 @@ Item {
     // A restream request for this tile is pending a retry, so an empty
     // restreamUrl still reads as "Connecting…" rather than "No live view".
     property bool awaitingRestream: false
+    // A camera of a site other than the active one names its site here;
+    // cameraId is then its camera key (site and camera).
+    property string siteName: ""
+    // That site isn't signed in: the tile says so and offers Sign in.
+    property bool siteSignedOut: false
+    // The site badge, empty when tiles don't show it.
+    property string siteCode: ""
+    property color siteColor: Theme.textTertiary
+    // The tile's site's time zone when it differs from this computer's: the
+    // timestamp is in it, with the zone after the time.
+    property string timeZone: ""
 
     signal openFullScreen(string cameraId)
     // The live stream stopped delivering frames or failed, so its restream
     // should be requested again.
     signal liveStreamStalled()
     signal closeRequested(string cameraId)
+    // The hover row's other actions and the tile's menu; the matrix acts on them.
+    signal snapshotRequested()
+    signal recordRequested()
+    signal replayRequested()
+    signal activated()
+    signal menuRequested(Item anchor, real x, real y)
 
     property string connectionState: "idle"
     property string thumbnailUrl: ThumbnailCache.hasThumbnail(root.cameraId)
         ? ("file://" + ThumbnailCache.thumbnailPath(root.cameraId)) : ""
 
     property string currentTime: ""
+    property string clockTime: ""
+    // Selected in the grid: the action row stays visible.
+    property bool selected: false
 
     // idle | resolving | ready | gap | error, only meaningful while
     // !TimelineController.isLive. The live sink below keeps its own
     // independent connectionState regardless of which one is on screen, so
     // switching back to live is instant rather than a fresh reconnect.
-    property string playbackState: "idle"
-    property real _pendingOffsetMs: 0
-    property bool _awaitingSeek: false
-    // Which recording attachAuthenticatedPlayback() last attached. A seek
-    // within the same recording only needs playbackPlayer.setPosition(),
-    // not a full source reload (see onPlaybackResolved below).
-    property string _currentRecordingId: ""
-
-    // The instant startPlaybackAt() most recently asked resolvePlayback()
-    // for. A rapid seek can have an older response arrive after a newer
-    // one, so responses are only accepted if they still match this.
-    property string _lastRequestedInstant: ""
+    readonly property string playbackState: playback.state
 
     // False while TimelineController's playback is scoped to a different
-    // camera (see TimelineController.qml's scopeCameraId). This tile then
+    // camera (see TimelineController::scopeCameraId). This tile then
     // stays live instead of following along.
     readonly property bool _inScope: TimelineController.scopeCameraId.length === 0
                                      || TimelineController.scopeCameraId === root.cameraId
     readonly property bool _showingLive: TimelineController.isLive || !root._inScope
 
-    function startPlaybackAt(instant) {
-        if (root.cameraId.length === 0)
-            return
-        root.playbackState = "resolving"
-        root._lastRequestedInstant = instant
-        RecordingModel.resolvePlayback(root.cameraId, instant)
-    }
-
     Connections {
         target: TimelineController
         function onIsLiveChanged() {
-            if (TimelineController.isLive) {
-                playbackPlayer.stop()
-                root.playbackState = "idle"
-                root._currentRecordingId = ""
-                // Reclaims this tile's live sink immediately rather than
-                // waiting on FullCameraView's teardown to notify
-                // VideoSinkRegistry, since that teardown can be deferred
-                // relative to this minimize click.
-                sink.setVideoOutput(videoOutput.videoSink)
-            } else if (root._inScope)
-                root.startPlaybackAt(TimelineController.currentInstant)
-        }
-        function onCurrentInstantChanged() {
-            if (!TimelineController.isLive && root._inScope)
-                root.startPlaybackAt(TimelineController.currentInstant)
-        }
-        function onScopeCameraIdChanged() {
+            // Reclaims this tile's live sink immediately rather than waiting
+            // on FullCameraView's teardown to notify VideoSinkRegistry,
+            // since that teardown can be deferred relative to this minimize
+            // click.
             if (TimelineController.isLive)
-                return
-            if (root._inScope)
-                root.startPlaybackAt(TimelineController.currentInstant)
-            else {
-                playbackPlayer.stop()
-                root.playbackState = "idle"
-                root._currentRecordingId = ""
-            }
-        }
-        function onIsPlayingChanged() {
-            if (TimelineController.isLive || !root._inScope)
-                return
-            if (TimelineController.isPlaying)
-                playbackPlayer.play()
-            else
-                playbackPlayer.pause()
-        }
-    }
-
-    Connections {
-        target: RecordingModel
-        function onPlaybackResolved(camId, recordingId, streamUrl, offsetSecs, at) {
-            if (camId !== root.cameraId || at !== root._lastRequestedInstant) return
-            root.playbackState = "ready"
-            if (recordingId === root._currentRecordingId) {
-                // Same recording, so just move the playhead. Guarded against
-                // an offsetSecs beyond the media's actual duration, which
-                // would silently stop playback with a black picture.
-                const targetMs = offsetSecs * 1000
-                if (playbackPlayer.duration > 0 && targetMs > playbackPlayer.duration) {
-                    root.playbackState = "gap"
-                    return
-                }
-                playbackPlayer.setPosition(targetMs)
-                if (TimelineController.isPlaying)
-                    playbackPlayer.play()
-                return
-            }
-            root._currentRecordingId = recordingId
-            root._pendingOffsetMs = offsetSecs * 1000
-            root._awaitingSeek = true
-            // Stop before swapping sources: setSourceDevice() on an
-            // actively-playing pipeline leaves the picture black.
-            playbackPlayer.stop()
-            // streamUrl is a Bearer-authenticated backend path, not a
-            // directly-playable URL (see RecordingModel::attachAuthenticatedPlayback()).
-            RecordingModel.attachAuthenticatedPlayback(playbackPlayer, streamUrl)
-        }
-        function onPlaybackGap(camId, nearestBefore, nearestAfter, at) {
-            if (camId !== root.cameraId || at !== root._lastRequestedInstant) return
-            root.playbackState = "gap"
-        }
-        function onPlaybackFailed(camId, message, at) {
-            if (camId !== root.cameraId || at !== root._lastRequestedInstant) return
-            root.playbackState = "error"
+                sink.setVideoOutput(videoOutput.videoSink)
         }
     }
 
@@ -207,12 +144,17 @@ Item {
         || OverlayPrefs.slotBc === "timestamp"
         || OverlayPrefs.slotBr === "timestamp"
 
+    // The name strip shows the time on every tile with a camera.
     Timer {
         interval: 1000
-        running: root.needsTimestamp
+        running: root.cameraId.length > 0
         repeat: true
-        onTriggered: root.currentTime = Qt.formatDateTime(new Date(), "yyyy-MM-dd HH:mm:ss")
-        Component.onCompleted: root.currentTime = Qt.formatDateTime(new Date(), "yyyy-MM-dd HH:mm:ss")
+        triggeredOnStart: true
+        onTriggered: {
+            root.clockTime = SiteFacts.clock(root.timeZone)
+            if (root.needsTimestamp)
+                root.currentTime = SiteFacts.timestamp(root.timeZone)
+        }
     }
 
     function updateStream() {
@@ -228,8 +170,6 @@ Item {
     Component.onCompleted: {
         updateStream()
         syncSinkRegistration()
-        if (!TimelineController.isLive)
-            root.startPlaybackAt(TimelineController.currentInstant)
     }
     Component.onDestruction: {
         if (root._registeredCameraId.length > 0)
@@ -240,7 +180,7 @@ Item {
     onRestreamUrlChanged: updateStream()
 
     /* ----- Video sink ----- */
-    QtMultimediaVideoSink {
+    LiveVideoSink {
         id: sink
         objectName: "cameraTileLiveSink"
         onConnectedChanged: {
@@ -259,47 +199,45 @@ Item {
         }
     }
 
-    /* ----- Black background (visible before stream loads) ----- */
-    Rectangle {
-        anchors.fill: parent
-        color: "black"
+    /* ----- What the tile shows ----- */
+    CameraTileState {
+        id: tileState
+        cameraKey: root.cameraId
+        live: root._showingLive
+        streaming: sink.connected
+        wantsStream: root.restreamUrl.length > 0 || root.awaitingRestream
+        siteSignedOut: root.siteSignedOut
+        siteName: root.siteName
+        playbackState: root.playbackState
+        instant: TimelineController.currentInstant
+        width: root.width
     }
 
-    /* ----- Last-known-state thumbnail (shown when stream is not connected) ----- */
+    /* ----- Video, edge to edge on black ----- */
+    Rectangle {
+        anchors.fill: parent
+        color: Theme.bgVideo
+    }
+
+    // The last known picture, under the video until it plays.
     Image {
         anchors.fill: parent
         source: root.thumbnailUrl
         fillMode: Image.PreserveAspectCrop
         cache: false
+        opacity: 0.5
     }
 
-    /* ----- Live video ----- */
     VideoOutput {
         id: videoOutput
         objectName: "cameraTileLiveVideoOutput"
         anchors.fill: parent
         visible: root._showingLive
+        // A lost stream keeps its last frame, dimmed.
+        opacity: tileState.reconnecting ? 0.5 : 1
         Component.onCompleted: sink.setVideoOutput(videoOutput.videoSink)
     }
 
-    /* ----- Overlay when not streaming (live mode only) ----- */
-    Rectangle {
-        anchors.fill: parent
-        color: Qt.rgba(0, 0, 0, 0.6)
-        visible: root._showingLive && root.connectionState !== "connected"
-
-        Text {
-            anchors.centerIn: parent
-            readonly property bool _noLiveView: root.connectionState === "idle" && !root.awaitingRestream
-            text: _noLiveView ? "No live view" : "Connecting…"
-            Accessible.role: Accessible.StaticText
-            Accessible.name: text
-            font.pixelSize: Theme.fontS
-            color: _noLiveView ? Theme.textDisabled : "white"
-        }
-    }
-
-    /* ----- Playback video (recorded footage, shown while not live) ----- */
     VideoOutput {
         id: playbackVideoOutput
         objectName: "cameraTilePlaybackVideoOutput"
@@ -307,64 +245,63 @@ Item {
         visible: !root._showingLive
     }
 
-    MediaPlayer {
-        id: playbackPlayer
-        videoOutput: playbackVideoOutput
-
-        onMediaStatusChanged: {
-            if (!root._awaitingSeek)
-                return
-            if (mediaStatus === MediaPlayer.LoadedMedia || mediaStatus === MediaPlayer.BufferedMedia) {
-                root._awaitingSeek = false
-                // See the same-recording branch above for why this guard exists.
-                if (playbackPlayer.duration > 0 && root._pendingOffsetMs > playbackPlayer.duration) {
-                    root.playbackState = "gap"
-                    return
-                }
-                playbackPlayer.setPosition(root._pendingOffsetMs)
-                if (TimelineController.isPlaying)
-                    playbackPlayer.play()
-            }
-        }
-
-        onErrorOccurred: (error, errorString) => { root.playbackState = "error" }
+    RecordingPlayback {
+        id: playback
+        cameraId: root.cameraId
+        videoSink: playbackVideoOutput.videoSink
+        active: !root._showingLive
+        instant: TimelineController.currentInstant
+        playing: TimelineController.isPlaying
+        rate: TimelineController.speed
     }
 
-    /* ----- Overlay while recorded footage isn't ready (playback mode only) ----- */
+    /* ----- A state in the middle instead of video ----- */
     Rectangle {
+        objectName: "cameraTileState"
         anchors.fill: parent
         color: Qt.rgba(0, 0, 0, 0.6)
-        visible: !root._showingLive && root.playbackState !== "ready"
+        visible: tileState.showsState
+        Accessible.role: Accessible.StaticText
+        Accessible.name: tileState.title
 
-        Text {
+        Column {
             anchors.centerIn: parent
-            text: root.playbackState === "error" ? qsTr("Playback error")
-                : root.playbackState === "gap"   ? qsTr("No footage at this time")
-                :                                   qsTr("Loading…")
-            Accessible.role: Accessible.StaticText
-            Accessible.name: text
-            font.pixelSize: Theme.fontS
-            color: "white"
+            width: parent.width - Theme.spaceM * 2
+            spacing: Theme.spaceS
+
+            TblIcon {
+                anchors.horizontalCenter: parent.horizontalCenter
+                source: "qrc:/tb/" + tileState.icon + ".svg"
+                size: 20
+                color: "white"
+            }
+            Text {
+                width: parent.width
+                visible: !tileState.compact
+                horizontalAlignment: Text.AlignHCenter
+                text: tileState.title
+                wrapMode: Text.Wrap
+                maximumLineCount: 2
+                elide: Text.ElideRight
+                font.pixelSize: Theme.fontS
+                color: "white"
+            }
+            ToolbarButton {
+                objectName: "cameraTileSignInButton"
+                anchors.horizontalCenter: parent.horizontalCenter
+                visible: tileState.offersSignIn
+                text: qsTr("Sign in")
+                Accessible.name: tileState.title
+                showText: !tileState.compact
+                iconName: "lock"
+                onClicked: LayoutSites.openSignIn()
+            }
         }
     }
 
-    /* ----- Header bar ----- */
-    CameraTileHeader {
-        id: header
-        anchors { left: parent.left; right: parent.right; top: parent.top }
-        cameraName: root.cameraName
-        connectionState: root.connectionState
-        backendReachable: SiteManager.activeSiteStatus === 2
-        isRecording: root.isRecording
-        showClose: OverlayPrefs.headerShowClose
-        showExpand: OverlayPrefs.headerShowExpand
-        onExpandClicked: root.openFullScreen(root.cameraId)
-        onCloseClicked: root.closeRequested(root.cameraId)
-    }
-
-    /* ----- 6-slot video overlay ----- */
+    /* ----- Overlay fields chosen in Settings ----- */
     CameraTileOverlay {
-        anchors { left: parent.left; right: parent.right; top: header.bottom; bottom: parent.bottom }
+        anchors { fill: parent; topMargin: 28; bottomMargin: nameStrip.height }
         visible: OverlayPrefs.excludedCameras.indexOf(root.cameraId) === -1
         textTL: OverlayPrefs.slotTl === "timestamp" ? root.currentTime
               : OverlayPrefs.slotTl === "location"  ? root.cameraLocation
@@ -389,8 +326,152 @@ Item {
         bgOpacity: OverlayPrefs.bgOpacity
     }
 
-    /* ----- Double-click → full-screen ----- */
+    /* ----- Status marks, top left ----- */
+    Row {
+        objectName: "cameraTileMarks"
+        anchors { left: parent.left; top: parent.top; margins: Theme.spaceS }
+        spacing: Theme.spaceXs
+
+        SiteBadge {
+            objectName: "tileSiteBadge"
+            visible: root.siteCode.length > 0
+            code: root.siteCode
+            swatch: root.siteColor
+            size: 16
+        }
+        Rectangle {
+            objectName: "cameraTileRecordingMark"
+            visible: root.isRecording
+            width: 16; height: 16
+            radius: Theme.radiusS
+            color: Qt.rgba(0, 0, 0, 0.6)
+            Accessible.role: Accessible.StaticText
+            Accessible.name: qsTr("Recording")
+            Rectangle {
+                anchors.centerIn: parent
+                width: 8; height: 8; radius: 4
+                color: Theme.danger
+            }
+        }
+        TileMark {
+            objectName: "cameraTilePlaybackMark"
+            visible: tileState.playbackTime.length > 0
+            iconName: "history"
+            text: tileState.playbackTime
+        }
+        TileMark {
+            objectName: "cameraTileReconnectingMark"
+            visible: tileState.reconnecting
+            iconName: "alert-triangle"
+            text: tileState.title
+            textColor: Theme.warning
+        }
+    }
+
+    /* ----- Actions, top right, on hover or selection ----- */
+    HoverHandler { id: hover }
+
+    Rectangle {
+        objectName: "cameraTileActions"
+        anchors { right: parent.right; top: parent.top; margins: Theme.spaceS }
+        width: actions.implicitWidth + 4
+        height: actions.implicitHeight + 4
+        radius: Theme.radiusS
+        color: Qt.rgba(0, 0, 0, 0.6)
+        visible: hover.hovered || root.selected
+
+        Row {
+            id: actions
+            anchors.centerIn: parent
+
+            TileActionButton {
+                objectName: "expandButton"
+                visible: OverlayPrefs.headerShowExpand
+                text: qsTr("Enlarge")
+                iconName: "arrows-maximize"
+                onClicked: root.openFullScreen(root.cameraId)
+            }
+            TileActionButton {
+                objectName: "snapshotButton"
+                visible: !tileState.compact && root.cameraId.length > 0
+                text: qsTr("Snapshot")
+                iconName: "camera"
+                onClicked: root.snapshotRequested()
+            }
+            TileActionButton {
+                objectName: "recordButton"
+                visible: !tileState.compact && root.cameraId.length > 0
+                text: root.isRecording ? qsTr("Stop recording") : qsTr("Start recording")
+                iconName: root.isRecording ? "player-stop" : "player-record"
+                active: root.isRecording
+                onClicked: root.recordRequested()
+            }
+            TileActionButton {
+                objectName: "replayButton"
+                visible: !tileState.compact && root.cameraId.length > 0
+                text: qsTr("Replay last 30 seconds")
+                iconName: "rewind-backward-30"
+                onClicked: root.replayRequested()
+            }
+            TileActionButton {
+                id: moreButton
+                objectName: "tileMoreButton"
+                visible: root.cameraId.length > 0
+                text: qsTr("More actions")
+                iconName: "dots"
+                onClicked: root.menuRequested(moreButton, 0, moreButton.height)
+            }
+            TileActionButton {
+                objectName: "closeButton"
+                visible: OverlayPrefs.headerShowClose
+                text: qsTr("Close")
+                iconName: "x"
+                onClicked: root.closeRequested(root.cameraId)
+            }
+        }
+    }
+
+    /* ----- Name strip, bottom ----- */
+    Rectangle {
+        id: nameStrip
+        objectName: "cameraTileNameStrip"
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+        visible: AppPrefs.nameStrip
+        height: visible ? 20 : 0
+        color: Qt.rgba(0, 0, 0, 0.45)
+
+        Text {
+            anchors { left: parent.left; right: stripTime.left; leftMargin: Theme.spaceS
+                      rightMargin: Theme.spaceS; verticalCenter: parent.verticalCenter }
+            // Another site's camera names its site.
+            text: root.siteName.length > 0 ? qsTr("%1 · %2").arg(root.cameraName).arg(root.siteName)
+                                           : root.cameraName
+            elide: Text.ElideRight
+            font.pixelSize: Theme.fontXs
+            color: "white"
+        }
+        Text {
+            id: stripTime
+            anchors { right: parent.right; rightMargin: Theme.spaceS; verticalCenter: parent.verticalCenter }
+            visible: !tileState.compact
+            text: tileState.playbackTime.length > 0 ? tileState.playbackTime : root.clockTime
+            font.pixelSize: Theme.fontXs
+            font.features: { "tnum": 1 }
+            color: "white"
+        }
+    }
+
+    /* ----- Click makes it the current tile; double-click enlarges;
+       right-click opens its menu ----- */
     TapHandler {
+        onTapped: root.activated()
         onDoubleTapped: root.openFullScreen(root.cameraId)
+    }
+    TapHandler {
+        acceptedButtons: Qt.RightButton
+        onTapped: (eventPoint) => {
+            root.activated()
+            root.menuRequested(root, eventPoint.position.x, eventPoint.position.y)
+        }
     }
 }

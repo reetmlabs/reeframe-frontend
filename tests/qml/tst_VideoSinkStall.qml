@@ -19,7 +19,7 @@ TestCase {
 
     VideoOutput { id: output; anchors.fill: parent }
 
-    QtMultimediaVideoSink {
+    LiveVideoSink {
         id: sink
         stallTimeoutMs: 300
     }

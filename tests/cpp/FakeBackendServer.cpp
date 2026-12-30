@@ -7,7 +7,13 @@
 #include <QHash>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QCryptographicHash>
+#include <QSslCertificate>
+#include <QSslKey>
+#include <QSslSocket>
 #include <QTcpSocket>
+
+#include "TestTls.h"
 
 namespace {
 
@@ -28,7 +34,48 @@ QByteArray httpResponse(int status, const QByteArray& body,
            body;
 }
 
+QString fingerprintOf(const char* pem) {
+    const QSslCertificate certificate(QByteArray(pem), QSsl::Pem);
+    return QString::fromLatin1(certificate.digest(QCryptographicHash::Sha256).toHex(':').toUpper());
+}
+
 } // namespace
+
+void FakeTlsServer::incomingConnection(qintptr handle) {
+    if (!tls) {
+        QTcpServer::incomingConnection(handle);
+        return;
+    }
+    auto* socket = new QSslSocket(this);
+    if (!socket->setSocketDescriptor(handle)) {
+        delete socket;
+        return;
+    }
+    const bool other = tls == 2;
+    socket->setLocalCertificate(QSslCertificate(
+        QByteArray(other ? TestTls::kOtherCertificate : TestTls::kCertificate), QSsl::Pem));
+    socket->setPrivateKey(
+        QSslKey(QByteArray(other ? TestTls::kOtherKey : TestTls::kKey), QSsl::Ec, QSsl::Pem));
+    socket->setPeerVerifyMode(QSslSocket::VerifyNone);
+    // A client that refuses the certificate just goes away.
+    connect(socket, &QSslSocket::sslErrors, socket, [] {});
+    socket->startServerEncryption();
+    addPendingConnection(socket);
+}
+
+void FakeBackendServer::setTls(int tls) {
+    if (m_server.tls == tls)
+        return;
+    m_server.tls = tls;
+    if (m_store) {
+        m_store->setBaseUrl(url());
+        m_store->setRestreamFingerprint(tls == 1 ? fingerprint() : tls == 2 ? otherFingerprint() : QString());
+    }
+    emit urlChanged();
+}
+
+QString FakeBackendServer::fingerprint() { return fingerprintOf(TestTls::kCertificate); }
+QString FakeBackendServer::otherFingerprint() { return fingerprintOf(TestTls::kOtherCertificate); }
 
 FakeBackendServer::FakeBackendServer(bool acceptsTokens, QObject* parent)
     : QObject(parent), m_acceptsTokens(acceptsTokens) {
@@ -51,7 +98,9 @@ FakeBackendServer::FakeBackendServer(const QString& scenarioPath, quint16 port, 
 FakeBackendServer::~FakeBackendServer() = default;
 
 QString FakeBackendServer::url() const {
-    return QStringLiteral("http://127.0.0.1:%1").arg(m_server.serverPort());
+    return QStringLiteral("%1://127.0.0.1:%2")
+        .arg(m_server.tls ? QStringLiteral("https") : QStringLiteral("http"))
+        .arg(m_server.serverPort());
 }
 
 void FakeBackendServer::onNewConnection() {

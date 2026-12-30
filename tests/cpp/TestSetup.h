@@ -2,8 +2,27 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #pragma once
+#include <QTemporaryDir>
 #include <QObject>
 
+class CommandRegistry;
+class ShellViewModel;
+class StatusInfoViewModel;
+class AuditViewModel;
+class CamerasViewModel;
+class EventsViewModel;
+class ExportJobs;
+class SearchViewModel;
+class SitesViewModel;
+class ConnectionViewModel;
+class AccountSitesViewModel;
+class SiteFacts;
+class SiteBadgeEditViewModel;
+class LayoutSitesViewModel;
+class MultiSiteViewModel;
+class SiteCameraDirectory;
+class TimelineController;
+class TimelineViewModel;
 class QQmlEngine;
 class AppDatabase;
 class SiteManager;
@@ -12,6 +31,12 @@ class CameraModel;
 class MatrixProfileModel;
 class TileLayoutModel;
 class OverlayPrefs;
+class AppPrefs;
+class PreferencesModel;
+class UsersViewModel;
+class HealthViewModel;
+class FirstRunViewModel;
+class AlertsViewModel;
 class SourceModel;
 class DestinationModel;
 class PipelineModel;
@@ -19,7 +44,6 @@ class PipelineGraphModel;
 class RunModel;
 class RecordingModel;
 class EventModel;
-class ExportModel;
 class ThumbnailCache;
 class VideoSinkRegistry;
 class FakeBackendServer;
@@ -38,6 +62,10 @@ class TestSetup : public QObject {
     void qmlEngineAvailable(QQmlEngine* engine);
 
   private:
+    // Each run starts with empty app data, so rows left by earlier runs
+    // (such as layouts that span sites, listed on every site) can't
+    // change what a test sees.
+    QTemporaryDir m_dataDir;
     AppDatabase* m_db = nullptr;
     ThumbnailCache* m_thumbnailCache = nullptr;
     SiteManager* m_siteManager = nullptr;
@@ -53,10 +81,37 @@ class TestSetup : public QObject {
     RunModel* m_runModel = nullptr;
     RecordingModel* m_recordingModel = nullptr;
     EventModel* m_eventModel = nullptr;
-    ExportModel* m_exportModel = nullptr;
     VideoSinkRegistry* m_videoSinkRegistry = nullptr;
     FakeBackendServer* m_emptyBackend = nullptr;
     FakeBackendServer* m_rejectingBackend = nullptr;
+    FakeBackendServer* m_scenarioBackend = nullptr;
     TestFactory* m_testFactory = nullptr;
     TestFiles* m_testFiles = nullptr;
+    CommandRegistry* m_commands = nullptr;
+    ShellViewModel* m_shell = nullptr;
+    StatusInfoViewModel* m_statusInfo = nullptr;
+    AuditViewModel* m_audit = nullptr;
+    CamerasViewModel* m_cameras = nullptr;
+    EventsViewModel* m_eventsView = nullptr;
+    ExportJobs* m_jobs = nullptr;
+    SearchViewModel* m_search = nullptr;
+    AppPrefs* m_appPrefs = nullptr;
+    PreferencesModel* m_preferences = nullptr;
+    UsersViewModel* m_users = nullptr;
+    HealthViewModel* m_health = nullptr;
+    FirstRunViewModel* m_firstRun = nullptr;
+    AlertsViewModel* m_alerts = nullptr;
+    class ToastHub* m_toasts = nullptr;
+    class LiveLayoutViewModel* m_liveLayout = nullptr;
+    class MatrixWindows* m_matrices = nullptr;
+    SitesViewModel* m_sitesView = nullptr;
+    ConnectionViewModel* m_connection = nullptr;
+    MultiSiteViewModel* m_multiSite = nullptr;
+    LayoutSitesViewModel* m_layoutSites = nullptr;
+    AccountSitesViewModel* m_accountSites = nullptr;
+    SiteFacts* m_siteFacts = nullptr;
+    SiteBadgeEditViewModel* m_siteBadgeEdit = nullptr;
+    SiteCameraDirectory* m_siteCameras = nullptr;
+    TimelineController* m_timeline = nullptr;
+    TimelineViewModel* m_timelineBar = nullptr;
 };

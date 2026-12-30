@@ -6,7 +6,7 @@ import QtTest
 import Reeframe
 
 // Coverage for keyboard/accessibility support on the shared interactive
-// components (HoverButton, Checkbox, ToggleSwitch, NavItem): each must be
+// components (HoverButton, Checkbox, ToggleSwitch, RailButton): each must be
 // Tab-reachable, activatable via Space/Enter once focused, expose correct
 // Accessible role/name/checked state, and show a visible focus ring while
 // focused.
@@ -32,11 +32,10 @@ TestCase {
         ToggleSwitch {
             id: toggleSwitch
         }
-        NavItem {
-            id: navItem
-            width: 200
-            label: "Matrix"
-            icon: "qrc:/tb/layout-grid.svg"
+        RailButton {
+            id: railButton
+            text: "Live"
+            iconName: "layout-grid"
         }
     }
 
@@ -106,27 +105,21 @@ TestCase {
         compare(toggleSwitch.checked, !before, "Space did not toggle the focused switch");
     }
 
-    function test_navItemHeaderIsTabFocusableAndActivatesViaEnter() {
-        // NavItem's focusable/clickable surface is its inner "header" row,
-        // not the root Item (which also contains the collapsible
-        // sub-column).
-        const header = findChild(navItem, "navItemHeader");
-        verify(header !== null, "NavItem's header row not found");
-        compare(header.activeFocusOnTab, true);
-        compare(header.Accessible.role, Accessible.Button);
-        compare(header.Accessible.name, "Matrix");
+    function test_railButtonIsATabActivatedBySpace() {
+        compare(railButton.Accessible.role, Accessible.PageTab);
+        compare(railButton.Accessible.name, "Live");
 
         let clickCount = 0;
         function onClicked() { clickCount++; }
-        navItem.clicked.connect(onClicked);
+        railButton.clicked.connect(onClicked);
 
-        header.forceActiveFocus();
-        verify(header.activeFocus, "NavItem header did not accept keyboard focus");
+        railButton.forceActiveFocus(Qt.TabFocusReason);
+        verify(railButton.activeFocus, "rail button did not accept keyboard focus");
 
-        keyClick(Qt.Key_Return);
-        compare(clickCount, 1, "Return did not activate the focused nav item");
+        keyClick(Qt.Key_Space);
+        compare(clickCount, 1, "Space did not activate the focused rail button");
 
-        navItem.clicked.disconnect(onClicked);
+        railButton.clicked.disconnect(onClicked);
     }
 
     function test_disabledControlsAreNotTabFocusable() {

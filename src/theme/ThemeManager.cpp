@@ -3,334 +3,190 @@
 
 #include "ThemeManager.h"
 
+#include <QFontDatabase>
+#include <QJSEngine>
+
 ThemeManager::ThemeManager(QObject* parent) : QObject(parent) {
-    // Presets and imports change every color at once and emit themeChanged,
-    // which is passed on to each color's own signal so its bindings update.
-    for (auto colorChanged :
-         {&ThemeManager::surfaceChanged, &ThemeManager::surfaceAltChanged,
-          &ThemeManager::surfaceHoverChanged, &ThemeManager::surfaceCardChanged,
-          &ThemeManager::accentChanged, &ThemeManager::accentHoverChanged,
-          &ThemeManager::highlightChanged, &ThemeManager::highlightHoverChanged,
-          &ThemeManager::borderChanged, &ThemeManager::borderHoverChanged,
-          &ThemeManager::focusRingChanged, &ThemeManager::successChanged,
-          &ThemeManager::warningChanged, &ThemeManager::errorChanged, &ThemeManager::infoChanged,
-          &ThemeManager::textPrimaryChanged, &ThemeManager::textSecondaryChanged,
-          &ThemeManager::textDisabledChanged, &ThemeManager::textOnAccentChanged})
-        connect(this, &ThemeManager::themeChanged, this, colorChanged);
-    applyDarkPreset();
+    m_p = darkPalette();
+    m_preset = QStringLiteral("dark");
 }
 
 ThemeManager* ThemeManager::create(QQmlEngine*, QJSEngine*) {
-    static ThemeManager s_instance;
+    QJSEngine::setObjectOwnership(instance(), QJSEngine::CppOwnership);
+    return instance();
+}
+
+ThemeManager* ThemeManager::instance() {
+    static ThemeManager s_instance(nullptr);
     return &s_instance;
 }
 
-/* ----- Helpers ----- */
-
-void ThemeManager::markCustom() {
-    if (m_currentPreset == "custom")
-        return;
-    m_currentPreset = "custom";
-    emit currentPresetChanged();
+bool ThemeManager::loadFonts() {
+    bool all = true;
+    for (const char* face : {"Regular", "Medium", "SemiBold"}) {
+        const QString path = QStringLiteral(":/fonts/Inter-%1.ttf").arg(QLatin1String(face));
+        all = QFontDatabase::addApplicationFont(path) >= 0 && all;
+    }
+    return all;
 }
 
-/* ----- Presets ----- */
+QFont ThemeManager::appFont() const {
+    QFont font(fontFamily());
+    font.setPixelSize(fontM());
+    font.setHintingPreference(QFont::PreferNoHinting);
+    return font;
+}
 
 void ThemeManager::applyPreset(const QString& name) {
     if (name == QStringLiteral("dark"))
-        applyDarkPreset();
+        m_p = darkPalette();
     else if (name == QStringLiteral("light"))
-        applyLightPreset();
+        m_p = lightPalette();
     else if (name == QStringLiteral("high-contrast"))
-        applyHighContrastPreset();
-}
-
-void ThemeManager::resetToDefault() { applyDarkPreset(); }
-
-void ThemeManager::applyDarkPreset() {
-    // Aligned with Ant Design v5 dark palette for web/desktop coherence.
-    m_surface = QColor("#141414");
-    m_surfaceAlt = QColor("#1f1f1f");
-    m_surfaceHover = QColor("#262626");
-    m_surfaceCard = QColor("#0d0d0d");
-    m_accent = QColor("#1677ff");
-    m_accentHover = QColor("#4096ff");
-    m_highlight = QColor("#ff4d4f");
-    m_highlightHover = QColor("#ff7875");
-    m_border = QColor("#303030");
-    m_borderHover = QColor("#595959");
-    m_focusRing = QColor("#69b1ff");
-    m_success = QColor("#52c41a");
-    m_warning = QColor("#faad14");
-    m_error = QColor("#ff4d4f");
-    m_info = QColor("#1677ff");
-    m_textPrimary = QColor("#e8e8e8");
-    m_textSecondary = QColor("#8c8c8c");
-    m_textDisabled = QColor("#595959");
-    m_textOnAccent = QColor("#ffffff");
-    m_currentPreset = QStringLiteral("dark");
+        m_p = highContrastPalette();
+    else
+        return;
+    m_preset = name;
     emit themeChanged();
-    emit currentPresetChanged();
 }
 
-void ThemeManager::applyLightPreset() {
-    // Aligned with Ant Design v5 light palette.
-    m_surface = QColor("#ffffff");
-    m_surfaceAlt = QColor("#f5f5f5");
-    m_surfaceHover = QColor("#f0f0f0");
-    m_surfaceCard = QColor("#fafafa");
-    m_accent = QColor("#1677ff");
-    m_accentHover = QColor("#4096ff");
-    m_highlight = QColor("#ff4d4f");
-    m_highlightHover = QColor("#ff7875");
-    m_border = QColor("#d9d9d9");
-    m_borderHover = QColor("#bfbfbf");
-    m_focusRing = QColor("#4096ff");
-    m_success = QColor("#52c41a");
-    m_warning = QColor("#faad14");
-    m_error = QColor("#ff4d4f");
-    m_info = QColor("#1677ff");
-    m_textPrimary = QColor("#141414");
-    m_textSecondary = QColor("#8c8c8c");
-    m_textDisabled = QColor("#bfbfbf");
-    m_textOnAccent = QColor("#ffffff");
-    m_currentPreset = QStringLiteral("light");
-    emit themeChanged();
-    emit currentPresetChanged();
+qreal ThemeManager::scaleForScreen(const QSize& logicalSize) {
+    // Large monitors at 100 % desktop scaling show the same pixel sizes much
+    // smaller to the eye, so text and targets grow a step on wide screens.
+    const int w = logicalSize.width();
+    if (w >= 3200)
+        return 1.25;
+    if (w >= 2400)
+        return 1.125;
+    return 1.0;
 }
 
-void ThemeManager::applyHighContrastPreset() {
-    m_surface = QColor("#000000");
-    m_surfaceAlt = QColor("#0a0a0a");
-    m_surfaceHover = QColor("#111111");
-    m_surfaceCard = QColor("#000000");
-    m_accent = QColor("#1677ff");
-    m_accentHover = QColor("#4096ff");
-    m_highlight = QColor("#ff4d4f");
-    m_highlightHover = QColor("#ff7875");
-    m_border = QColor("#6b6b6b");
-    m_borderHover = QColor("#ffffff");
-    // Bright yellow keeps the focus ring distinct from both the hover border and the accent color.
-    m_focusRing = QColor("#ffd666");
-    m_success = QColor("#52c41a");
-    m_warning = QColor("#faad14");
-    m_error = QColor("#ff4d4f");
-    m_info = QColor("#1677ff");
-    m_textPrimary = QColor("#ffffff");
-    m_textSecondary = QColor("#d9d9d9");
-    m_textDisabled = QColor("#8c8c8c");
-    m_textOnAccent = QColor("#ffffff");
-    m_currentPreset = QStringLiteral("high-contrast");
-    emit themeChanged();
-    emit currentPresetChanged();
-}
-
-/* ----- Export / import ----- */
-
-QVariantMap ThemeManager::exportColors() const {
-    return {
-        {"surface", m_surface.name()},
-        {"surfaceAlt", m_surfaceAlt.name()},
-        {"surfaceHover", m_surfaceHover.name()},
-        {"surfaceCard", m_surfaceCard.name()},
-        {"accent", m_accent.name()},
-        {"accentHover", m_accentHover.name()},
-        {"highlight", m_highlight.name()},
-        {"highlightHover", m_highlightHover.name()},
-        {"border", m_border.name()},
-        {"borderHover", m_borderHover.name()},
-        {"focusRing", m_focusRing.name()},
-        {"success", m_success.name()},
-        {"warning", m_warning.name()},
-        {"error", m_error.name()},
-        {"info", m_info.name()},
-        {"textPrimary", m_textPrimary.name()},
-        {"textSecondary", m_textSecondary.name()},
-        {"textDisabled", m_textDisabled.name()},
-        {"textOnAccent", m_textOnAccent.name()},
-    };
-}
-
-void ThemeManager::importColors(const QVariantMap& colors) {
-    auto get = [&](const QString& key, QColor& field) {
-        auto it = colors.find(key);
-        if (it != colors.end())
-            field = QColor(it->toString());
-    };
-    get("surface", m_surface);
-    get("surfaceAlt", m_surfaceAlt);
-    get("surfaceHover", m_surfaceHover);
-    get("surfaceCard", m_surfaceCard);
-    get("accent", m_accent);
-    get("accentHover", m_accentHover);
-    get("highlight", m_highlight);
-    get("highlightHover", m_highlightHover);
-    get("border", m_border);
-    get("borderHover", m_borderHover);
-    get("focusRing", m_focusRing);
-    get("success", m_success);
-    get("warning", m_warning);
-    get("error", m_error);
-    get("info", m_info);
-    get("textPrimary", m_textPrimary);
-    get("textSecondary", m_textSecondary);
-    get("textDisabled", m_textDisabled);
-    get("textOnAccent", m_textOnAccent);
-    m_currentPreset = QStringLiteral("custom");
-    emit themeChanged();
-    emit currentPresetChanged();
-}
-
-/* ----- Setters ----- */
-
-void ThemeManager::setSurface(const QColor& v) {
-    if (m_surface == v)
+void ThemeManager::setScreenSize(const QSize& logicalSize) {
+    const qreal s = scaleForScreen(logicalSize);
+    if (qFuzzyCompare(s, m_screenScale))
         return;
-    m_surface = v;
-    markCustom();
-    emit surfaceChanged();
+    m_screenScale = s;
+    emit scaleChanged();
 }
 
-void ThemeManager::setSurfaceAlt(const QColor& v) {
-    if (m_surfaceAlt == v)
+void ThemeManager::setInterfaceSize(int size) {
+    size = qBound(0, size, 2);
+    if (size == m_interfaceSize)
         return;
-    m_surfaceAlt = v;
-    markCustom();
-    emit surfaceAltChanged();
+    m_interfaceSize = size;
+    emit scaleChanged();
 }
 
-void ThemeManager::setSurfaceHover(const QColor& v) {
-    if (m_surfaceHover == v)
-        return;
-    m_surfaceHover = v;
-    markCustom();
-    emit surfaceHoverChanged();
+qreal ThemeManager::interfaceFactor() const {
+    switch (m_interfaceSize) {
+    case 0:
+        return 0.9;
+    case 2:
+        return 1.15;
+    default:
+        return 1.0;
+    }
 }
 
-void ThemeManager::setSurfaceCard(const QColor& v) {
-    if (m_surfaceCard == v)
-        return;
-    m_surfaceCard = v;
-    markCustom();
-    emit surfaceCardChanged();
+QColor ThemeManager::soft(QColor c) const {
+    c.setAlphaF(m_preset == QStringLiteral("high-contrast") ? 0.25 : (m_p.dark ? 0.16 : 0.10));
+    return c;
 }
 
-void ThemeManager::setAccent(const QColor& v) {
-    if (m_accent == v)
-        return;
-    m_accent = v;
-    markCustom();
-    emit accentChanged();
+QString ThemeManager::logo(const char* cut) const {
+    return QStringLiteral("qrc:/brand/logo/reeframe-%1-color-on-%2.svg")
+        .arg(QLatin1String(cut), m_p.dark ? QLatin1String("dark") : QLatin1String("light"));
 }
 
-void ThemeManager::setAccentHover(const QColor& v) {
-    if (m_accentHover == v)
-        return;
-    m_accentHover = v;
-    markCustom();
-    emit accentHoverChanged();
+static QColor alpha(const char* hex, qreal a) {
+    QColor c(QString::fromLatin1(hex));
+    c.setAlphaF(a);
+    return c;
 }
 
-void ThemeManager::setHighlight(const QColor& v) {
-    if (m_highlight == v)
-        return;
-    m_highlight = v;
-    markCustom();
-    emit highlightChanged();
+// The brand palette is background, text, coral and lime: #15171A, #ECEDEA,
+// #FF7F5C, #C2E04A on dark and #F4F4F2, #1B1E22, #D94F2B, #B2D42A on light.
+// Surfaces, lines and quieter text are steps between background and text.
+// Text and status colors reach 4.5:1 on every surface, lines and focus 3:1.
+ThemeManager::Palette ThemeManager::darkPalette() {
+    Palette p;
+    p.bgApp = QColor("#0F1113");
+    p.bgPanel = QColor("#1B1E22");
+    p.bgWork = QColor("#15171A");
+    p.bgRaised = QColor("#22252A");
+    p.bgHover = QColor("#2A2E34");
+    p.bgSelected = alpha("#FF7F5C", 0.16);
+    p.bgVideo = QColor("#000000");
+    p.border = QColor("#2F3339");
+    p.borderStrong = QColor("#41464E");
+    p.textPrimary = QColor("#ECEDEA");
+    p.textSecondary = QColor("#AEB0AB");
+    p.textTertiary = QColor("#979A95");
+    p.textDisabled = QColor("#575B60");
+    p.textOnAccent = QColor("#15171A");
+    p.accent = QColor("#FF7F5C");
+    p.accentFill = QColor("#FF7F5C");
+    // Lime stands apart from the coral accent and from video.
+    p.focus = QColor("#C2E04A");
+    // Danger leans to rose and warning to yellow, so neither reads as the accent.
+    p.danger = QColor("#FF6680");
+    p.warning = QColor("#F2C14E");
+    p.ok = QColor("#4CC38A");
+    p.dark = true;
+    return p;
 }
 
-void ThemeManager::setHighlightHover(const QColor& v) {
-    if (m_highlightHover == v)
-        return;
-    m_highlightHover = v;
-    markCustom();
-    emit highlightHoverChanged();
+// On light the brand coral #D94F2B reaches only 3.7:1, so text, links and
+// filled buttons use a deeper step of the same hue. Lime is too pale for text
+// or lines on light; focus is the text color instead.
+ThemeManager::Palette ThemeManager::lightPalette() {
+    Palette p;
+    p.bgApp = QColor("#E6E7E3");
+    p.bgPanel = QColor("#FCFCFA");
+    p.bgWork = QColor("#F4F4F2");
+    p.bgRaised = QColor("#FFFFFF");
+    p.bgHover = QColor("#EAEBE7");
+    p.bgSelected = alpha("#D94F2B", 0.12);
+    p.bgVideo = QColor("#000000");
+    p.border = QColor("#D8D9D4");
+    p.borderStrong = QColor("#B9BBB5");
+    p.textPrimary = QColor("#1B1E22");
+    p.textSecondary = QColor("#4E5258");
+    p.textTertiary = QColor("#5F636A");
+    p.textDisabled = QColor("#A3A6AA");
+    p.textOnAccent = QColor("#FFFFFF");
+    p.accent = QColor("#B03E20");
+    p.accentFill = QColor("#B03E20");
+    p.focus = QColor("#1B1E22");
+    p.danger = QColor("#C21F3A");
+    p.warning = QColor("#875B00");
+    p.ok = QColor("#156E3E");
+    p.dark = false;
+    return p;
 }
 
-void ThemeManager::setBorder(const QColor& v) {
-    if (m_border == v)
-        return;
-    m_border = v;
-    markCustom();
-    emit borderChanged();
-}
-
-void ThemeManager::setBorderHover(const QColor& v) {
-    if (m_borderHover == v)
-        return;
-    m_borderHover = v;
-    markCustom();
-    emit borderHoverChanged();
-}
-
-void ThemeManager::setFocusRing(const QColor& v) {
-    if (m_focusRing == v)
-        return;
-    m_focusRing = v;
-    markCustom();
-    emit focusRingChanged();
-}
-
-void ThemeManager::setSuccess(const QColor& v) {
-    if (m_success == v)
-        return;
-    m_success = v;
-    markCustom();
-    emit successChanged();
-}
-
-void ThemeManager::setWarning(const QColor& v) {
-    if (m_warning == v)
-        return;
-    m_warning = v;
-    markCustom();
-    emit warningChanged();
-}
-
-void ThemeManager::setError(const QColor& v) {
-    if (m_error == v)
-        return;
-    m_error = v;
-    markCustom();
-    emit errorChanged();
-}
-
-void ThemeManager::setInfo(const QColor& v) {
-    if (m_info == v)
-        return;
-    m_info = v;
-    markCustom();
-    emit infoChanged();
-}
-
-void ThemeManager::setTextPrimary(const QColor& v) {
-    if (m_textPrimary == v)
-        return;
-    m_textPrimary = v;
-    markCustom();
-    emit textPrimaryChanged();
-}
-
-void ThemeManager::setTextSecondary(const QColor& v) {
-    if (m_textSecondary == v)
-        return;
-    m_textSecondary = v;
-    markCustom();
-    emit textSecondaryChanged();
-}
-
-void ThemeManager::setTextDisabled(const QColor& v) {
-    if (m_textDisabled == v)
-        return;
-    m_textDisabled = v;
-    markCustom();
-    emit textDisabledChanged();
-}
-
-void ThemeManager::setTextOnAccent(const QColor& v) {
-    if (m_textOnAccent == v)
-        return;
-    m_textOnAccent = v;
-    markCustom();
-    emit textOnAccentChanged();
+ThemeManager::Palette ThemeManager::highContrastPalette() {
+    Palette p;
+    p.bgApp = QColor("#000000");
+    p.bgPanel = QColor("#000000");
+    p.bgWork = QColor("#000000");
+    p.bgRaised = QColor("#0A0A0A");
+    p.bgHover = QColor("#1A1A1A");
+    p.bgSelected = alpha("#FF7F5C", 0.30);
+    p.bgVideo = QColor("#000000");
+    p.border = QColor("#FFFFFF");
+    p.borderStrong = QColor("#FFFFFF");
+    p.textPrimary = QColor("#FFFFFF");
+    p.textSecondary = QColor("#FFFFFF");
+    p.textTertiary = QColor("#D0D0D0");
+    p.textDisabled = QColor("#8C8C8C");
+    p.textOnAccent = QColor("#000000");
+    p.accent = QColor("#FF7F5C");
+    p.accentFill = QColor("#FF7F5C");
+    p.focus = QColor("#FFE14D");
+    p.danger = QColor("#FF6680");
+    p.warning = QColor("#FFD400");
+    p.ok = QColor("#4CFF8A");
+    p.dark = true;
+    return p;
 }

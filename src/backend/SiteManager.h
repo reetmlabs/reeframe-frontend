@@ -13,6 +13,8 @@
 #include <QString>
 #include <QTimer>
 
+#include <functional>
+
 class AppDatabase;
 class CoordinatorManager;
 class CoordinatorClient;
@@ -30,6 +32,9 @@ struct SiteEntry {
     // Coordinator connection URL this site's GET /me/sites answer came
     // from, once at least one Coordinator connection is configured.
     QString coordinatorUrl;
+    // Marked pro_required by the Coordinator: listed, but never opened and
+    // without a client.
+    bool proRequired = false;
 };
 
 class SiteManager : public QAbstractListModel {
@@ -39,8 +44,10 @@ class SiteManager : public QAbstractListModel {
 
     Q_PROPERTY(int count READ rowCount NOTIFY countChanged)
     Q_PROPERTY(
-        int activeSiteIndex READ activeSiteIndex WRITE setActiveSiteIndex NOTIFY activeSiteChanged)
+        int activeSiteIndex READ activeSiteIndex WRITE setActiveSiteIndex NOTIFY activeSiteIndexChanged)
     Q_PROPERTY(QString activeSiteId READ activeSiteId NOTIFY activeSiteChanged)
+    Q_PROPERTY(QString testFingerprint READ testFingerprint NOTIFY testFingerprintChanged)
+    Q_PROPERTY(QString trustText READ trustText CONSTANT)
     Q_PROPERTY(QString activeSiteName READ activeSiteName NOTIFY activeSiteChanged)
     Q_PROPERTY(int activeSiteStatus READ activeSiteStatus NOTIFY activeSiteChanged)
     Q_PROPERTY(QString activeSiteVersion READ activeSiteVersion NOTIFY activeSiteChanged)
@@ -61,6 +68,7 @@ class SiteManager : public QAbstractListModel {
         SitePrimaryUrlRole,
         SiteVersionRole,
         SiteCoordinatorUrlRole,
+        SiteProRequiredRole,
     };
     Q_ENUM(Role)
 
@@ -73,6 +81,13 @@ class SiteManager : public QAbstractListModel {
 
     int activeSiteIndex() const { return m_activeSiteIndex; }
     void setActiveSiteIndex(int i);
+    // What the user picks: asks first through the guard, while the layout
+    // has unsaved changes. Cancel leaves the active site, and pickers
+    // showing it, as they were.
+    Q_INVOKABLE void requestActiveSite(int i);
+    using SwitchGuard = std::function<void(const QString& question, std::function<void()> go,
+                                           std::function<void()> cancelled)>;
+    void setSwitchGuard(SwitchGuard guard) { m_switchGuard = std::move(guard); }
     QString activeSiteId() const;
     QString activeSiteName() const;
     int activeSiteStatus() const;
@@ -87,12 +102,30 @@ class SiteManager : public QAbstractListModel {
     Q_INVOKABLE void removeNode(const QString& nodeId);
     Q_INVOKABLE void checkHealth(const QString& siteId);
     Q_INVOKABLE void testConnection(const QString& url);
+    // An HTTPS server the test reached but doesn't trust yet: the user
+    // compares testFingerprint with the one the server printed, then
+    // trustTestedServer() pins it for the node addNode() adds at that URL,
+    // and tests again.
+    Q_INVOKABLE void trustTestedServer();
+    QString testFingerprint() const { return m_testFingerprint; }
+    QString trustText() const;
+    // url as a server address: https:// when it names no scheme, and no
+    // trailing slash.
+    static QString normalisedUrl(const QString& url);
     Q_INVOKABLE int siteIndexById(const QString& siteId) const;
+    Q_INVOKABLE QString siteName(const QString& siteId) const;
+    // Names of the direct sites stored on this computer.
+    QStringList storedDirectSiteNames() const;
+    // Removes every direct site and its sign-in from this computer. Nothing
+    // changes on the sites' servers.
+    void forgetDirectSites();
+    // What the Coordinator said about the site, false for a direct site.
+    Q_INVOKABLE bool siteProRequired(const QString& siteId) const;
 
-    // Adds the first site listed in a defaults file such as
-    // /etc/reeframe/frontend-defaults.json, without credentials, and logs the
-    // names of any others as skipped. Runs only in local mode, only while no
-    // site exists, and only until one import has succeeded. A missing file is
+    // Adds the sites listed in a defaults file such as
+    // /etc/reeframe/frontend-defaults.json, without credentials. Runs only in
+    // direct mode, only while no site exists, and only until one import has
+    // succeeded. A missing file is
     // skipped quietly, an invalid one is logged and ignored. Returns how many
     // sites were added.
     Q_INVOKABLE int importDefaultSites(const QString& path);
@@ -104,16 +137,17 @@ class SiteManager : public QAbstractListModel {
     Q_INVOKABLE BackendClient* clientForNode(const QString& nodeId) const;
     Q_INVOKABLE BackendClient* clientForSite(const QString& siteId) const;
 
-    // Re-fetches GET /me/sites from every Coordinator connection and
-    // rebuilds the list as their union (no-op in local mode). Runs
-    // automatically on any connection change; callable directly too.
+    // Re-fetches GET /me/sites from the Coordinator deployment, at whichever
+    // endpoint answers, and rebuilds the list (no-op in direct mode). Runs on
+    // a mode or session change; callable directly too.
     Q_INVOKABLE void refreshCoordinatorSites();
 
     // Test-only: injects one remote site as if GET /me/sites had just
     // returned it, bypassing the network round trip. coordinatorUrl must
     // already be a connection CoordinatorManager knows about.
     Q_INVOKABLE void seedRemoteSiteForTest(const QString& coordinatorUrl, const QString& beId,
-                                           const QString& name, const QString& beUrl);
+                                           const QString& name, const QString& beUrl,
+                                           bool proRequired = false);
 
     // Test-only: clears every seeded/fetched remote site and rebuilds the
     // (now empty) Coordinator site list. No effect in local mode.
@@ -127,9 +161,12 @@ class SiteManager : public QAbstractListModel {
     }
 
   signals:
+    // activeSiteChanged, and a cancelled switch, so pickers show the site.
+    void activeSiteIndexChanged();
     void countChanged();
     void activeSiteChanged();
     void testConnectionResult(bool success, const QString& version);
+    void testFingerprintChanged();
 
   private:
     // coordinatorUrl empty (default) means a local site, with its session
@@ -145,7 +182,7 @@ class SiteManager : public QAbstractListModel {
 
     void loadLocalSites();
     void clearSitesAndClients();
-    void applyRemoteSites(const QString& coordinatorUrl, const QList<RemoteSiteDto>& sites);
+    void applyRemoteSites(const QList<RemoteSiteDto>& sites);
     void rebuildVisibleSitesFromRemote();
     void rebuildForModeChange();
     // Connects each Coordinator connection's sessionChanged (including a
@@ -158,9 +195,14 @@ class SiteManager : public QAbstractListModel {
     CoordinatorManager* m_coordinatorManager;
     QList<SiteEntry> m_sites;
     QHash<QString, BackendClient*> m_clients; // nodeId → client (owned)
-    QHash<QString, QList<RemoteSiteDto>> m_remoteSitesByConnection; // coordinatorUrl → its sites
+    QList<RemoteSiteDto> m_remoteSites; // the deployment's last GET /me/sites answer
     BackendClient* m_testClient = nullptr;
+    QString m_testUrl;
+    QString m_testFingerprint;
+    // Fingerprints accepted for a URL, until its node is added.
+    QHash<QString, QString> m_trustedUrls;
     int m_activeSiteIndex = 0;
+    SwitchGuard m_switchGuard;
     // Retries GET /me/sites on a timer, but only while the visible site list
     // is still empty (see the constructor for why). Otherwise a Coordinator
     // that isn't reachable yet at FE startup leaves the site list empty

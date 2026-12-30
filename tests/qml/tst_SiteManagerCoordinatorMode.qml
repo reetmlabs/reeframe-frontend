@@ -63,6 +63,20 @@ TestCase {
         verify(client !== null, "a BackendClient must exist for a Coordinator-sourced site");
     }
 
+    function test_aProRequiredSiteIsListedButNeverActive() {
+        const url = addConnection();
+        const stamp = Date.now();
+        SiteManager.seedRemoteSiteForTest(url, "qmltest-pro-" + stamp, "Paused", "http://127.0.0.1:1", true);
+        SiteManager.seedRemoteSiteForTest(url, "qmltest-ok-" + stamp, "Open", "http://127.0.0.1:2");
+        wait(50);
+
+        verify(SiteManager.siteProRequired("qmltest-pro-" + stamp));
+        verify(!SiteManager.siteProRequired("qmltest-ok-" + stamp));
+        compare(SiteManager.activeSiteId, "qmltest-ok-" + stamp);
+        SiteManager.activeSiteIndex = SiteManager.siteIndexById("qmltest-pro-" + stamp);
+        compare(SiteManager.activeSiteId, "qmltest-ok-" + stamp);
+    }
+
     function test_removingTheOnlyConnectionFallsBackToLocalMode() {
         const url = addConnection();
         const beId = "qmltest-be-" + Date.now();
@@ -78,44 +92,23 @@ TestCase {
                "a Coordinator-sourced site must disappear once its connection is removed");
     }
 
-    function test_twoConnectionsEachKeepTheirOwnSitesIndependent() {
+    function test_aSecondCoordinatorIsRefusedAndSitesStayOneList() {
         const urlA = addConnection();
-        // A connection needs a session before its seeded site sticks. A
-        // real GET /me/sites (what seedRemoteSiteForTest stands in for)
-        // could never have succeeded without one, and a signed-out
-        // connection's cached sites get pruned on the next rebuild (see
-        // rebuildForModeChange).
         CoordinatorManager.setSession(urlA, "tokenA", "refreshA");
         SiteManager.seedRemoteSiteForTest(urlA, "qmltest-be-a", "Site A", "http://127.0.0.1:1");
-        const urlB = addConnection();
-        CoordinatorManager.setSession(urlB, "tokenB", "refreshB");
+        SiteManager.seedRemoteSiteForTest(urlA, "qmltest-be-a", "Site A again", "http://127.0.0.1:1");
+        const urlB = "https://coord-other-" + Date.now() + ".test";
+        verify(!CoordinatorManager.addConnection(urlB));
         SiteManager.seedRemoteSiteForTest(urlB, "qmltest-be-b", "Site B", "http://127.0.0.1:2");
         wait(50);
 
-        verify(SiteManager.siteIndexById("qmltest-be-a") >= 0, "site from connection A missing");
-        verify(SiteManager.siteIndexById("qmltest-be-b") >= 0, "site from connection B missing");
-
-        const rowA = findChild(siteView, "siteRow_qmltest-be-a");
-        const rowB = findChild(siteView, "siteRow_qmltest-be-b");
-        compare(rowA.siteCoordinatorUrl, urlA);
-        compare(rowB.siteCoordinatorUrl, urlB);
-
-        // Removing just one of two connections must drop only its own site.
-        CoordinatorManager.removeConnection(urlB);
-        wait(50);
-
-        verify(SiteManager.siteIndexById("qmltest-be-a") >= 0,
-               "connection A's site must survive connection B's removal");
-        verify(SiteManager.siteIndexById("qmltest-be-b") < 0,
-               "connection B's site must be gone once its own connection is removed");
+        // Listed once, and nothing from a Coordinator that isn't held.
+        compare(SiteManager.count, 1);
+        verify(SiteManager.siteIndexById("qmltest-be-a") >= 0);
+        verify(SiteManager.siteIndexById("qmltest-be-b") < 0);
+        compare(findChild(siteView, "siteRow_qmltest-be-a").siteCoordinatorUrl, urlA);
     }
 
-    // No real Coordinator server exists in this harness, so this only
-    // proves the wiring: a Coordinator-sourced client requests its session
-    // through the provider on creation and handles a failed request (an
-    // unreachable Coordinator, here) cleanly rather than crashing or
-    // hanging. The success path is covered by Coordinator's own real-HTTP
-    // tests for POST /me/sites/{be_id}/token.
     function test_coordinatorClientRequestsATokenAndFailsCleanlyAgainstAnUnreachableCoordinator() {
         const url = addConnection();
         const beId = "qmltest-be-" + Date.now();

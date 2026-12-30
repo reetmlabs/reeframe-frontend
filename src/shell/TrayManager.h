@@ -5,6 +5,8 @@
 #include <QObject>
 #include <QSystemTrayIcon>
 
+#include <functional>
+
 class QMenu;
 class QAction;
 class QQuickWindow;
@@ -16,6 +18,11 @@ class TrayManager : public QObject {
     explicit TrayManager(QQuickWindow* window, QObject* parent = nullptr);
 
     void setAlertBadge(bool active);
+    // A desktop notification, where the desktop offers a tray.
+    void notify(const QString& title, const QString& body);
+    // Asked before quitting; false means wait: the window shows, and the
+    // guard quits later itself.
+    void setQuitGuard(std::function<bool()> guard) { m_quitGuard = std::move(guard); }
 
   protected:
     bool eventFilter(QObject* obj, QEvent* event) override;
@@ -29,6 +36,7 @@ class TrayManager : public QObject {
     void buildMenu();
     void updateIcon();
     void syncShowHideLabel();
+    void requestQuit();
 
     /* ----- state ----- */
     QQuickWindow* m_window;
@@ -37,4 +45,5 @@ class TrayManager : public QObject {
     QAction* m_showHideAction;
     bool m_alertBadge = false;
     bool m_trayAvailable = false;
+    std::function<bool()> m_quitGuard;
 };

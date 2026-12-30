@@ -69,8 +69,8 @@ TestCase {
 
         mouseClick(btn, btn.width / 2, btn.height / 2);
 
-        const dialog = findChild(matrixView, "saveProfileDialog");
-        verify(dialog !== null, "save profile dialog not found");
-        tryCompare(dialog, "opened", true);
+        // The Live area opens its name dialog from this state.
+        compare(LiveLayout.nameDialog, "create");
+        LiveLayout.closeNameDialog();
     }
 }

@@ -154,9 +154,11 @@ TestCase {
     Component { id: pipelineList; PipelineListView { anchors.fill: parent } }
     Component { id: pipelineEditor; PipelineEditorView { anchors.fill: parent } }
     Component { id: runDetail; RunDetailView { anchors.fill: parent } }
-    Component { id: settingsView; SettingsView { anchors.fill: parent } }
+    Component { id: settingsWindow; SettingsWindow { } }
     Component { id: sourceList; SourceListView { anchors.fill: parent } }
     Component { id: addCameraDialog; AddCameraDialog { } }
+    // As wide as the timeline in the mockup of the Live area.
+    Component { id: timelineBar; TimelineBar { width: 972 } }
 
     function test_01_login() {
         const view = show(loginView, { siteName: "HQ" });
@@ -225,12 +227,52 @@ TestCase {
     }
 
     function test_09_settings() {
-        const view = show(settingsView);
-        compareInThemes(view, "settings");
+        const window = show(settingsWindow);
+        Preferences.current = "appearance";
+        Preferences.open = true;
+        tryCompare(window, "opened", true, 2000);
+        // The find field has focus, and its cursor blinks.
+        compareInThemes(stage, "settings", [findChild(window.contentItem, "settingsFind")]);
+        Preferences.open = false;
     }
 
     function test_10_sources() {
         const view = show(sourceList);
         compareInThemes(view, "sources");
+    }
+
+    function test_11_timeline() {
+        const interval = (start, end, open) => ({ start: start, end: end, open: open });
+        const event = (id, type, at) => ({ id: id, camera_id: "cam-front", event_type: type,
+                                           occurred_at: at, payload: {} });
+        EmptyBackend.setRouteResponse("/recordings/coverage?*", json({
+            from: "2026-12-18T09:00:00Z", to: "2026-12-18T18:00:00Z",
+            cameras: [{ camera_id: "cam-front", recording: true, intervals: [
+                interval("2026-12-18T11:00:00Z", "2026-12-18T12:50:00Z", false),
+                interval("2026-12-18T12:56:00Z", "2026-12-18T14:32:07Z", true)
+            ] }]
+        }));
+        EmptyBackend.setRouteResponse("/events?*", json({ next_cursor: null, events: [
+            event("e1", "scene_change", "2026-12-18T11:50:00Z"),
+            event("e2", "motion_started", "2026-12-18T12:06:00Z"),
+            event("e3", "motion_started", "2026-12-18T12:15:00Z"),
+            event("e4", "motion_stopped", "2026-12-18T12:15:20Z"),
+            event("e5", "tamper_detected", "2026-12-18T12:58:00Z"),
+            event("e6", "motion_started", "2026-12-18T13:20:00Z"),
+            event("e7", "scene_change", "2026-12-18T13:48:00Z"),
+            event("e8", "motion_started", "2026-12-18T14:10:00Z"),
+            event("e9", "signal_lost", "2026-12-18T14:21:00Z")
+        ] }));
+        Shell.timelineVisible = true;
+        Timeline.setClockForTest("2026-12-18T14:32:07Z");
+        Timeline.selectedCameraIds = ["cam-front"];
+        TimelineController.seekTo("2026-12-18T13:24:10Z", "cam-front");
+        const bar = show(timelineBar);
+        tryVerify(() => Timeline.markers.length === 8 && Timeline.coverage.length === 2, 5000);
+        compareInThemes(bar, "timeline");
+        TimelineController.goLive();
+        Timeline.selectedCameraIds = [];
+        EmptyBackend.setRouteResponse("/recordings/coverage?*", json({ cameras: [] }));
+        EmptyBackend.setRouteResponse("/events?*", json({ events: [], next_cursor: null }));
     }
 }

@@ -85,9 +85,11 @@ TestCase {
                                       "2026-07-23T10:00:00.000Z")
         compare(tile.playbackState, "resolving")
 
+        // The current request's answer is taken. No site serves this test
+        // camera, so its recording can't be opened.
         RecordingModel.playbackResolved("qmltest-tile-playback-cam", "rec-1",
                                         "http://example/stream", 0, "2026-07-23T11:00:00.000Z")
-        compare(tile.playbackState, "ready")
+        compare(tile.playbackState, "error")
     }
 
     function test_tileStaysLiveWhenScopedToADifferentCamera() {

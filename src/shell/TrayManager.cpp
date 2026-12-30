@@ -3,6 +3,8 @@
 
 #include "TrayManager.h"
 
+#include <QPainter>
+
 #include <QAction>
 #include <QCoreApplication>
 #include <QEvent>
@@ -35,7 +37,7 @@ bool TrayManager::eventFilter(QObject* obj, QEvent* event) {
             m_window->hide();
             syncShowHideLabel();
         } else {
-            qApp->quit();
+            requestQuit();
         }
         return true;
     }
@@ -49,9 +51,20 @@ void TrayManager::buildMenu() {
 
     m_showHideAction = m_menu->addAction("Hide", this, &TrayManager::onShowHide);
     m_menu->addSeparator();
-    m_menu->addAction("Quit", qApp, &QCoreApplication::quit);
+    m_menu->addAction("Quit", this, &TrayManager::requestQuit);
 
     m_tray->setContextMenu(m_menu);
+}
+
+void TrayManager::requestQuit() {
+    if (!m_quitGuard || m_quitGuard()) {
+        qApp->quit();
+        return;
+    }
+    m_window->show();
+    m_window->raise();
+    m_window->requestActivate();
+    syncShowHideLabel();
 }
 
 /* ----- Slots ----- */
@@ -80,17 +93,36 @@ void TrayManager::syncShowHideLabel() {
 
 void TrayManager::updateIcon() {
     QIcon icon;
-    icon.addFile(":/icons/reframe-icon-16.png",  {16,  16});
-    icon.addFile(":/icons/reframe-icon-32.png",  {32,  32});
-    icon.addFile(":/icons/reframe-icon-48.png",  {48,  48});
-    icon.addFile(":/icons/reframe-icon-256.png", {256, 256});
+    for (const int size : {16, 24, 32, 48, 256})
+        icon.addFile(QStringLiteral(":/brand/icons/reeframe-%1.png").arg(size), QSize(size, size));
     if (icon.isNull())
         icon = QIcon::fromTheme("camera-video", QIcon::fromTheme("video-display"));
+    // A red dot in the corner while something needs attention.
+    if (m_alertBadge) {
+        QIcon dotted;
+        for (const int size : {16, 32, 48}) {
+            QPixmap pixmap = icon.pixmap(size, size);
+            QPainter painter(&pixmap);
+            painter.setRenderHint(QPainter::Antialiasing);
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(QColor(0xE5, 0x48, 0x4D));
+            const qreal r = size * 0.22;
+            painter.drawEllipse(QPointF(size - r - 1, r + 1), r, r);
+            painter.end();
+            dotted.addPixmap(pixmap);
+        }
+        icon = dotted;
+    }
     m_tray->setIcon(icon);
-    m_tray->setToolTip(m_alertBadge ? "Reeframe VMS — Alert" : "Reeframe VMS");
+    m_tray->setToolTip(m_alertBadge ? tr("Reeframe: events need attention") : QStringLiteral("Reeframe VMS"));
 }
 
 /* ----- Public API ----- */
+
+void TrayManager::notify(const QString& title, const QString& body) {
+    if (m_trayAvailable && QSystemTrayIcon::supportsMessages())
+        m_tray->showMessage(title, body, QSystemTrayIcon::Information, 6000);
+}
 
 void TrayManager::setAlertBadge(bool active) {
     if (m_alertBadge == active)
