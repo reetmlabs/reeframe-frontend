@@ -25,6 +25,12 @@
 // commands answer 501, like the real backend today.
 // With a "coordinator" section the same server also answers as a Coordinator:
 // /login, /refresh, GET /me/sites, POST /sites and POST /me/sites/{id}/token.
+// /refresh rotates the refresh token like the real Coordinator: a replaced one
+// still answers (with the current token) for the grace time, 10 s unless
+// POST /__fake/coordinator/grace {"seconds"} sets it; after that it ends the
+// sign-in and answers 401. POST /__fake/coordinator/end-sign-in ends it as a
+// sign-out elsewhere would. Before any login, any refresh token is taken, so a
+// session the app restored from an earlier run still works.
 // Like Community, sites past community_site_limit (by order) are marked
 // pro_required, cannot get a token, and registering another is refused.
 // GET /status (no login) answers {state, deployment_id, issuer}, and tokens
@@ -153,6 +159,11 @@ class FakeBackendStore {
     QJsonObject m_license{{"edition", "community"}, {"valid_until", QJsonValue::Null},
                           {"features", QJsonArray{}}};
     QJsonArray m_coordinatorSites;
+    // The sign-in's refresh token, and the ones it replaced with when.
+    QString m_refreshToken;
+    QHash<QString, qint64> m_replacedRefreshTokens;
+    bool m_signInEnded = false;
+    int m_refreshGraceSecs = 10;
     int m_communitySiteLimit = 2;
     QJsonArray m_requests;
     QSet<QString> m_issuedTokenSet;

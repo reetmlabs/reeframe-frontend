@@ -3,6 +3,7 @@
 
 #pragma once
 #include <QJsonDocument>
+#include <QJsonObject>
 #include <QNetworkAccessManager>
 #include <QObject>
 #include <QStringList>
@@ -79,6 +80,9 @@ class CoordinatorClient : public QObject {
     void sendRequest(const QByteArray& verb, const QString& path, const QJsonDocument& body,
                      QObject* ctx, ReplyCallback cb, int attempt = 0);
     void clearSession();
+    // Takes the tokens of a login or refresh answer
+    // ({access_token, expires_in, refresh_token}).
+    void takeTokens(const QJsonObject& obj);
     // refreshed: the token was already refreshed for this sign-out.
     void postLogoutAll(bool refreshed);
     void scheduleExpiryRefresh();

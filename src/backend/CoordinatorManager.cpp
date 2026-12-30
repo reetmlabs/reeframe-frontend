@@ -343,8 +343,13 @@ void CoordinatorManager::setDeploymentForTest(const QString& deploymentId, const
 }
 
 void CoordinatorManager::save() const {
-    m_db->secrets()->setValue(kAccessKey, m_endpoints.isEmpty() ? QString() : m_accessToken);
-    m_db->secrets()->setValue(kRefreshKey, m_endpoints.isEmpty() ? QString() : m_refreshToken);
+    // Both tokens in one write: after a refresh the old refresh token is
+    // dead within seconds, so the store must never hold it next to the new
+    // access token.
+    m_db->secrets()->setValues({
+        {kAccessKey, m_endpoints.isEmpty() ? QString() : m_accessToken},
+        {kRefreshKey, m_endpoints.isEmpty() ? QString() : m_refreshToken},
+    });
     if (m_endpoints.isEmpty()) {
         m_db->setPreference(kDeploymentKey, {});
         return;

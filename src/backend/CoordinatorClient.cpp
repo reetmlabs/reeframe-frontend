@@ -130,10 +130,7 @@ void CoordinatorClient::signIn(const QString& username, const QString& password)
         }
         const auto obj = doc->object();
         m_username = username;
-        m_accessToken = obj.value("access_token").toString();
-        m_refreshToken = obj.value("refresh_token").toString();
-        m_accessTokenExpiresAt = decodeJwtExpiry(m_accessToken);
-        scheduleExpiryRefresh();
+        takeTokens(obj);
         emit sessionChanged();
     });
 }
@@ -169,9 +166,11 @@ void CoordinatorClient::refreshAccessToken() {
             clearSession();
             return;
         }
-        m_accessToken = doc->object().value("access_token").toString();
-        m_accessTokenExpiresAt = decodeJwtExpiry(m_accessToken);
-        scheduleExpiryRefresh();
+        // The Coordinator rotates the refresh token on every refresh: the
+        // old one stops working 10 s after this answer. sessionChanged has
+        // CoordinatorManager store both tokens in one write before anything
+        // uses the new access token.
+        takeTokens(doc->object());
         emit sessionChanged();
         if (signOutAll)
             postLogoutAll(true);
@@ -215,6 +214,20 @@ void CoordinatorClient::postLogoutAll(bool refreshed) {
         }
         emit signOutAllDevicesFailed(describeFailure(reply));
     });
+}
+
+void CoordinatorClient::takeTokens(const QJsonObject& obj) {
+    m_accessToken = obj.value("access_token").toString();
+    // A Coordinator without rotation leaves refresh_token out of a refresh
+    // answer: the token in hand stays valid then.
+    const QString refresh = obj.value("refresh_token").toString();
+    if (!refresh.isEmpty())
+        m_refreshToken = refresh;
+    m_accessTokenExpiresAt = decodeJwtExpiry(m_accessToken);
+    const qint64 expiresIn = qint64(obj.value("expires_in").toDouble());
+    if (m_accessTokenExpiresAt <= 0 && expiresIn > 0)
+        m_accessTokenExpiresAt = QDateTime::currentSecsSinceEpoch() + expiresIn;
+    scheduleExpiryRefresh();
 }
 
 void CoordinatorClient::clearSession() {

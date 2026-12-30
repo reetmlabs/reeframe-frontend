@@ -5,6 +5,7 @@
 #include "CoordinatorClient.h"
 #include "CoordinatorManager.h"
 #include "FakeBackendServer.h"
+#include "SecretStore.h"
 #include "SiteManager.h"
 
 #include <QDateTime>
@@ -209,6 +210,29 @@ class TestCoordinatorManager : public QObject {
         QTRY_COMPARE_WITH_TIMEOUT(done.count(), 1, 5000);
         QVERIFY(!m_coordinators->hasSession());
         QCOMPARE(requestsTo(a).count("POST /logout"), 1);
+    }
+
+    void aRefreshStoresTheRotatedRefreshToken() {
+        FakeBackendServer* a = server();
+        QVERIFY(m_coordinators->addConnection(a->url()));
+        m_coordinators->client()->signIn("admin", "e2e-password");
+        QTRY_VERIFY_WITH_TIMEOUT(m_coordinators->hasSession(), 5000);
+        const QString first = m_db->secrets()->value("coordinator.refresh_token");
+        QVERIFY(!first.isEmpty());
+        QSignalSpy changed(m_coordinators->client(), &CoordinatorClient::sessionChanged);
+        m_coordinators->client()->refreshAccessToken();
+        QTRY_COMPARE_WITH_TIMEOUT(changed.count(), 1, 5000);
+        const QString rotated = m_db->secrets()->value("coordinator.refresh_token");
+        QVERIFY(!rotated.isEmpty());
+        QVERIFY(rotated != first);
+        QCOMPARE(m_coordinators->client()->refreshToken(), rotated);
+        QCOMPARE(m_db->secrets()->value("coordinator.access_token"),
+                 m_coordinators->client()->accessToken());
+        // The next refresh sends the rotated token.
+        m_coordinators->client()->refreshAccessToken();
+        QTRY_COMPARE_WITH_TIMEOUT(changed.count(), 2, 5000);
+        QVERIFY(m_coordinators->hasSession());
+        QVERIFY(m_db->secrets()->value("coordinator.refresh_token") != rotated);
     }
 
     void anExpiredAccessTokenIsRefreshedBeforeSigningOutEverywhere() {
