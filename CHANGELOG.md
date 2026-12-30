@@ -17,6 +17,12 @@ A new interface, and secure connections to sites.
   keychain through QtKeychain. Where no keychain is available they stay in
   the app database, which only its owner can read. Tokens saved by earlier
   versions are moved over on first start.
+- The Coordinator sign-in follows refresh token rotation: the new refresh
+  token from every renewal replaces the old one in the keychain in the same
+  write as the access token. Only one renewal runs at a time, and requests
+  wait for it. When the Coordinator refuses the refresh token, the app signs
+  out of it and says why on the sign-in prompt; when it can't be reached,
+  the sign-in is kept and renewal is tried again.
 - Live view plays RTSPS restreams through a small tunnel inside the app,
   which checks the site's saved certificate before any data is passed on.
   The restream password is no longer part of the stream address.
