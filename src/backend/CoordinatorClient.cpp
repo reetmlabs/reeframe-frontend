@@ -67,20 +67,31 @@ void CoordinatorClient::startAt(int index) {
 
 void CoordinatorClient::sendRequest(const QByteArray& verb, const QString& path,
                                     const QJsonDocument& body, QObject* ctx, ReplyCallback cb,
-                                    int attempt) {
+                                    int attempt, bool retried) {
+    // /login and /refresh aren't gated by RequireUser, so a 401 from one of
+    // them means bad credentials, not an expired token.
+    const bool isAuthRoute = path == QLatin1String("/login") || path == QLatin1String("/refresh") ||
+                             path == QLatin1String("/logout");
+    // A request waits for a refresh in flight, and refreshes first when the
+    // access token expires within a minute.
+    if (!isAuthRoute && !retried && attempt == 0 &&
+        (m_refreshInFlight || accessTokenDueForRefresh())) {
+        refreshThen(ctx, [this, verb, path, body, ctx, cb](bool) {
+            sendRequest(verb, path, body, ctx, cb, 0, true);
+        });
+        return;
+    }
+
     QNetworkRequest req(QUrl(m_baseUrl.toString() + path));
     req.setRawHeader("Accept", "application/json");
     req.setTransferTimeout(kRequestTimeoutMs);
     if (!m_accessToken.isEmpty())
         req.setRawHeader("Authorization", "Bearer " + m_accessToken.toUtf8());
 
-    // /login and /refresh aren't gated by RequireUser, so a 401 from one of
-    // them means bad credentials, not an expired token.
-    const bool isAuthRoute = path == QLatin1String("/login") || path == QLatin1String("/refresh") ||
-                             path == QLatin1String("/logout");
     const QString sentTo = currentEndpoint();
-    ReplyCallback wrapped = [this, isAuthRoute, cb, verb, path, body, ctx, attempt,
-                             sentTo](QRestReply& reply) {
+    const QString sentToken = m_accessToken;
+    ReplyCallback wrapped = [this, isAuthRoute, cb, verb, path, body, ctx, attempt, retried,
+                             sentTo, sentToken](QRestReply& reply) {
         // Not reached at all (no HTTP answer): try the next endpoint of the
         // deployment, once each, with the same session.
         if (reply.httpStatus() == 0 && attempt + 1 < m_endpoints.size()) {
@@ -89,11 +100,22 @@ void CoordinatorClient::sendRequest(const QByteArray& verb, const QString& path,
                 m_baseUrl = QUrl(m_endpoints.at((i + 1) % m_endpoints.size()));
                 emit endpointChanged();
             }
-            sendRequest(verb, path, body, ctx, cb, attempt + 1);
+            sendRequest(verb, path, body, ctx, cb, attempt + 1, retried);
             return;
         }
-        if (!isAuthRoute && reply.httpStatus() == 401 && !m_refreshToken.isEmpty())
-            refreshAccessToken();
+        // An expired access token: refresh (or wait for the refresh in
+        // flight) and repeat the request once. A token renewed since this
+        // request was sent needs no new refresh.
+        if (!isAuthRoute && !retried && reply.httpStatus() == 401 && !m_refreshToken.isEmpty()) {
+            if (m_accessToken != sentToken && !m_refreshInFlight) {
+                sendRequest(verb, path, body, ctx, cb, 0, true);
+                return;
+            }
+            refreshThen(ctx, [this, verb, path, body, ctx, cb](bool) {
+                sendRequest(verb, path, body, ctx, cb, 0, true);
+            });
+            return;
+        }
         cb(reply);
     };
 
@@ -135,11 +157,18 @@ void CoordinatorClient::signIn(const QString& username, const QString& password)
     });
 }
 
-void CoordinatorClient::refreshAccessToken() {
+void CoordinatorClient::refreshAccessToken() { refreshThen(nullptr, {}); }
+
+void CoordinatorClient::refreshThen(QObject* ctx, RefreshDone done) {
+    if (done)
+        m_refreshWaiters.append({QPointer<QObject>(ctx), ctx != nullptr, std::move(done)});
     if (m_refreshToken.isEmpty()) {
         emit refreshFailed(QStringLiteral("no refresh token available"));
+        finishRefresh(false);
         return;
     }
+    // One refresh at a time: two with the same rotated token more than 10 s
+    // apart end the sign-in. Later callers wait for this one's result.
     if (m_refreshInFlight)
         return;
     m_refreshInFlight = true;
@@ -156,6 +185,7 @@ void CoordinatorClient::refreshAccessToken() {
                 emit signOutAllDevicesFailed(tr("The session had already ended. Sign in again "
                                                 "to sign out on all devices."));
             clearSession();
+            finishRefresh(false);
             return;
         }
         const auto doc = reply.readJson();
@@ -164,6 +194,7 @@ void CoordinatorClient::refreshAccessToken() {
             if (signOutAll)
                 emit signOutAllDevicesFailed(QStringLiteral("malformed refresh response"));
             clearSession();
+            finishRefresh(false);
             return;
         }
         // The Coordinator rotates the refresh token on every refresh: the
@@ -172,9 +203,22 @@ void CoordinatorClient::refreshAccessToken() {
         // uses the new access token.
         takeTokens(doc->object());
         emit sessionChanged();
+        finishRefresh(true);
         if (signOutAll)
             postLogoutAll(true);
     });
+}
+
+void CoordinatorClient::finishRefresh(bool ok) {
+    const auto waiters = std::exchange(m_refreshWaiters, {});
+    for (const RefreshWaiter& w : waiters)
+        if (!w.guarded || w.ctx)
+            w.done(ok);
+}
+
+bool CoordinatorClient::accessTokenDueForRefresh() const {
+    return !m_refreshToken.isEmpty() && m_accessTokenExpiresAt > 0 &&
+           m_accessTokenExpiresAt <= QDateTime::currentSecsSinceEpoch() + 60;
 }
 
 void CoordinatorClient::logout() {

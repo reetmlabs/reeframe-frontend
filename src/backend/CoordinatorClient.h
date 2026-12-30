@@ -6,6 +6,7 @@
 #include <QJsonObject>
 #include <QNetworkAccessManager>
 #include <QObject>
+#include <QPointer>
 #include <QStringList>
 #include <QRestAccessManager>
 #include <QTimer>
@@ -26,6 +27,8 @@ class CoordinatorClient : public QObject {
     Q_PROPERTY(QString username READ username NOTIFY sessionChanged)
   public:
     using ReplyCallback = std::function<void(QRestReply&)>;
+    // ok: the access token was renewed.
+    using RefreshDone = std::function<void(bool ok)>;
 
     explicit CoordinatorClient(const QUrl& baseUrl, QObject* parent = nullptr);
 
@@ -54,6 +57,10 @@ class CoordinatorClient : public QObject {
     // POST /refresh. Safe to call while another refresh is already in
     // flight; see BackendClient::refreshAccessToken for why.
     Q_INVOKABLE void refreshAccessToken();
+    // The same, and done(ok) once it finishes. Only one refresh runs at a
+    // time: a call while one is in flight waits for that one's result.
+    // done is not called once ctx is destroyed.
+    void refreshThen(QObject* ctx, RefreshDone done);
 
     // Signs this app out: forgets its tokens, nothing is sent.
     Q_INVOKABLE void logout();
@@ -76,9 +83,13 @@ class CoordinatorClient : public QObject {
     void signOutAllDevicesFailed(const QString& message);
 
   private:
-    // attempt counts the endpoints tried so far for this request.
+    // attempt counts the endpoints tried so far for this request; retried
+    // marks the one repeat after a refresh.
     void sendRequest(const QByteArray& verb, const QString& path, const QJsonDocument& body,
-                     QObject* ctx, ReplyCallback cb, int attempt = 0);
+                     QObject* ctx, ReplyCallback cb, int attempt = 0, bool retried = false);
+    // Tells every caller waiting on the refresh how it went.
+    void finishRefresh(bool ok);
+    bool accessTokenDueForRefresh() const;
     void clearSession();
     // Takes the tokens of a login or refresh answer
     // ({access_token, expires_in, refresh_token}).
@@ -95,6 +106,12 @@ class CoordinatorClient : public QObject {
     QString m_refreshToken;
     qint64 m_accessTokenExpiresAt = 0;
     bool m_refreshInFlight = false;
+    struct RefreshWaiter {
+        QPointer<QObject> ctx;
+        bool guarded;
+        RefreshDone done;
+    };
+    QList<RefreshWaiter> m_refreshWaiters;
     bool m_signOutAllAfterRefresh = false;
     QTimer m_expiryTimer;
     QNetworkAccessManager m_nam;
