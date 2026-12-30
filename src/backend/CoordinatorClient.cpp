@@ -23,6 +23,12 @@ static QString describeFailure(QRestReply& reply) {
 
 // A dead endpoint must not hold a request for minutes before failover.
 constexpr int kRequestTimeoutMs = 10000;
+// A refresh without an answer is repeated at once, then once more, all
+// within the 10 s a replaced refresh token is still taken.
+constexpr int kRefreshRetries = 2;
+constexpr int kRefreshRetryMs = 3000;
+// After that, or after a server error, the next try.
+constexpr int kRefreshLaterMs = 30000;
 
 CoordinatorClient::CoordinatorClient(const QUrl& baseUrl, QObject* parent) : QObject(parent) {
     QString base = baseUrl.toString();
@@ -152,6 +158,7 @@ void CoordinatorClient::signIn(const QString& username, const QString& password)
         }
         const auto obj = doc->object();
         m_username = username;
+        m_endedReason.clear();
         takeTokens(obj);
         emit sessionChanged();
     });
@@ -172,40 +179,66 @@ void CoordinatorClient::refreshThen(QObject* ctx, RefreshDone done) {
     if (m_refreshInFlight)
         return;
     m_refreshInFlight = true;
+    m_refreshRetries = 0;
+    postRefresh();
+}
 
+void CoordinatorClient::postRefresh() {
     QJsonObject body;
     body["refresh_token"] = m_refreshToken;
 
     post("/refresh", QJsonDocument(body), this, [this](QRestReply& reply) {
+        const int status = reply.httpStatus();
+        const auto doc = reply.isSuccess() ? reply.readJson() : std::nullopt;
+        const bool answered = reply.isSuccess() && doc && doc->isObject() &&
+                              !doc->object().value("access_token").toString().isEmpty();
+        // No answer, or one we can't read: the Coordinator may have rotated
+        // the token anyway, and takes the old one back for 10 s. Repeat at
+        // once and again within that time, with the same token.
+        if (!answered && (status == 0 || reply.isSuccess()) && m_refreshRetries < kRefreshRetries) {
+            const int delay = m_refreshRetries == 0 ? 0 : kRefreshRetryMs;
+            ++m_refreshRetries;
+            QTimer::singleShot(delay, this, [this] {
+                if (m_refreshInFlight && !m_refreshToken.isEmpty())
+                    postRefresh();
+            });
+            return;
+        }
         m_refreshInFlight = false;
         const bool signOutAll = std::exchange(m_signOutAllAfterRefresh, false);
-        if (!reply.isSuccess()) {
-            emit refreshFailed(describeFailure(reply));
+        if (answered) {
+            // The Coordinator rotates the refresh token on every refresh: the
+            // old one stops working 10 s after this answer. sessionChanged has
+            // CoordinatorManager store both tokens in one write before anything
+            // uses the new access token.
+            takeTokens(doc->object());
+            emit sessionChanged();
+            finishRefresh(true);
             if (signOutAll)
-                emit signOutAllDevicesFailed(tr("The session had already ended. Sign in again "
-                                                "to sign out on all devices."));
-            clearSession();
-            finishRefresh(false);
+                postLogoutAll(true);
             return;
         }
-        const auto doc = reply.readJson();
-        if (!doc || !doc->isObject()) {
-            emit refreshFailed(QStringLiteral("malformed refresh response"));
-            if (signOutAll)
-                emit signOutAllDevicesFailed(QStringLiteral("malformed refresh response"));
-            clearSession();
-            finishRefresh(false);
-            return;
-        }
-        // The Coordinator rotates the refresh token on every refresh: the
-        // old one stops working 10 s after this answer. sessionChanged has
-        // CoordinatorManager store both tokens in one write before anything
-        // uses the new access token.
-        takeTokens(doc->object());
-        emit sessionChanged();
-        finishRefresh(true);
+        const QString failure = status == 0 ? tr("The Coordinator can't be reached.")
+                                            : describeFailure(reply);
+        emit refreshFailed(failure);
         if (signOutAll)
-            postLogoutAll(true);
+            emit signOutAllDevicesFailed(status == 401
+                                             ? tr("The session had already ended. Sign in again "
+                                                  "to sign out on all devices.")
+                                             : failure);
+        if (status == 401) {
+            // The sign-in ended: signed out here or on all devices, the
+            // account was disabled or changed, or a replaced refresh token was
+            // used again. Only signing in again helps.
+            m_endedReason = tr("Your sign-in to the Coordinator has ended. You may have signed "
+                               "out on all devices, or your account was changed. Sign in again.");
+            clearSession();
+        } else {
+            // Unreachable or a server error: the sign-in may well be fine.
+            // Keep it and try again later.
+            m_expiryTimer.start(kRefreshLaterMs);
+        }
+        finishRefresh(false);
     });
 }
 
@@ -224,6 +257,7 @@ bool CoordinatorClient::accessTokenDueForRefresh() const {
 void CoordinatorClient::logout() {
     // Only this app forgets its tokens: the Coordinator's POST /logout would
     // sign out every device of the user (see signOutAllDevices).
+    m_endedReason.clear();
     clearSession();
 }
 
