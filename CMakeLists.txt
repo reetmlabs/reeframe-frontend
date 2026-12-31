@@ -799,6 +799,13 @@ reeframe_add_unit_test(tst_UserFacingTexts)
 # qt_add_translations makes at the end of this file.
 cmake_language(DEFER CALL add_dependencies tst_UserFacingTexts release_translations)
 target_compile_definitions(tst_UserFacingTexts PRIVATE REEFRAME_QM_DIR="${CMAKE_CURRENT_BINARY_DIR}")
+# Every string lupdate found has a finished German translation.
+find_package(Python3 COMPONENTS Interpreter QUIET)
+if(Python3_Interpreter_FOUND)
+    add_test(NAME tst_GermanTranslations
+             COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/tools/check-translations.py
+                     ${CMAKE_CURRENT_SOURCE_DIR}/i18n/reeframe-fe_de.ts)
+endif()
 
 # Screenshot comparison of key screens in dark and light, see
 # tests/screenshots/README.md. Test-only, never installed.

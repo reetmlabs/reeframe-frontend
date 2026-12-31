@@ -58,6 +58,11 @@ jobs:
         run: ctest --test-dir build -R '^tst_' --output-on-failure
 
       # Every qmllint message fails the build, so QML stays lint-clean.
+      - name: Check that every string has a German translation
+        run: |
+          cmake --build build --target update_translations
+          python3 tools/check-translations.py i18n/reeframe-fe_de.ts
+
       - name: Lint QML
         run: |
           cmake --build build --target all_qmllint 2>&1 | tee qmllint.log
