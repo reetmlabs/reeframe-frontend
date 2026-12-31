@@ -175,8 +175,8 @@ FakeBackendStore::Response FakeBackendStore::handle(const QByteArray& method,
         return handleAudit(method, path, query, body);
     if (path == "/restream/credentials")
         return json(404, QJsonObject{{"error", "not found"}});
-    if (parts.value(0) == "whep")
-        return handleWhep(method, parts, rawBody);
+    if (parts.value(0) == "live" && parts.value(1) == "sessions")
+        return handleLiveSessions(method, parts, rawBody);
     if (path == "/system/settings")
         return json(200, m_settings);
     if (path == "/system/license")
@@ -209,13 +209,15 @@ FakeBackendStore::Response FakeBackendStore::handle(const QByteArray& method,
     return handleCollection(method, path, body);
 }
 
-FakeBackendStore::Response FakeBackendStore::handleWhep(const QByteArray& method,
-                                                        const QStringList& parts,
-                                                        const QByteArray& offer) {
-    if (method == "DELETE" && parts.value(1) == "session")
-        return {200, "closed", "text/plain"};
-    if (method != "POST" || m_whep != QLatin1String("silent") || parts.size() < 2)
+FakeBackendStore::Response FakeBackendStore::handleLiveSessions(const QByteArray& method,
+                                                                const QStringList& parts,
+                                                                const QByteArray& offer) {
+    if (m_webRtc != QLatin1String("silent"))
         return {404, "not found", "text/plain"};
+    if (method == "DELETE" && parts.size() == 3)
+        return {204, {}, {}};
+    if (method != "POST" || parts.size() != 2)
+        return {405, "method not allowed", "text/plain"};
     // The offer turned around: the same media, sent instead of received, and
     // no candidates, so ICE has nowhere to go.
     QStringList answer;
@@ -229,7 +231,7 @@ FakeBackendStore::Response FakeBackendStore::handleWhep(const QByteArray& method
         answer.append(line);
     }
     Response r{201, (answer.join("\r\n") + "\r\n").toUtf8(), "application/sdp"};
-    r.location = QStringLiteral("/whep/session/%1").arg(++m_whepSessions).toUtf8();
+    r.location = QStringLiteral("/live/sessions/%1").arg(++m_liveSessions).toUtf8();
     return r;
 }
 

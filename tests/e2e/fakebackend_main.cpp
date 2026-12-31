@@ -26,8 +26,8 @@ int main(int argc, char* argv[]) {
     parser.addOption({"available-bytes", "Free bytes of the recording storage.", "bytes"});
     parser.addOption({"tls", "Serve HTTPS with test certificate 1, or 2 for a changed one.", "n"});
     parser.addOption({"setup-token", "Start as a fresh install that needs this setup token.", "token"});
-    parser.addOption({"whep", "WHEP: none (404, the default) or silent (an answer that never connects).",
-                      "mode"});
+    parser.addOption({"webrtc", "Live sessions: none (404, the default) or silent (an answer that never "
+                                "connects).", "mode"});
     parser.process(app);
     if (!parser.isSet("scenario"))
         parser.showHelp(1);
@@ -49,8 +49,8 @@ int main(int argc, char* argv[]) {
         server.setTls(parser.value("tls").toInt());
     if (parser.isSet("setup-token"))
         server.setFreshInstall(parser.value("setup-token"));
-    if (parser.isSet("whep"))
-        server.setWhep(parser.value("whep"));
+    if (parser.isSet("webrtc"))
+        server.setWebRtc(parser.value("webrtc"));
     QTextStream(stdout) << server.url() << Qt::endl;
     return app.exec();
 }

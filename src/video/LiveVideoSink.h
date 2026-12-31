@@ -5,7 +5,7 @@
 #include "IVideoSink.h"
 #include "LiveDecoder.h"
 #include "LiveTransport.h"
-#include "WhepSession.h"
+#include "LiveSession.h"
 #include <QPointer>
 #include <QTimer>
 #include <QVideoSink>
@@ -13,9 +13,10 @@
 
 // Shows a live stream in a VideoOutput: decodes it with LiveDecoder, retries
 // a failed open, and reports a stream that stops delivering frames. Given a
-// restream URL, it plays the camera over WebRTC (WHEP, through the stream's
-// site) or the restream itself, as that site's "Live video" setting says;
-// see LiveTransport for when WebRTC gives way to the restream.
+// restream URL, it plays the camera over WebRTC (a live session on the
+// stream's site, see LiveSession) or the restream itself, as that site's
+// "Live video" setting says; see LiveTransport for when WebRTC gives way to
+// the restream.
 class LiveVideoSink : public IVideoSink {
     Q_OBJECT
     QML_ELEMENT
@@ -77,7 +78,7 @@ class LiveVideoSink : public IVideoSink {
     static QTimer* stallWatchdog();
 
     LiveDecoder m_decoder;
-    WhepSession m_whep;
+    LiveSession m_session;
     LiveTransport::Policy m_policy;
     QTimer m_webRtcTimer;
     bool m_isOpen = false;

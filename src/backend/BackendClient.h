@@ -142,11 +142,11 @@ class BackendClient : public QObject {
     void del(const QString& path, QObject* ctx, ReplyCallback cb);
     // Sends body as contentType to url, a path under the base URL or an
     // address relative to it, with the session's token and over the same
-    // pinned connection as every other call. For WHEP's SDP exchange.
+    // pinned connection as every other call. For the live session's SDP exchange.
     void sendRaw(const QByteArray& verb, const QString& url, const QByteArray& body,
                  const QByteArray& contentType, QObject* ctx, ReplyCallback cb);
     // url resolved against the base URL: a path is appended to it, an
-    // address like "/whep/session/1" replaces its path.
+    // address like "/live/sessions/1" replaces its path.
     QUrl resolve(const QString& url) const;
 
     // Restores a session persisted from a previous run (see SiteManager).

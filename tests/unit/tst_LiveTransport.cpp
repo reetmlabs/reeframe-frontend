@@ -3,8 +3,11 @@
 
 #include "LivePackets.h"
 #include "LiveTransport.h"
-#include "WhepSession.h"
+#include "LiveCtl.h"
+#include "LiveSession.h"
 
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QtTest>
 
 using LiveTransport::Mode;
@@ -120,9 +123,43 @@ class tst_LiveTransport : public QObject {
         QVERIFY(!q.pop(&p, 0));
     }
 
-    void theWhepEndpointIsNamedAfterTheRestream() {
-        QCOMPARE(WhepSession::pathFor("rtsp://10.0.0.5:8554/cam_1/sub"), QStringLiteral("/whep/cam_1/sub"));
-        QCOMPARE(WhepSession::pathFor("rtsps://h:322/cam-2/main"), QStringLiteral("/whep/cam-2/main"));
+    void theCameraAndQualityComeFromTheRestream() {
+        using S = LiveSession::Stream;
+        // The backend names restreams after the camera's id without hyphens.
+        QCOMPARE(LiveSession::streamFor("rtsps://10.0.0.5:8554/9a59298f13f144c6beb36648b81baf18/sub"),
+                 (S{"9a59298f-13f1-44c6-beb3-6648b81baf18", "sub"}));
+        QCOMPARE(LiveSession::streamFor("rtsp://h:8554/9a59298f13f144c6beb36648b81baf18"),
+                 (S{"9a59298f-13f1-44c6-beb3-6648b81baf18", "main"}));
+        // Other ids stay as they are.
+        QCOMPARE(LiveSession::streamFor("rtsp://127.0.0.1:1/cam-front/sub"), (S{"cam-front", "sub"}));
+    }
+
+    void ctlRequestsCarryIdTypeAndVersion() {
+        const auto object = [](const QByteArray& json) { return QJsonDocument::fromJson(json).object(); };
+        QCOMPARE(object(LiveCtl::liveStart(1, "cam-1", "0", "main")),
+                 QJsonObject({{"id", 1}, {"type", "live.start"}, {"v", 1},
+                              {"camera", "cam-1"}, {"mid", "0"}, {"quality", "main"}}));
+        QCOMPARE(object(LiveCtl::qualitySet(2, "0", "sub")),
+                 QJsonObject({{"id", 2}, {"type", "quality.set"}, {"v", 1}, {"mid", "0"}, {"quality", "sub"}}));
+        QCOMPARE(object(LiveCtl::ping(3)), QJsonObject({{"id", 3}, {"type", "ping"}, {"v", 1}}));
+    }
+
+    void ctlRepliesAreRead() {
+        const LiveCtl::Reply state = LiveCtl::read(
+            R"({"id":1,"type":"quality.state","v":1,"mid":"0","requested":"sub","actual":"sub","reason":"requested"})");
+        QCOMPARE(state.type, QStringLiteral("quality.state"));
+        QCOMPARE(state.id.toInt(), 1);
+        QCOMPARE(state.actual, QStringLiteral("sub"));
+        QCOMPARE(state.reason, QStringLiteral("requested"));
+        const LiveCtl::Reply error = LiveCtl::read(
+            R"({"id":4,"type":"error","v":1,"code":"unknown_camera","message":"no camera x"})");
+        QCOMPARE(error.code, QStringLiteral("unknown_camera"));
+        QCOMPARE(error.message, QStringLiteral("no camera x"));
+        // A notice the server sent on its own has no id.
+        QVERIFY(LiveCtl::read(R"({"id":null,"type":"quality.state","v":1,"mid":"0","actual":"main"})").id.isNull());
+        // Another version, or no JSON, reads as nothing.
+        QVERIFY(LiveCtl::read(R"({"id":1,"type":"pong","v":2})").type.isEmpty());
+        QVERIFY(LiveCtl::read("not json").type.isEmpty());
     }
 
     void theAnswerSaysWhichPayloadTypeIsWhichCodec() {
@@ -131,14 +168,14 @@ class tst_LiveTransport : public QObject {
                              "m=video 9 UDP/TLS/RTP/SAVPF 96 97 98\r\na=rtpmap:96 H264/90000\r\n"
                              "a=fmtp:96 packetization-mode=1\r\na=rtpmap:97 H265/90000\r\n"
                              "a=rtpmap:98 VP8/90000\r\n";
-        const QMap<int, C> codecs = WhepSession::answerCodecs(both);
+        const QMap<int, C> codecs = LiveSession::answerCodecs(both);
         QCOMPARE(codecs.size(), 2);
         QCOMPARE(codecs.value(96), C::H264);
         QCOMPARE(codecs.value(97), C::H265);
-        QCOMPARE(WhepSession::answerCodecs("v=0\nm=video 9 RTP 102\na=rtpmap:102 h264/90000\n").value(102),
+        QCOMPARE(LiveSession::answerCodecs("v=0\nm=video 9 RTP 102\na=rtpmap:102 h264/90000\n").value(102),
                  C::H264);
-        QVERIFY(WhepSession::answerCodecs("v=0\r\nm=video 9 RTP 98\r\na=rtpmap:98 VP8/90000\r\n").isEmpty());
-        QVERIFY(WhepSession::answerCodecs("v=0\r\nm=audio 9 RTP 96\r\na=rtpmap:96 H264/90000\r\n").isEmpty());
+        QVERIFY(LiveSession::answerCodecs("v=0\r\nm=video 9 RTP 98\r\na=rtpmap:98 VP8/90000\r\n").isEmpty());
+        QVERIFY(LiveSession::answerCodecs("v=0\r\nm=audio 9 RTP 96\r\na=rtpmap:96 H264/90000\r\n").isEmpty());
     }
 };
 

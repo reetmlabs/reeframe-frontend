@@ -8,20 +8,21 @@
 #include "LiveVideoSink.h"
 #include "RestreamAuth.h"
 #include "SiteManager.h"
-#include "WhepSession.h"
+#include "LiveSession.h"
 
 #include <QSignalSpy>
 #include <QStandardPaths>
 #include <QtTest>
 
-// A tile's live video: WebRTC through the site's WHEP endpoint first, the
-// restream when that doesn't work, as the site's "Live video" setting says.
+// A tile's live video: WebRTC through the site's live sessions API first,
+// the restream when that doesn't work, as the site's "Live video" setting
+// says.
 class tst_WebRtcFallback : public QObject {
     Q_OBJECT
     FakeBackendServer* m_server = nullptr;
     BackendClient* m_client = nullptr;
     const QString m_url = QStringLiteral("rtsp://127.0.0.1:1/cam-front/sub");
-    const QString m_whep = QStringLiteral("/whep/cam-front/sub");
+    const QString m_sessions = QStringLiteral("/live/sessions");
 
   private slots:
     void initTestCase() {
@@ -41,14 +42,14 @@ class tst_WebRtcFallback : public QObject {
         delete m_server;
     }
 
-    void aSiteWithoutWhepPlaysTheRestreamAtOnce() {
+    void aSiteWithoutLiveSessionsPlaysTheRestreamAtOnce() {
         LiveVideoSink sink;
         sink.open(m_url);
         QCOMPARE(sink.transport(), QStringLiteral("webrtc"));
         QVERIFY(sink.transportNote().isEmpty());
         QTRY_COMPARE(sink.transport(), QStringLiteral("rtsp"));
         QVERIFY(sink.transportNote().contains("doesn't offer WebRTC"));
-        QCOMPARE(m_server->requestCountFor(m_whep), 1);
+        QCOMPARE(m_server->requestCountFor(m_sessions), 1);
 
         // The next open tries WebRTC again.
         sink.close();
@@ -56,25 +57,66 @@ class tst_WebRtcFallback : public QObject {
         QVERIFY(sink.transportNote().isEmpty());
         sink.open(m_url);
         QCOMPARE(sink.transport(), QStringLiteral("webrtc"));
-        QTRY_COMPARE(m_server->requestCountFor(m_whep), 2);
+        QTRY_COMPARE(m_server->requestCountFor(m_sessions), 2);
         sink.close();
     }
 
     // Whichever comes first, the app's 3 s timer or the WebRTC stack giving
     // up on a connection that can't work, the restream takes over.
     void webRtcThatDoesNotConnectGivesWay() {
-        m_server->setWhep("silent");
+        m_server->setWebRtc("silent");
         LiveVideoSink sink;
         sink.open(m_url);
-        QTRY_COMPARE(m_server->requestCountFor(m_whep), 1);
+        QTRY_COMPARE(m_server->requestCountFor(m_sessions), 1);
         QTest::qWait(300);
         QCOMPARE(sink.transport(), QStringLiteral("webrtc"));
         QTRY_COMPARE_WITH_TIMEOUT(sink.transport(), QStringLiteral("rtsp"),
                                   LiveTransport::kConnectTimeoutMs + 2000);
         QVERIFY(sink.transportNote().contains("didn't connect"));
         // The session the server made is ended.
-        QTRY_COMPARE(m_server->requestCountFor("/whep/session/1"), 1);
+        QTRY_COMPARE(m_server->requestCountFor("/live/sessions/1"), 1);
         sink.close();
+    }
+
+    // Opening the stream a tile already plays keeps its session.
+    void reopeningTheSameStreamKeepsTheSession() {
+        m_server->setWebRtc("silent");
+        LiveVideoSink sink;
+        sink.open(m_url);
+        sink.open(m_url);
+        QTRY_COMPARE(m_server->requestCountFor(m_sessions), 1);
+        QTest::qWait(300);
+        QCOMPARE(m_server->requestCountFor(m_sessions), 1);
+        sink.close();
+    }
+
+    // A session stopped before its answer came ends the one the server made,
+    // and the answer doesn't reach the session started after it.
+    void anAnswerForAStoppedSessionIsDroppedAndItsSessionEnded() {
+        m_server->setWebRtc("silent");
+        LiveSession session;
+        QSignalSpy failed(&session, &LiveSession::failed);
+        const auto start = [&] {
+            session.start(m_client, LiveSession::streamFor(m_url), std::make_shared<LivePackets>());
+        };
+        // The first offer reaches the server, which answers only after this.
+        bool restarted = false;
+        connect(m_server, &FakeBackendServer::requestReceived, &session,
+                [&](const QString& method, const QString& path) {
+                    if (method == "POST" && path == m_sessions && !restarted) {
+                        restarted = true;
+                        session.stop();
+                        start();
+                    }
+                });
+        start();
+        QTRY_COMPARE(m_server->requestCountFor(m_sessions), 2);
+        QTRY_COMPARE(m_server->requestCountFor("/live/sessions/1"), 1);
+        QTest::qWait(300);
+        QVERIFY2(failed.isEmpty(), failed.isEmpty() ? "" : qPrintable(failed.first().first().toString()));
+        QCOMPARE(m_server->requestCountFor("/live/sessions/2"), 0);
+        session.stop();
+        QTRY_COMPARE(m_server->requestCountFor("/live/sessions/2"), 1);
     }
 
     void rtspNeverAsksForWebRtc() {
@@ -83,7 +125,7 @@ class tst_WebRtcFallback : public QObject {
         sink.open(m_url);
         QCOMPARE(sink.transport(), QStringLiteral("rtsp"));
         QTest::qWait(300);
-        QCOMPARE(m_server->requestCountFor(m_whep), 0);
+        QCOMPARE(m_server->requestCountFor(m_sessions), 0);
         QVERIFY(sink.transportNote().isEmpty());
         sink.close();
     }
@@ -97,7 +139,7 @@ class tst_WebRtcFallback : public QObject {
         QCOMPARE(sink.transport(), QStringLiteral("webrtc"));
         QVERIFY(sink.transportNote().isEmpty());
         // A retry offers again.
-        QTRY_VERIFY(m_server->requestCountFor(m_whep) >= 2);
+        QTRY_VERIFY(m_server->requestCountFor(m_sessions) >= 2);
         sink.close();
     }
 
@@ -110,24 +152,24 @@ class tst_WebRtcFallback : public QObject {
     }
 
     void theOfferGoesToTheSiteWithItsToken() {
-        m_server->setWhep("silent");
+        m_server->setWebRtc("silent");
         auto packets = std::make_shared<LivePackets>();
-        WhepSession session;
-        QSignalSpy failed(&session, &WhepSession::failed);
-        session.start(m_client, m_whep, packets);
-        QTRY_COMPARE(m_server->requestCountFor(m_whep), 1);
+        LiveSession session;
+        QSignalSpy failed(&session, &LiveSession::failed);
+        session.start(m_client, LiveSession::streamFor(m_url), packets);
+        QTRY_COMPARE(m_server->requestCountFor(m_sessions), 1);
         QVERIFY(session.running());
         session.stop();
         QVERIFY(packets->isClosed());
-        QTRY_COMPARE(m_server->requestCountFor("/whep/session/1"), 1);
+        QTRY_COMPARE(m_server->requestCountFor("/live/sessions/1"), 1);
         QCOMPARE(failed.count(), 0);
     }
 
     void aSignedOutClientIsRefused() {
         BackendClient stranger("x", QUrl(m_server->url()));
-        WhepSession session;
-        QSignalSpy failed(&session, &WhepSession::failed);
-        session.start(&stranger, m_whep, std::make_shared<LivePackets>());
+        LiveSession session;
+        QSignalSpy failed(&session, &LiveSession::failed);
+        session.start(&stranger, LiveSession::streamFor(m_url), std::make_shared<LivePackets>());
         QTRY_COMPARE(failed.count(), 1);
         QVERIFY(failed.first().at(0).toString().contains("401"));
         QCOMPARE(failed.first().at(1).toBool(), false);

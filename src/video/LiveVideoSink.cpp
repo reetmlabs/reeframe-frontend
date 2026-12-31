@@ -43,8 +43,8 @@ LiveVideoSink::LiveVideoSink(QObject* parent) : IVideoSink(parent) {
         webRtcFailed(QStringLiteral("webrtc: no picture within %1 ms")
                          .arg(LiveTransport::kConnectTimeoutMs));
     });
-    connect(&m_whep, &WhepSession::failed, this, &LiveVideoSink::webRtcFailed);
-    connect(&m_whep, &WhepSession::connected, this,
+    connect(&m_session, &LiveSession::failed, this, &LiveVideoSink::webRtcFailed);
+    connect(&m_session, &LiveSession::connected, this,
             [this] { LiveTiming::markUrl(m_lastUrl, QStringLiteral("webrtc connected")); });
 
     connect(&m_decoder, &LiveDecoder::opened, this, [this](bool hardware) {
@@ -99,6 +99,19 @@ void LiveVideoSink::showFrame() {
 }
 
 void LiveVideoSink::open(const QString& rtspUrl) {
+    // The same camera on a WebRTC session that runs keeps the session: for
+    // its other stream the backend switches at that stream's next keyframe.
+    const LiveSession::Stream stream = LiveSession::streamFor(rtspUrl);
+    if (m_policy.current() == LiveTransport::Policy::Use::WebRtc && m_session.running() &&
+        m_session.client() == RestreamAuth::clientFor(rtspUrl) &&
+        m_session.stream().camera == stream.camera) {
+        m_lastUrl = rtspUrl;
+        if (m_session.stream().quality != stream.quality) {
+            LiveTiming::markUrl(rtspUrl, QStringLiteral("webrtc quality %1").arg(stream.quality));
+            m_session.setQuality(stream.quality);
+        }
+        return;
+    }
     m_lastUrl = rtspUrl;
     m_stallReported = false;
     m_failures = 0;
@@ -135,7 +148,7 @@ void LiveVideoSink::playWebRtc() {
     auto packets = std::make_shared<LivePackets>();
     m_decoder.start(packets);
     m_webRtcTimer.start();
-    m_whep.start(RestreamAuth::clientFor(m_lastUrl), WhepSession::pathFor(m_lastUrl), packets);
+    m_session.start(RestreamAuth::clientFor(m_lastUrl), LiveSession::streamFor(m_lastUrl), packets);
 }
 
 // WebRTC failed or brought no picture in time: the restream takes over for
@@ -161,7 +174,7 @@ void LiveVideoSink::webRtcFailed(const QString& message, bool notOffered) {
 void LiveVideoSink::stopStream() {
     m_webRtcTimer.stop();
     m_decoder.stop();
-    m_whep.stop();
+    m_session.stop();
 }
 
 QString LiveVideoSink::transport() const {

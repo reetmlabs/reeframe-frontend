@@ -24,7 +24,7 @@ set(USE_GNUTLS OFF CACHE BOOL "" FORCE)
 set(USE_MBEDTLS OFF CACHE BOOL "" FORCE)
 set(USE_NICE OFF CACHE BOOL "" FORCE)
 set(PREFER_SYSTEM_LIB OFF CACHE BOOL "" FORCE)
-# Signaling goes over the site's own HTTPS connection (WHEP).
+# Signaling goes over the site's own HTTPS connection (POST /live/sessions).
 set(NO_WEBSOCKET ON CACHE BOOL "" FORCE)
 set(NO_EXAMPLES ON CACHE BOOL "" FORCE)
 set(NO_TESTS ON CACHE BOOL "" FORCE)

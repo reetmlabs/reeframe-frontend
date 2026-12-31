@@ -130,6 +130,7 @@ void FakeBackendServer::onNewConnection() {
             const QByteArray path = requestLine.value(1);
             if (m_store) {
                 ++m_requestCountByPath[QString::fromUtf8(path)];
+                emit requestReceived(QString::fromUtf8(requestLine.value(0)), QString::fromUtf8(path));
                 QByteArray authorization;
                 for (const QByteArray& line : request.left(headersEnd).split('\n')) {
                     if (line.trimmed().toLower().startsWith("authorization:"))

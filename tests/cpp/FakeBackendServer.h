@@ -76,9 +76,9 @@ class FakeBackendServer : public QObject {
         if (m_store)
             m_store->setFreshInstall(token);
     }
-    Q_INVOKABLE void setWhep(const QString& mode) {
+    Q_INVOKABLE void setWebRtc(const QString& mode) {
         if (m_store)
-            m_store->setWhep(mode);
+            m_store->setWebRtc(mode);
     }
     Q_INVOKABLE void setEdition(const QString& edition) {
         if (m_store)
@@ -103,6 +103,8 @@ class FakeBackendServer : public QObject {
 
   signals:
     void requestCountChanged();
+    // A scenario server got a request for path; it answers after this.
+    void requestReceived(const QString& method, const QString& path);
     void urlChanged();
 
   private:
