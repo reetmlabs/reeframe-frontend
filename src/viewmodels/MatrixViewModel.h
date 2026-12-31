@@ -156,6 +156,7 @@ class MatrixViewModel : public QIdentityProxyModel {
     // The site of a tile: its own, or the active site for an empty one.
     QString tileSite(const QString& siteId) const;
     void emitCameraRows(const QString& key, const QList<int>& roles);
+    void assignDropped(const QString& tileId, const QString& cameraId, const QString& siteId);
     void startStreamOfRow(int row);
     void stopStreamOfRow(int row);
     void requestStreamsForRows(int first, int last);
@@ -178,6 +179,8 @@ class MatrixViewModel : public QIdentityProxyModel {
     QPointer<MultiSiteViewModel> m_multiSite;
     QPointer<SiteFacts> m_siteFacts;
     bool m_mixed = false;
+    // True while a drop assigns a camera; the drop then requests the stream itself.
+    bool m_dropping = false;
     QString m_siteBadgeMode = QStringLiteral("auto");
     QList<QMetaObject::Connection> m_cameraConnections;
     QList<QMetaObject::Connection> m_siteCameraConnections;

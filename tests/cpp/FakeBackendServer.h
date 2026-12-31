@@ -76,6 +76,10 @@ class FakeBackendServer : public QObject {
         if (m_store)
             m_store->setFreshInstall(token);
     }
+    Q_INVOKABLE void setStoppedRestreams(bool stopped) {
+        if (m_store)
+            m_store->setStoppedRestreams(stopped);
+    }
     Q_INVOKABLE void setEdition(const QString& edition) {
         if (m_store)
             m_store->setEdition(edition);

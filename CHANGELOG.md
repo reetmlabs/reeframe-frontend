@@ -4,6 +4,10 @@
 
 ### Fixed
 
+- The tiles of the layout the first run builds showed "No live view" when
+  the camera's restream wasn't already running, and never asked for it.
+  A camera added to an empty tile of another matrix window had the same
+  problem. Such a tile now asks for its stream (#68).
 - Tables in the Users, Roles and Cameras areas showed the first column's
   title on every column in the release packages, and every header click
   sorted by the first column. Builds with Qt 6.8 took the delegate's

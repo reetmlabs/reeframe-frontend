@@ -59,6 +59,9 @@ class FakeBackendStore {
     // setup_token (401 without one, 403 with another). Setup creates the
     // user it names and uses the token up.
     void setFreshInstall(const QString& token) { m_setupToken = token; }
+    // Cameras added from now on have no running restream, so their list
+    // entries carry no restream URLs, as on a real backend.
+    void setStoppedRestreams(bool stopped) { m_stoppedRestreams = stopped; }
     // While set, restream/start answers rtsps:// URLs with this certificate
     // fingerprint, as a backend serving HTTPS does.
     void setRestreamFingerprint(const QString& fingerprint) { m_restreamFingerprint = fingerprint; }
@@ -154,6 +157,7 @@ class FakeBackendStore {
     QHash<QString, QJsonObject> m_exportJobs;
     bool acceptsToken(const QString& token) const;
     bool m_coordinator = false;
+    bool m_stoppedRestreams = false;
     QString m_deploymentId;
     QString m_issuer;
     QJsonObject m_license{{"edition", "community"}, {"valid_until", QJsonValue::Null},

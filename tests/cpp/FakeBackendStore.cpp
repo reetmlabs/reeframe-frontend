@@ -973,8 +973,10 @@ FakeBackendStore::Response FakeBackendStore::handleCollection(const QByteArray& 
             const QString id = item["id"].toString();
             item.insert("enabled", body.contains("enabled") ? body["enabled"] : true);
             item["recording"] = false;
-            item["main_restream_url"] = QString("rtsp://127.0.0.1:1/%1/main").arg(id);
-            item["sub_restream_url"] = QString("rtsp://127.0.0.1:1/%1/sub").arg(id);
+            if (!m_stoppedRestreams) {
+                item["main_restream_url"] = QString("rtsp://127.0.0.1:1/%1/main").arg(id);
+                item["sub_restream_url"] = QString("rtsp://127.0.0.1:1/%1/sub").arg(id);
+            }
         }
         if (path == "/pipelines") {
             item.insert("enabled", false);
