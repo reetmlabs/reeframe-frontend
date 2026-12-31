@@ -46,7 +46,8 @@ install -m 755 "$qt_dir/plugins/platforms/libqoffscreen.so" "$app/plugins/platfo
 strip --strip-unneeded "$app/bin/reeframe-fe"
 
 # Licenses: the app's own, Qt's LGPLv3 (with the GPLv3 it builds on), FFmpeg's
-# LGPLv2.1, ICU's, and where to get the matching sources.
+# LGPLv2.1, ICU's, libdatachannel's and its parts', and where to get the
+# matching sources.
 lic=$app/licenses
 mkdir -p "$lic"
 cp "$src/LICENSE" "$lic/Reeframe-LICENSE.txt"
@@ -58,6 +59,12 @@ cp /usr/share/common-licenses/GPL-3 "$lic/Qt-GPL-3.0.txt"
 cp /usr/share/common-licenses/LGPL-2.1 "$lic/FFmpeg-LGPL-2.1.txt"
 cp "$here/licenses/ICU-LICENSE.txt" "$lic/ICU-LICENSE.txt"
 cp "$here/licenses/QtKeychain-LICENSE.txt" "$lic/QtKeychain-LICENSE.txt"
+rtc=$work/build/_deps/libdatachannel-src
+cp "$rtc/LICENSE" "$lic/libdatachannel-MPL-2.0.txt"
+cp "$rtc/deps/libjuice/LICENSE" "$lic/libjuice-MPL-2.0.txt"
+cp "$rtc/deps/libsrtp/LICENSE" "$lic/libsrtp-LICENSE.txt"
+cp "$rtc/deps/usrsctp/LICENSE.md" "$lic/usrsctp-LICENSE.txt"
+cp "$rtc/deps/plog/LICENSE" "$lic/plog-LICENSE.txt"
 ffmpeg_report=$(python3 "$here/ffmpeg-license.py" "$app/lib")
 
 # The source tarballs in lgpl-sources.txt must be exactly those of the Qt
@@ -73,14 +80,18 @@ if [ "$expected" != "$listed" ]; then
 fi
 release_url=https://github.com/reetmlabs/reeframe-frontend/releases/download/v$version
 assets=$(echo "$listed" | sed "s|^|  $release_url/|")
-awk -v assets="$assets" -v qt="$qt_version" \
-    '{ gsub(/@QT_VERSION@/, qt) } $0 == "@SOURCE_ASSETS@" { print assets; next } { print }' \
+ldc_version=$(sed -n 's|.*/releases/download/v\([0-9.]*\)/.*|\1|p' "$src/cmake/LibDataChannel.cmake")
+ldc_sha256=$(sed -n 's/^set(_ldc_sha256 "\([0-9a-f]*\)")$/\1/p' "$src/cmake/LibDataChannel.cmake")
+[ -n "$ldc_version" ] && [ -n "$ldc_sha256" ] || { echo "error: no libdatachannel version"; exit 1; }
+awk -v assets="$assets" -v qt="$qt_version" -v ldc="$ldc_version" -v ldcsum="$ldc_sha256" \
+    '{ gsub(/@QT_VERSION@/, qt); gsub(/@LIBDATACHANNEL_VERSION@/, ldc); gsub(/@LIBDATACHANNEL_SHA256@/, ldcsum) }
+     $0 == "@SOURCE_ASSETS@" { print assets; next } { print }' \
     "$here/SOURCES.in" > "$lic/SOURCES.txt"
 printf '%s\n' "$ffmpeg_report" >> "$lic/SOURCES.txt"
 install -D -m 644 "$here/copyright" "$root/usr/share/doc/reeframe-frontend/copyright"
 
 # Depends comes from the ELF files themselves, resolved against Debian 12,
-# plus OpenSSL, which Qt loads at runtime for TLS instead of linking it, and
+# plus OpenSSL, which Qt loads at runtime for TLS (the app's WebRTC links it), and
 # bzip2, which dpkg-shlibdeps skips because its SONAME does not match the file.
 mkdir -p "$work/shlibs/debian"
 printf 'Source: reeframe-frontend\n\nPackage: reeframe-frontend\nArchitecture: amd64\n' \

@@ -1,5 +1,5 @@
-Source code of the bundled LGPL libraries
-=========================================
+Source code of the bundled open source libraries
+================================================
 
 This package bundles the Qt @QT_VERSION@ runtime libraries, plugins and QML
 modules, unmodified, as shared libraries in /opt/reeframe/lib, plugins and
@@ -26,6 +26,15 @@ sets their RUNPATH to $ORIGIN. The scripts that do this are
 coin/provisioning/common/unix/install-ffmpeg.sh and
 coin/provisioning/common/shared/fix_ffmpeg_dependencies.sh in
 https://code.qt.io/cgit/qt/qt5.git at tag v@QT_VERSION@.
+
+The app links libdatachannel @LIBDATACHANNEL_VERSION@ statically for WebRTC live
+video, unmodified, under the Mozilla Public License 2.0
+(libdatachannel-MPL-2.0.txt). It contains libjuice (MPL-2.0,
+libjuice-MPL-2.0.txt), libSRTP (BSD 3-Clause, libsrtp-LICENSE.txt), usrsctp
+(BSD 3-Clause, usrsctp-LICENSE.txt) and plog (MIT, plog-LICENSE.txt). Their
+source code is the release archive
+https://github.com/paullouisageneau/libdatachannel/releases/download/v@LIBDATACHANNEL_VERSION@/libdatachannel-v@LIBDATACHANNEL_VERSION@.zip
+(SHA-256 @LIBDATACHANNEL_SHA256@).
 
 ICU 73.2, used by Qt Core, is licensed under the Unicode License
 (ICU-LICENSE.txt). Source: https://github.com/unicode-org/icu/releases/tag/release-73-2

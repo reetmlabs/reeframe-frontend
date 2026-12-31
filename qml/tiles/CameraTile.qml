@@ -359,6 +359,21 @@ Item {
             iconName: "history"
             text: tileState.playbackTime
         }
+        // WebRTC didn't connect, so the restream plays; next time WebRTC
+        // is tried again.
+        TileMark {
+            id: transportMark
+            objectName: "cameraTileTransportMark"
+            visible: sink.transportNote.length > 0
+            iconName: "route"
+            text: qsTr("RTSP")
+            Accessible.name: sink.transportNote
+            HoverHandler { id: transportHover }
+            UiToolTip {
+                visible: transportHover.hovered
+                text: sink.transportNote
+            }
+        }
         TileMark {
             objectName: "cameraTileReconnectingMark"
             visible: tileState.reconnecting

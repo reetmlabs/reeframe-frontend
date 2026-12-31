@@ -45,6 +45,15 @@ if [ -n "${REEFRAME_E2E_ARTIFACTS:-}" ]; then
                -e REEFRAME_E2E_ARTIFACTS=/artifacts)
 fi
 
+# REEFRAME_E2E_NETWORK joins a container network, e.g. one with a real
+# backend; REEFRAME_E2E_LIVE_* name it for test_live_real_backend.py.
+network=()
+[ -n "${REEFRAME_E2E_NETWORK:-}" ] && network=(--network "$REEFRAME_E2E_NETWORK")
+live=()
+for var in REEFRAME_E2E_LIVE_BACKEND REEFRAME_E2E_LIVE_LOGIN REEFRAME_E2E_LIVE_CAMERA; do
+    [ -n "${!var:-}" ] && live+=(-e "$var")
+done
+
 tty=()
 [ -t 1 ] && tty=(-t)
 
@@ -55,6 +64,8 @@ exec "$engine" run --rm -i "${tty[@]}" \
     -v "$build_dir:$build_dir:ro" \
     -v "$qt_dir:$qt_dir:ro" \
     "${artifacts[@]}" \
+    "${network[@]}" \
+    "${live[@]}" \
     -w "$source_dir" \
     "$image" \
     tests/e2e/run.sh "$build_dir" "$@"

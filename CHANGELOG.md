@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### Added
+
+- Live video over WebRTC. Each tile opens a live session on the camera's
+  site (`POST /live/sessions`, through the site's own connection and
+  sign-in), starts the camera on the session's `ctl` channel and decodes
+  the video as before, on the GPU when VA-API is available. A tile that
+  changes between the main and sub stream keeps its session and asks for
+  the other quality. Needs backend 0.4.2 or later. Each site has a Live video
+  setting in Sites: WebRTC (the default) plays over RTSP/RTSPS when WebRTC
+  doesn't connect within 3 seconds, with a small RTSP note on the tile, and
+  tries WebRTC again the next time; WebRTC only never falls back; RTSP/RTSPS
+  never tries WebRTC. Recordings play as before.
+
 ### Fixed
 
 - Tables in the Users, Roles and Cameras areas showed the first column's
@@ -15,6 +28,8 @@
 - The role list names the "talk" permission, in English and German, and
   says that the app can't yet talk through cameras or move PTZ cameras.
   The other role permissions are translated to German as well.
+- Screen readers now hear the choice of a labelled drop-down, and the names
+  of its options.
 
 ## v0.4.0
 

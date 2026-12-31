@@ -28,6 +28,10 @@ struct Login {
 };
 Login loginFor(const QString& restreamUrl);
 
+// The site client restreamUrl's server belongs to, or null; for WebRTC,
+// which reaches the same stream through that site.
+BackendClient* clientFor(const QString& restreamUrl);
+
 // The fingerprint an rtsps restream is held to: the site's pinned one, which
 // the user checked, else the one the API gave.
 QString fingerprintFor(const QString& pinned, const QString& announced);
