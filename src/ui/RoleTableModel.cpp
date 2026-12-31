@@ -217,6 +217,10 @@ QHash<int, QByteArray> RoleTableModel::roleNames() const {
 QVariant RoleTableModel::headerData(int section, Qt::Orientation orientation, int role) const {
     if (orientation == Qt::Horizontal && role == Qt::DisplayRole)
         return m_columns.value(section);
+    // A header delegate's "column" comes from this role; Qt 6.8 prefers it to
+    // the cell's own column, so an empty answer put column 0 in every cell.
+    if (orientation == Qt::Horizontal && role == ColumnRole)
+        return section;
     return QSortFilterProxyModel::headerData(section, orientation, role);
 }
 

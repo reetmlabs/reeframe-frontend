@@ -5,6 +5,23 @@ from reeframe_e2e import flows
 from reeframe_e2e.atspi import press_key, press_keys
 
 
+def header_titles(app, table):
+    """The column titles right above a table, left to right."""
+    top = table.extents()
+    headers = [h for h in app.all("table column header")
+               if abs(h.extents().y + h.extents().height - top.y) < 4
+               and top.x <= h.extents().x < top.x + top.width]
+    return [h.name for h in sorted(headers, key=lambda h: h.extents().x)]
+
+
+def test_every_column_shows_its_own_title(signed_in):
+    app = signed_in
+    flows.go_to(app, "Users and roles")
+    table = app.find("table", "Users")
+    app.find("table column header", "Created")
+    assert header_titles(app, table) == ["Username", "Role", "Status", "Created"]
+
+
 def test_adding_and_deleting_a_user(signed_in, backend):
     app = signed_in
     flows.go_to(app, "Users and roles")

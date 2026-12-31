@@ -112,6 +112,22 @@ TestCase {
         })
     }
 
+    function test_tableHeaderShowsEachColumnsTitle() {
+        const header = findChild(tableControl, "tableHeader")
+        tryVerify(() => header.itemAtCell(1, 0) !== null)
+        for (const [column, title] of [[0, "Name"], [1, "Bitrate"]]) {
+            const cell = header.itemAtCell(column, 0)
+            compare(cell.Accessible.name, title)
+            compare(findChild(cell, "tableHeaderTitle").text, title)
+        }
+        mouseClick(header.itemAtCell(1, 0))
+        compare(tableControl.tableModel.sortColumn, 1)
+        // Descending, then unsorted again for the other tests.
+        tableControl.tableModel.toggleSort(1)
+        tableControl.tableModel.toggleSort(1)
+        compare(tableControl.tableModel.sortColumn, -1)
+    }
+
     function test_tableCtrlClickAddsARow() {
         const view = findChild(tableControl, "tableView")
         tryVerify(() => view.itemAtCell(0, 0) !== null && view.itemAtCell(0, 1) !== null)
