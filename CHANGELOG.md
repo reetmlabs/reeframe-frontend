@@ -14,6 +14,17 @@
 
 ### Fixed
 
+- Tables in the Users, Roles and Cameras areas showed the first column's
+  title on every column in the release packages, and every header click
+  sorted by the first column. Builds with Qt 6.8 took the delegate's
+  column from a model role that had no header value.
+- The certificate check now names the command the package and the Docker
+  image ship: `sudo -u reeframe sh -c 'cd /var/lib/reeframe && vms-daemon
+  fingerprint'`, or `docker exec reeframe vms-daemon fingerprint`.
+- The two boxes on the first run page have padding again.
+- The role list names the "talk" permission, in English and German, and
+  says that the app can't yet talk through cameras or move PTZ cameras.
+  The other role permissions are translated to German as well.
 - Screen readers now hear the choice of a labelled drop-down, and the names
   of its options.
 
@@ -34,6 +45,12 @@ A new interface, and secure connections to sites.
   keychain through QtKeychain. Where no keychain is available they stay in
   the app database, which only its owner can read. Tokens saved by earlier
   versions are moved over on first start.
+- The Coordinator sign-in follows refresh token rotation: the new refresh
+  token from every renewal replaces the old one in the keychain in the same
+  write as the access token. Only one renewal runs at a time, and requests
+  wait for it. When the Coordinator refuses the refresh token, the app signs
+  out of it and says why on the sign-in prompt; when it can't be reached,
+  the sign-in is kept and renewal is tried again.
 - Live view plays RTSPS restreams through a small tunnel inside the app,
   which checks the site's saved certificate before any data is passed on.
   The restream password is no longer part of the stream address.

@@ -5,6 +5,7 @@
 #include "CoordinatorClient.h"
 #include "CoordinatorManager.h"
 #include "FakeBackendServer.h"
+#include "SecretStore.h"
 #include "SiteManager.h"
 
 #include <QDateTime>
@@ -209,6 +210,153 @@ class TestCoordinatorManager : public QObject {
         QTRY_COMPARE_WITH_TIMEOUT(done.count(), 1, 5000);
         QVERIFY(!m_coordinators->hasSession());
         QCOMPARE(requestsTo(a).count("POST /logout"), 1);
+    }
+
+    void aRefreshStoresTheRotatedRefreshToken() {
+        FakeBackendServer* a = server();
+        QVERIFY(m_coordinators->addConnection(a->url()));
+        m_coordinators->client()->signIn("admin", "e2e-password");
+        QTRY_VERIFY_WITH_TIMEOUT(m_coordinators->hasSession(), 5000);
+        const QString first = m_db->secrets()->value("coordinator.refresh_token");
+        QVERIFY(!first.isEmpty());
+        QSignalSpy changed(m_coordinators->client(), &CoordinatorClient::sessionChanged);
+        m_coordinators->client()->refreshAccessToken();
+        QTRY_COMPARE_WITH_TIMEOUT(changed.count(), 1, 5000);
+        const QString rotated = m_db->secrets()->value("coordinator.refresh_token");
+        QVERIFY(!rotated.isEmpty());
+        QVERIFY(rotated != first);
+        QCOMPARE(m_coordinators->client()->refreshToken(), rotated);
+        QCOMPARE(m_db->secrets()->value("coordinator.access_token"),
+                 m_coordinators->client()->accessToken());
+        // The next refresh sends the rotated token.
+        m_coordinators->client()->refreshAccessToken();
+        QTRY_COMPARE_WITH_TIMEOUT(changed.count(), 2, 5000);
+        QVERIFY(m_coordinators->hasSession());
+        QVERIFY(m_db->secrets()->value("coordinator.refresh_token") != rotated);
+    }
+
+    void concurrentRefreshesSendOneRequest() {
+        FakeBackendServer* a = server();
+        QVERIFY(m_coordinators->addConnection(a->url()));
+        CoordinatorClient* client = m_coordinators->client();
+        client->signIn("admin", "e2e-password");
+        QTRY_VERIFY_WITH_TIMEOUT(m_coordinators->hasSession(), 5000);
+        const QString before = client->refreshToken();
+
+        int waited = 0;
+        int renewed = 0;
+        int sitesStatus = 0;
+        client->refreshAccessToken();
+        for (int i = 0; i < 3; ++i)
+            client->refreshThen(this, [&](bool ok) {
+                ++waited;
+                renewed += ok ? 1 : 0;
+            });
+        // A request made meanwhile waits for the refresh, then goes out with
+        // the new access token.
+        client->get("/me/sites", this, [&](QRestReply& reply) { sitesStatus = reply.httpStatus(); });
+        QTRY_COMPARE_WITH_TIMEOUT(waited, 3, 5000);
+        QCOMPARE(renewed, 3);
+        QTRY_COMPARE_WITH_TIMEOUT(sitesStatus, 200, 5000);
+        const QStringList requests = requestsTo(a);
+        QCOMPARE(requests.count("POST /refresh"), 1);
+        QVERIFY(requests.lastIndexOf("POST /refresh") < requests.lastIndexOf("GET /me/sites"));
+        QVERIFY(client->refreshToken() != before);
+        QCOMPARE(m_db->secrets()->value("coordinator.refresh_token"), client->refreshToken());
+    }
+
+    void aRequestRefusedFor401IsRepeatedOnceAfterARefresh() {
+        FakeBackendServer* a = server();
+        QVERIFY(m_coordinators->addConnection(a->url()));
+        // An access token the fake never issued, not yet expired.
+        const QByteArray claims =
+            QJsonDocument(QJsonObject{{"exp", QDateTime::currentSecsSinceEpoch() + 3600}})
+                .toJson(QJsonDocument::Compact)
+                .toBase64(QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals);
+        CoordinatorClient* client = m_coordinators->client();
+        client->restoreSession("admin", "e30." + QString::fromLatin1(claims) + ".sig", "refresh-old");
+        int status = 0;
+        int answers = 0;
+        client->get("/me/sites?probe=1", this, [&](QRestReply& reply) {
+            status = reply.httpStatus();
+            ++answers;
+        });
+        QTRY_COMPARE_WITH_TIMEOUT(answers, 1, 5000);
+        QCOMPARE(status, 200);
+        const QStringList requests = requestsTo(a);
+        QCOMPARE(requests.count("POST /refresh"), 1);
+        QCOMPARE(requests.count("GET /me/sites?probe=1"), 2);
+        QVERIFY(client->refreshToken() != QStringLiteral("refresh-old"));
+    }
+
+    void aRefusedRefreshEndsTheSignInWithAReason() {
+        FakeBackendServer* a = server();
+        QVERIFY(m_coordinators->addConnection(a->url()));
+        CoordinatorClient* client = m_coordinators->client();
+        client->signIn("admin", "e2e-password");
+        QTRY_VERIFY_WITH_TIMEOUT(m_coordinators->hasSession(), 5000);
+        QVERIFY(client->endedReason().isEmpty());
+        // Signed out elsewhere: the Coordinator refuses the refresh token.
+        bool ended = false;
+        client->post("/__fake/coordinator/end-sign-in", {}, this, [&](QRestReply&) { ended = true; });
+        QTRY_VERIFY_WITH_TIMEOUT(ended, 5000);
+        QSignalSpy failed(client, &CoordinatorClient::refreshFailed);
+        QSignalSpy sessions(m_coordinators, &CoordinatorManager::sessionsChanged);
+        bool renewed = true;
+        client->refreshThen(this, [&](bool ok) { renewed = ok; });
+        QTRY_COMPARE_WITH_TIMEOUT(failed.count(), 1, 5000);
+        QVERIFY(!renewed);
+        QVERIFY(!m_coordinators->hasSession());
+        QVERIFY(!client->endedReason().isEmpty());
+        QVERIFY(sessions.count() >= 1);
+        QVERIFY(m_db->secrets()->value("coordinator.refresh_token").isEmpty());
+        QVERIFY(m_db->secrets()->value("coordinator.access_token").isEmpty());
+        QCOMPARE(requestsTo(a).count("POST /refresh"), 1);
+        // Signing in again clears the reason.
+        client->signIn("admin", "e2e-password");
+        QTRY_VERIFY_WITH_TIMEOUT(m_coordinators->hasSession(), 5000);
+        QVERIFY(client->endedReason().isEmpty());
+    }
+
+    void reusingAReplacedRefreshTokenEndsTheSignIn() {
+        FakeBackendServer* a = server();
+        QVERIFY(m_coordinators->addConnection(a->url()));
+        CoordinatorClient* client = m_coordinators->client();
+        bool set = false;
+        client->post("/__fake/coordinator/grace", QJsonDocument(QJsonObject{{"seconds", 0}}), this,
+                     [&](QRestReply&) { set = true; });
+        QTRY_VERIFY_WITH_TIMEOUT(set, 5000);
+        client->signIn("admin", "e2e-password");
+        QTRY_VERIFY_WITH_TIMEOUT(m_coordinators->hasSession(), 5000);
+        const QString replaced = client->refreshToken();
+        QSignalSpy changed(client, &CoordinatorClient::sessionChanged);
+        client->refreshAccessToken();
+        QTRY_COMPARE_WITH_TIMEOUT(changed.count(), 1, 5000);
+        QVERIFY(client->refreshToken() != replaced);
+        // A copy of the replaced token, used after the grace time.
+        QTest::qWait(20);
+        client->restoreSession("admin", client->accessToken(), replaced);
+        QSignalSpy failed(client, &CoordinatorClient::refreshFailed);
+        client->refreshAccessToken();
+        QTRY_COMPARE_WITH_TIMEOUT(failed.count(), 1, 5000);
+        QVERIFY(!m_coordinators->hasSession());
+        QVERIFY(!client->endedReason().isEmpty());
+    }
+
+    void anUnreachableCoordinatorKeepsTheSignIn() {
+        FakeBackendServer* a = server();
+        QVERIFY(m_coordinators->addConnection(a->url()));
+        CoordinatorClient* client = m_coordinators->client();
+        client->signIn("admin", "e2e-password");
+        QTRY_VERIFY_WITH_TIMEOUT(m_coordinators->hasSession(), 5000);
+        const QString refresh = client->refreshToken();
+        delete a;
+        QSignalSpy failed(client, &CoordinatorClient::refreshFailed);
+        client->refreshAccessToken();
+        QTRY_COMPARE_WITH_TIMEOUT(failed.count(), 1, 15000);
+        QVERIFY(m_coordinators->hasSession());
+        QVERIFY(client->endedReason().isEmpty());
+        QCOMPARE(m_db->secrets()->value("coordinator.refresh_token"), refresh);
     }
 
     void anExpiredAccessTokenIsRefreshedBeforeSigningOutEverywhere() {

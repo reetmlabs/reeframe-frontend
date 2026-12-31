@@ -806,6 +806,11 @@ reeframe_add_unit_test(tst_TileLayoutModel)
 reeframe_add_unit_test(tst_LiveLayoutViewModel)
 reeframe_add_unit_test(tst_TileActions)
 reeframe_add_unit_test(tst_BaseModels)
+reeframe_add_unit_test(tst_UserFacingTexts)
+# Reads the German .qm that lrelease writes for reeframe-fe, whose targets
+# qt_add_translations makes at the end of this file.
+cmake_language(DEFER CALL add_dependencies tst_UserFacingTexts release_translations)
+target_compile_definitions(tst_UserFacingTexts PRIVATE REEFRAME_QM_DIR="${CMAKE_CURRENT_BINARY_DIR}")
 
 # Screenshot comparison of key screens in dark and light, see
 # tests/screenshots/README.md. Test-only, never installed.

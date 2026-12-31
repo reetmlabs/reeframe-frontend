@@ -120,6 +120,15 @@ FakeBackendStore::Response FakeBackendStore::handle(const QByteArray& method,
     }
     if (m_coordinator && method == "POST" && (path == "/login" || path == "/refresh"))
         return coordinatorLogin(path, body);
+    if (m_coordinator && method == "POST" && path == "/__fake/coordinator/grace") {
+        m_refreshGraceSecs = body["seconds"].toInt();
+        return json(200, QJsonObject{});
+    }
+    if (m_coordinator && method == "POST" && path == "/__fake/coordinator/end-sign-in") {
+        m_signInEnded = true;
+        m_refreshToken.clear();
+        return json(200, QJsonObject{});
+    }
     // A new event now, for tests of what the app does when one arrives.
     if (path == "/__fake/events" && method == "POST") {
         QJsonObject e{{"id", QStringLiteral("evt-new-%1").arg(++m_newEvents)},
@@ -156,6 +165,8 @@ FakeBackendStore::Response FakeBackendStore::handle(const QByteArray& method,
         // The Coordinator revokes every token of the caller.
         m_issuedTokenSet.clear();
         m_revokedIssuer = true;
+        m_signInEnded = true;
+        m_refreshToken.clear();
         return {204, {}, {}};
     }
     if (m_coordinator && (parts.value(0) == "sites" || path.startsWith("/me/sites")))
@@ -257,11 +268,39 @@ FakeBackendStore::Response FakeBackendStore::handleAuth(const QString& path,
 
 FakeBackendStore::Response FakeBackendStore::coordinatorLogin(const QString& path,
                                                               const QJsonObject& body) {
-    if (path == "/login" && (body["username"].toString() != m_username ||
-                             body["password"].toString() != m_password))
-        return json(401, QJsonObject{{"error", "invalid username or password"}});
-    return json(200, QJsonObject{{"access_token", issueToken()},
-                                 {"refresh_token", "refresh-" + QString::number(m_issuedTokens)}});
+    if (path == "/login") {
+        if (body["username"].toString() != m_username || body["password"].toString() != m_password)
+            return json(401, QJsonObject{{"error", "invalid username or password"}});
+        m_replacedRefreshTokens.clear();
+        m_signInEnded = false;
+    } else {
+        const QString presented = body["refresh_token"].toString();
+        const bool current = presented == m_refreshToken ||
+                             (m_refreshToken.isEmpty() && !m_signInEnded && !presented.isEmpty());
+        if (!current) {
+            const qint64 now = QDateTime::currentMSecsSinceEpoch();
+            const auto replaced = m_replacedRefreshTokens.constFind(presented);
+            if (replaced == m_replacedRefreshTokens.constEnd() || m_signInEnded)
+                return json(401, QJsonObject{{"error", "invalid refresh token"}});
+            if (now - replaced.value() > m_refreshGraceSecs * 1000LL) {
+                // Reuse: the whole sign-in ends.
+                m_signInEnded = true;
+                m_refreshToken.clear();
+                return json(401, QJsonObject{{"error", "invalid refresh token"}});
+            }
+            // Within the grace time: the current token, not replaced again.
+            return json(200, QJsonObject{{"access_token", issueToken()},
+                                         {"expires_in", 3600},
+                                         {"refresh_token", m_refreshToken}});
+        }
+        if (!m_refreshToken.isEmpty())
+            m_replacedRefreshTokens.insert(m_refreshToken, QDateTime::currentMSecsSinceEpoch());
+    }
+    const QString access = issueToken();
+    m_refreshToken = "refresh-" + QString::number(m_issuedTokens);
+    return json(200, QJsonObject{{"access_token", access},
+                                 {"expires_in", 3600},
+                                 {"refresh_token", m_refreshToken}});
 }
 
 bool FakeBackendStore::siteProRequired(int index) const {

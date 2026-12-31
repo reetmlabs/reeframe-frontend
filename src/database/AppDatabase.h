@@ -151,6 +151,8 @@ class AppDatabase : public QObject {
     SecretStore* secrets() const { return m_secrets; }
     QHash<QString, QString> loadSecrets() const;
     void saveSecret(const QString& key, const QString& value);
+    // Saves several secrets in one transaction; an empty value deletes.
+    void saveSecrets(const QHash<QString, QString>& values);
     void deleteSecret(const QString& key);
     void clearSecrets();
 

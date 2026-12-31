@@ -3,8 +3,10 @@
 
 #pragma once
 #include <QJsonDocument>
+#include <QJsonObject>
 #include <QNetworkAccessManager>
 #include <QObject>
+#include <QPointer>
 #include <QStringList>
 #include <QRestAccessManager>
 #include <QTimer>
@@ -23,8 +25,13 @@ class CoordinatorClient : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool hasSession READ hasSession NOTIFY sessionChanged)
     Q_PROPERTY(QString username READ username NOTIFY sessionChanged)
+    // Why the last sign-in ended, when the Coordinator ended it (a 401 from
+    // /refresh); empty after signing in or signing out here.
+    Q_PROPERTY(QString endedReason READ endedReason NOTIFY sessionChanged)
   public:
     using ReplyCallback = std::function<void(QRestReply&)>;
+    // ok: the access token was renewed.
+    using RefreshDone = std::function<void(bool ok)>;
 
     explicit CoordinatorClient(const QUrl& baseUrl, QObject* parent = nullptr);
 
@@ -34,6 +41,7 @@ class CoordinatorClient : public QObject {
 
     bool hasSession() const { return !m_accessToken.isEmpty(); }
     QString username() const { return m_username; }
+    QString endedReason() const { return m_endedReason; }
     Q_INVOKABLE QString accessToken() const { return m_accessToken; }
     Q_INVOKABLE QString refreshToken() const { return m_refreshToken; }
 
@@ -49,10 +57,14 @@ class CoordinatorClient : public QObject {
     // Signs in against this Coordinator via POST /login.
     Q_INVOKABLE void signIn(const QString& username, const QString& password);
 
-    // Exchanges the stored refresh token for a new access token via
-    // POST /refresh. Safe to call while another refresh is already in
-    // flight; see BackendClient::refreshAccessToken for why.
+    // Exchanges the stored refresh token for a new access token and a new
+    // refresh token via POST /refresh. A 401 ends the sign-in (see
+    // endedReason); no answer or a server error keeps it and tries again.
     Q_INVOKABLE void refreshAccessToken();
+    // The same, and done(ok) once it finishes. Only one refresh runs at a
+    // time: a call while one is in flight waits for that one's result.
+    // done is not called once ctx is destroyed.
+    void refreshThen(QObject* ctx, RefreshDone done);
 
     // Signs this app out: forgets its tokens, nothing is sent.
     Q_INVOKABLE void logout();
@@ -75,10 +87,19 @@ class CoordinatorClient : public QObject {
     void signOutAllDevicesFailed(const QString& message);
 
   private:
-    // attempt counts the endpoints tried so far for this request.
+    // attempt counts the endpoints tried so far for this request; retried
+    // marks the one repeat after a refresh.
     void sendRequest(const QByteArray& verb, const QString& path, const QJsonDocument& body,
-                     QObject* ctx, ReplyCallback cb, int attempt = 0);
+                     QObject* ctx, ReplyCallback cb, int attempt = 0, bool retried = false);
+    // Tells every caller waiting on the refresh how it went.
+    void finishRefresh(bool ok);
+    // Sends POST /refresh for the refresh in flight.
+    void postRefresh();
+    bool accessTokenDueForRefresh() const;
     void clearSession();
+    // Takes the tokens of a login or refresh answer
+    // ({access_token, expires_in, refresh_token}).
+    void takeTokens(const QJsonObject& obj);
     // refreshed: the token was already refreshed for this sign-out.
     void postLogoutAll(bool refreshed);
     void scheduleExpiryRefresh();
@@ -91,6 +112,14 @@ class CoordinatorClient : public QObject {
     QString m_refreshToken;
     qint64 m_accessTokenExpiresAt = 0;
     bool m_refreshInFlight = false;
+    int m_refreshRetries = 0;
+    QString m_endedReason;
+    struct RefreshWaiter {
+        QPointer<QObject> ctx;
+        bool guarded;
+        RefreshDone done;
+    };
+    QList<RefreshWaiter> m_refreshWaiters;
     bool m_signOutAllAfterRefresh = false;
     QTimer m_expiryTimer;
     QNetworkAccessManager m_nam;

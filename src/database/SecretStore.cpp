@@ -103,6 +103,25 @@ void SecretStore::setValue(const QString& key, const QString& value) {
     }
 }
 
+void SecretStore::setValues(const QHash<QString, QString>& values) {
+    QHash<QString, QString> changed;
+    for (auto it = values.cbegin(); it != values.cend(); ++it) {
+        if (m_values.value(it.key()) == it.value())
+            continue;
+        changed.insert(it.key(), it.value());
+        if (it.value().isEmpty())
+            m_values.remove(it.key());
+        else
+            m_values.insert(it.key(), it.value());
+    }
+    if (changed.isEmpty())
+        return;
+    if (m_backend)
+        persist();
+    else
+        m_db->saveSecrets(changed);
+}
+
 void SecretStore::removePrefix(const QString& prefix) {
     const QStringList keys = m_values.keys();
     for (const QString& key : keys)

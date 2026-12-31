@@ -83,6 +83,7 @@ FocusScope {
                 spacing: Theme.spaceXs
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
+                    objectName: "tableHeaderTitle"
                     text: table.title(headerCell.column)
                     font.pixelSize: Theme.fontXs
                     font.weight: Font.DemiBold

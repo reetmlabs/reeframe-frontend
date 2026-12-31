@@ -98,8 +98,10 @@ QString BackendClient::trustText() const {
 
 QString BackendClient::unknownServerText() {
     return tr("Compare this fingerprint with the one the server printed when it was installed. "
-              "On the server, \"reeframe-backend fingerprint\" shows it again. Trust the server "
-              "only if they are the same.");
+              "To show it again on the server, run "
+              "\"sudo -u reeframe sh -c 'cd /var/lib/reeframe && vms-daemon fingerprint'\" "
+              "for the package, or \"docker exec reeframe vms-daemon fingerprint\" for Docker. "
+              "Trust the server only if they are the same.");
 }
 
 QString BackendClient::changedServerText() {
