@@ -308,7 +308,10 @@ QString UsersViewModel::permissionText(const QString& p) {
         {"recordings.export", QT_TRANSLATE_NOOP("UsersViewModel", "Export footage")},
         {"events.read", QT_TRANSLATE_NOOP("UsersViewModel", "See events")},
         {"events.acknowledge", QT_TRANSLATE_NOOP("UsersViewModel", "Acknowledge events")},
-        {"ptz.control", QT_TRANSLATE_NOOP("UsersViewModel", "PTZ control")},
+        // The app can't move PTZ cameras or talk through them yet; the rows
+        // stay so roles show what the backend grants.
+        {"ptz.control", QT_TRANSLATE_NOOP("UsersViewModel", "PTZ control (not in this app yet)")},
+        {"talk", QT_TRANSLATE_NOOP("UsersViewModel", "Talk through cameras (not in this app yet)")},
         {"layouts.read", QT_TRANSLATE_NOOP("UsersViewModel", "Use shared layouts")},
         {"layouts.write", QT_TRANSLATE_NOOP("UsersViewModel", "Edit shared layouts")},
         {"cameras.write", QT_TRANSLATE_NOOP("UsersViewModel", "Edit cameras")},

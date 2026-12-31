@@ -21,7 +21,7 @@ Rectangle {
         property string detail: ""
         default property alias content: cardBody.data
         width: Math.round(400 * Theme.scale)
-        height: cardColumn.implicitHeight + Theme.spaceL * 2
+        padding: Theme.spaceL
         focusPolicy: Qt.TabFocus
         Accessible.role: Accessible.RadioButton
         Accessible.name: card.title
@@ -34,9 +34,6 @@ Rectangle {
         }
         contentItem: Column {
             id: cardColumn
-            x: Theme.spaceL
-            y: Theme.spaceL
-            width: card.width - Theme.spaceL * 2
             spacing: Theme.spaceS
             Row {
                 spacing: Theme.spaceS
