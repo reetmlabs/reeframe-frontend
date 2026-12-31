@@ -242,6 +242,7 @@ void decodePackets(LiveDecoderRun* run, const std::shared_ptr<LivePackets>& pack
     d.downloaded = av_frame_alloc();
     FrameConverter converter;
     LivePackets::Packet in;
+    LivePackets::Codec openedFor = LivePackets::Codec::None;
     while (!run->stop) {
         if (!packets->pop(&in, 100)) {
             QString reason;
@@ -252,7 +253,12 @@ void decodePackets(LiveDecoderRun* run, const std::shared_ptr<LivePackets>& pack
             }
             continue;
         }
+        // Another quality of the camera may come in another codec, from its
+        // keyframe on: the decoder opens again for it.
+        if (d.codec && in.codec != openedFor && in.codec != LivePackets::Codec::None)
+            avcodec_free_context(&d.codec);
         if (!d.codec) {
+            openedFor = in.codec;
             const AVCodec* codec = avcodec_find_decoder(in.codec == LivePackets::Codec::H265
                                                             ? AV_CODEC_ID_HEVC
                                                             : AV_CODEC_ID_H264);
@@ -313,20 +319,22 @@ std::shared_ptr<LiveDecoderRun> LiveDecoder::attachRun() {
     m_run = run;
     // Only the current run's signals count; a stopped one may still emit.
     LiveDecoderRun* current = run.get();
-    const auto ifCurrent = [this, current](auto signal) {
-        return [this, current, signal] {
-            if (m_run.get() == current)
+    const quint64 number = ++m_runNumber;
+    const auto isCurrent = [this, number] { return m_run && m_runNumber == number; };
+    const auto ifCurrent = [this, isCurrent](auto signal) {
+        return [this, isCurrent, signal] {
+            if (isCurrent())
                 emit (this->*signal)();
         };
     };
-    connect(current, &LiveDecoderRun::opened, this, [this, current](bool hardware) {
-        if (m_run.get() == current)
+    connect(current, &LiveDecoderRun::opened, this, [this, isCurrent](bool hardware) {
+        if (isCurrent())
             emit opened(hardware);
     });
     connect(current, &LiveDecoderRun::keyframe, this, ifCurrent(&LiveDecoder::keyframe));
     connect(current, &LiveDecoderRun::frameReady, this, ifCurrent(&LiveDecoder::frameReady));
-    connect(current, &LiveDecoderRun::failed, this, [this, current](const QString& message) {
-        if (m_run.get() != current)
+    connect(current, &LiveDecoderRun::failed, this, [this, isCurrent](const QString& message) {
+        if (!isCurrent())
             return;
         m_run.reset();
         emit failed(message);

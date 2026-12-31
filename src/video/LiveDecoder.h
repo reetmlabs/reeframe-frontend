@@ -74,4 +74,7 @@ class LiveDecoder : public QObject {
                           std::function<void(LiveDecoderRun*)> work);
 
     std::shared_ptr<LiveDecoderRun> m_run;
+    // Counts runs: a stopped run's queued signals carry its number, which a
+    // new run allocated at the same address doesn't share.
+    quint64 m_runNumber = 0;
 };
