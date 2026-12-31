@@ -8,13 +8,15 @@
 #include <QUrl>
 #include <QVideoFrame>
 #include <QVideoFrameFormat>
+#include <functional>
 #include <memory>
 #include <utility>
 
 class LiveDecoderRun;
+class LivePackets;
 
-// Decodes the video of a live stream with FFmpeg on a worker thread. Built
-// for restreams: RTSP over TCP only, no buffering and almost no stream
+// Decodes the video of a live stream with FFmpeg on a worker thread, from a
+// restream or from a WebRTC session's access units. Built for restreams: RTSP over TCP only, no buffering and almost no stream
 // analysis, so the first frame shows as soon as it is decoded. Frames are
 // shown as they arrive, without pacing. Decoding runs on the GPU through
 // VA-API where Qt's FFmpeg and the system support it, else in software;
@@ -35,6 +37,9 @@ class LiveDecoder : public QObject {
     // fingerprint, through a PinnedTlsTunnel; without one it isn't played.
     void start(const QUrl& url, const QString& username = {}, const QString& password = {},
                const QString& fingerprint = {});
+    // Stops any stream already running and decodes the H.264 or H.265
+    // access units a WebRTC session puts into packets, until it closes them.
+    void start(std::shared_ptr<LivePackets> packets);
     void stop();
     bool running() const { return m_run != nullptr; }
 
@@ -64,5 +69,12 @@ class LiveDecoder : public QObject {
     void failed(const QString& message);
 
   private:
+    std::shared_ptr<LiveDecoderRun> attachRun();
+    static void runWorker(std::shared_ptr<LiveDecoderRun> run,
+                          std::function<void(LiveDecoderRun*)> work);
+
     std::shared_ptr<LiveDecoderRun> m_run;
+    // Counts runs: a stopped run's queued signals carry its number, which a
+    // new run allocated at the same address doesn't share.
+    quint64 m_runNumber = 0;
 };

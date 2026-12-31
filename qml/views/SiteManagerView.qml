@@ -162,6 +162,7 @@ Item {
             required property string siteVersion
             required property string siteCoordinatorUrl
             required property bool siteProRequired
+            required property string siteLiveVideo
             required property int index
 
             readonly property var client: SiteManager.clientForSite(row.siteId)
@@ -273,6 +274,23 @@ Item {
                     showText: true
                     iconSize: 0
                     onClicked: Sites.openSite(row.siteId)
+                }
+
+                // How this site's live video arrives: WebRTC, falling back
+                // to the restream, WebRTC only, or the restream only.
+                UiComboBox {
+                    id: liveVideoChoice
+                    objectName: "siteLiveVideo_" + row.siteId
+                    visible: !row.siteProRequired
+                    anchors.verticalCenter: parent.verticalCenter
+                    model: SiteManager.liveVideoOptions
+                    value: row.siteLiveVideo
+                    label: qsTr("Live video for %1").arg(row.siteName)
+                    onChosen: (value) => SiteManager.setLiveVideo(row.siteId, value)
+                    UiToolTip {
+                        visible: liveVideoChoice.hovered
+                        text: qsTr("Live video")
+                    }
                 }
 
                 // Retry, only shown on error

@@ -64,3 +64,10 @@ RestreamAuth::Login RestreamAuth::loginFor(const QString& restreamUrl) {
     }
     return login;
 }
+
+BackendClient* RestreamAuth::clientFor(const QString& restreamUrl) {
+    const QUrl url(restreamUrl);
+    if (!isRtsp(url))
+        return nullptr;
+    return clientsByServer().value(serverKey(url)).client;
+}

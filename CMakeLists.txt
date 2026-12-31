@@ -49,6 +49,7 @@ qt_standard_project_setup(REQUIRES 6.8)
 
 include(cmake/QtFFmpeg.cmake)
 include(cmake/QtKeychain.cmake)
+include(cmake/LibDataChannel.cmake)
 
 # With REEFRAME_BUNDLE_QT, `cmake --install` also copies the Qt libraries,
 # plugins and QML modules the app uses next to it (see packaging/deb).
@@ -320,6 +321,14 @@ qt_add_qml_module(reeframe-fe-core
         src/video/LiveVideoSink.cpp
         src/video/RestreamAuth.h
         src/video/RestreamAuth.cpp
+        src/video/LiveTransport.h
+        src/video/LiveTransport.cpp
+        src/video/LivePackets.h
+        src/video/LivePackets.cpp
+        src/video/LiveCtl.h
+        src/video/LiveCtl.cpp
+        src/video/LiveSession.h
+        src/video/LiveSession.cpp
         src/video/VideoSinkRegistry.h
         src/video/VideoSinkRegistry.cpp
         src/video/AuthenticatedRecordingDevice.h
@@ -420,6 +429,7 @@ target_link_libraries(reeframe-fe-core PUBLIC
     Qt6::Widgets
     QtFFmpeg::libs
     Reeframe::keychain
+    Reeframe::datachannel
 )
 
 # -- Brand logos and app icons -- (logos for the QML, icons for windows and the tray)
@@ -764,6 +774,10 @@ reeframe_add_unit_test(tst_TlsPin
 reeframe_add_unit_test(tst_SetupToken
     tests/cpp/FakeBackendServer.cpp tests/cpp/FakeBackendStore.cpp)
 reeframe_add_unit_test(tst_PinnedTlsTunnel
+    tests/cpp/FakeBackendServer.cpp tests/cpp/FakeBackendStore.cpp)
+reeframe_add_unit_test(tst_LiveTransport)
+reeframe_add_unit_test(tst_LiveSessionReal)
+reeframe_add_unit_test(tst_WebRtcFallback
     tests/cpp/FakeBackendServer.cpp tests/cpp/FakeBackendStore.cpp)
 reeframe_add_unit_test(tst_MatrixWindows)
 reeframe_add_unit_test(tst_MatrixViewModel)

@@ -48,6 +48,8 @@ class SiteManager : public QAbstractListModel {
     Q_PROPERTY(QString activeSiteId READ activeSiteId NOTIFY activeSiteChanged)
     Q_PROPERTY(QString testFingerprint READ testFingerprint NOTIFY testFingerprintChanged)
     Q_PROPERTY(QString trustText READ trustText CONSTANT)
+    // The choices of a site's "Live video" setting: [{value, text}].
+    Q_PROPERTY(QVariantList liveVideoOptions READ liveVideoOptions CONSTANT)
     Q_PROPERTY(QString activeSiteName READ activeSiteName NOTIFY activeSiteChanged)
     Q_PROPERTY(int activeSiteStatus READ activeSiteStatus NOTIFY activeSiteChanged)
     Q_PROPERTY(QString activeSiteVersion READ activeSiteVersion NOTIFY activeSiteChanged)
@@ -69,6 +71,7 @@ class SiteManager : public QAbstractListModel {
         SiteVersionRole,
         SiteCoordinatorUrlRole,
         SiteProRequiredRole,
+        SiteLiveVideoRole, // "webrtc", "webrtc-only" or "rtsp"
     };
     Q_ENUM(Role)
 
@@ -100,6 +103,12 @@ class SiteManager : public QAbstractListModel {
     Q_INVOKABLE void removeSite(const QString& siteId);
     Q_INVOKABLE void addNode(const QString& siteId, const QString& url);
     Q_INVOKABLE void removeNode(const QString& nodeId);
+
+    // A site's "Live video" setting, kept between runs: WebRTC with the
+    // restream as fallback (the default), WebRTC only, or the restream only.
+    Q_INVOKABLE QString liveVideo(const QString& siteId) const;
+    Q_INVOKABLE void setLiveVideo(const QString& siteId, const QString& mode);
+    QVariantList liveVideoOptions() const;
     Q_INVOKABLE void checkHealth(const QString& siteId);
     Q_INVOKABLE void testConnection(const QString& url);
     // An HTTPS server the test reached but doesn't trust yet: the user

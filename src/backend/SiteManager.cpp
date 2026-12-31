@@ -104,6 +104,8 @@ QVariant SiteManager::data(const QModelIndex& index, int role) const {
         return site.coordinatorUrl;
     case SiteProRequiredRole:
         return site.proRequired;
+    case SiteLiveVideoRole:
+        return liveVideo(site.id);
     default:
         return {};
     }
@@ -119,6 +121,7 @@ QHash<int, QByteArray> SiteManager::roleNames() const {
         {SiteVersionRole, "siteVersion"},
         {SiteCoordinatorUrlRole, "siteCoordinatorUrl"},
         {SiteProRequiredRole, "siteProRequired"},
+        {SiteLiveVideoRole, "siteLiveVideo"},
     };
 }
 
@@ -392,6 +395,7 @@ BackendClient* SiteManager::createClient(const QString& nodeId, const QString& u
     // from a Coordinator by the usual certificate checks.
     client->setRequiresPin(coordinatorUrl.isEmpty());
     client->setPinnedFingerprint(m_db->nodePin(nodeId));
+    client->setLiveVideo(LiveTransport::modeFromString(liveVideo(siteId)));
     connect(client, &BackendClient::pinned, this,
             [this, nodeId](const QString& fingerprint) { m_db->setNodePin(nodeId, fingerprint); });
 
@@ -455,6 +459,41 @@ BackendClient* SiteManager::createClient(const QString& nodeId, const QString& u
     });
 
     return client;
+}
+
+namespace {
+QString liveVideoKey(const QString& siteId) {
+    return QStringLiteral("site/%1/liveVideo").arg(siteId);
+}
+} // namespace
+
+QString SiteManager::liveVideo(const QString& siteId) const {
+    return LiveTransport::modeName(
+        LiveTransport::modeFromString(m_db->preference(liveVideoKey(siteId))));
+}
+
+void SiteManager::setLiveVideo(const QString& siteId, const QString& mode) {
+    const LiveTransport::Mode chosen = LiveTransport::modeFromString(mode);
+    if (LiveTransport::modeName(chosen) == liveVideo(siteId))
+        return;
+    m_db->setPreference(liveVideoKey(siteId), LiveTransport::modeName(chosen));
+    const int i = siteIndexById(siteId);
+    if (i < 0)
+        return;
+    for (const NodeEntry& node : m_sites.at(i).nodes) {
+        if (auto* client = m_clients.value(node.id))
+            client->setLiveVideo(chosen);
+    }
+    const auto idx = index(i);
+    emit dataChanged(idx, idx, {SiteLiveVideoRole});
+}
+
+QVariantList SiteManager::liveVideoOptions() const {
+    return {
+        QVariantMap{{"value", QStringLiteral("webrtc")}, {"text", tr("WebRTC")}},
+        QVariantMap{{"value", QStringLiteral("webrtc-only")}, {"text", tr("WebRTC only")}},
+        QVariantMap{{"value", QStringLiteral("rtsp")}, {"text", tr("RTSP/RTSPS")}},
+    };
 }
 
 int SiteManager::siteIndexById(const QString& siteId) const {
