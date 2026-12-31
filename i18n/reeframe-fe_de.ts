@@ -1145,12 +1145,12 @@
         <translation>Der Server zeigt ein anderes Zertifikat als das, dem Sie vertraut haben, daher verbindet Reeframe sich nicht: Möglicherweise sitzt jemand dazwischen. Wurde das Zertifikat absichtlich ersetzt, entfernen Sie den Server unter „Standorte“ und fügen Sie ihn erneut hinzu.</translation>
     </message>
     <message>
-        <location filename="../src/backend/BackendClient.cpp" line="251"/>
+        <location filename="../src/backend/BackendClient.cpp" line="275"/>
         <source>This server is new. It creates its first user only with the setup token it printed when it was installed, and keeps in a file in its data folder until it is used.</source>
         <translation>Dieser Server ist neu. Er legt seinen ersten Benutzer nur mit dem Einrichtungstoken an, das er bei der Installation ausgegeben hat und bis zur Verwendung in einer Datei in seinem Datenordner aufbewahrt.</translation>
     </message>
     <message>
-        <location filename="../src/backend/BackendClient.cpp" line="279"/>
+        <location filename="../src/backend/BackendClient.cpp" line="303"/>
         <source>The server didn&apos;t accept the setup token: %1</source>
         <translation>Der Server hat das Einrichtungstoken nicht akzeptiert: %1</translation>
     </message>
@@ -1759,42 +1759,47 @@
         <translation>Aufzeichnung läuft</translation>
     </message>
     <message>
-        <location filename="../qml/tiles/CameraTile.qml" line="390"/>
+        <location filename="../qml/tiles/CameraTile.qml" line="369"/>
+        <source>RTSP</source>
+        <translation>RTSP</translation>
+    </message>
+    <message>
+        <location filename="../qml/tiles/CameraTile.qml" line="405"/>
         <source>Enlarge</source>
         <translation>Vergrößern</translation>
     </message>
     <message>
-        <location filename="../qml/tiles/CameraTile.qml" line="397"/>
+        <location filename="../qml/tiles/CameraTile.qml" line="412"/>
         <source>Snapshot</source>
         <translation>Schnappschuss</translation>
     </message>
     <message>
-        <location filename="../qml/tiles/CameraTile.qml" line="404"/>
+        <location filename="../qml/tiles/CameraTile.qml" line="419"/>
         <source>Stop recording</source>
         <translation>Aufnahme stoppen</translation>
     </message>
     <message>
-        <location filename="../qml/tiles/CameraTile.qml" line="404"/>
+        <location filename="../qml/tiles/CameraTile.qml" line="419"/>
         <source>Start recording</source>
         <translation>Aufnahme starten</translation>
     </message>
     <message>
-        <location filename="../qml/tiles/CameraTile.qml" line="412"/>
+        <location filename="../qml/tiles/CameraTile.qml" line="427"/>
         <source>Replay last 30 seconds</source>
         <translation>Letzte 30 Sekunden wiedergeben</translation>
     </message>
     <message>
-        <location filename="../qml/tiles/CameraTile.qml" line="420"/>
+        <location filename="../qml/tiles/CameraTile.qml" line="435"/>
         <source>More actions</source>
         <translation>Weitere Aktionen</translation>
     </message>
     <message>
-        <location filename="../qml/tiles/CameraTile.qml" line="427"/>
+        <location filename="../qml/tiles/CameraTile.qml" line="442"/>
         <source>Close</source>
         <translation>Schließen</translation>
     </message>
     <message>
-        <location filename="../qml/tiles/CameraTile.qml" line="447"/>
+        <location filename="../qml/tiles/CameraTile.qml" line="462"/>
         <source>%1 · %2</source>
         <translation>%1 · %2</translation>
     </message>
@@ -3061,7 +3066,7 @@
     </message>
     <message>
         <location filename="../src/viewmodels/EventsViewModel.cpp" line="665"/>
-        <source>Export started. It shows under Jobs in the status bar.</source>
+        <source>Export started. It shows under Exports in the status bar.</source>
         <translation>Export gestartet. Er erscheint unter „Exporte“ in der Statusleiste.</translation>
     </message>
 </context>
@@ -4244,6 +4249,19 @@
         <location filename="../qml/components/LiveToolbar.qml" line="94"/>
         <source>%1 (%2)</source>
         <translation>%1 (%2)</translation>
+    </message>
+</context>
+<context>
+    <name>LiveVideoSink</name>
+    <message>
+        <location filename="../src/video/LiveVideoSink.cpp" line="190"/>
+        <source>This site doesn&apos;t offer WebRTC yet, so this camera plays over RTSP</source>
+        <translation>Dieser Standort bietet noch kein WebRTC an, daher läuft diese Kamera über RTSP</translation>
+    </message>
+    <message>
+        <location filename="../src/video/LiveVideoSink.cpp" line="191"/>
+        <source>WebRTC didn&apos;t connect, so this camera plays over RTSP</source>
+        <translation>WebRTC hat keine Verbindung hergestellt, daher läuft diese Kamera über RTSP</translation>
     </message>
 </context>
 <context>
@@ -6357,12 +6375,12 @@
     </message>
     <message>
         <location filename="../src/viewmodels/SearchViewModel.cpp" line="465"/>
-        <source>Export started. It shows under Jobs in the status bar.</source>
+        <source>Export started. It shows under Exports in the status bar.</source>
         <translation>Export gestartet. Er erscheint unter „Exporte“ in der Statusleiste.</translation>
     </message>
     <message>
         <location filename="../src/viewmodels/SearchViewModel.cpp" line="466"/>
-        <source>%1 exports started. They show under Jobs in the status bar.</source>
+        <source>%1 exports started. They show under Exports in the status bar.</source>
         <translation>%1 Exporte gestartet. Sie erscheinen unter „Exporte“ in der Statusleiste.</translation>
     </message>
 </context>
@@ -6651,9 +6669,24 @@
 <context>
     <name>SiteManager</name>
     <message>
-        <location filename="../src/backend/SiteManager.cpp" line="143"/>
+        <location filename="../src/backend/SiteManager.cpp" line="146"/>
         <source>Save the changes to the layout before switching to %1?</source>
         <translation>Änderungen am Layout speichern, bevor zu %1 gewechselt wird?</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/SiteManager.cpp" line="493"/>
+        <source>WebRTC</source>
+        <translation>WebRTC</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/SiteManager.cpp" line="494"/>
+        <source>WebRTC only</source>
+        <translation>Nur WebRTC</translation>
+    </message>
+    <message>
+        <location filename="../src/backend/SiteManager.cpp" line="495"/>
+        <source>RTSP/RTSPS</source>
+        <translation>RTSP/RTSPS</translation>
     </message>
 </context>
 <context>
@@ -6676,23 +6709,23 @@
     <message>
         <location filename="../qml/views/SiteManagerView.qml" line="80"/>
         <location filename="../qml/views/SiteManagerView.qml" line="93"/>
-        <location filename="../qml/views/SiteManagerView.qml" line="422"/>
+        <location filename="../qml/views/SiteManagerView.qml" line="440"/>
         <source>+ Add Site</source>
         <translation>+ Standort hinzufügen</translation>
     </message>
     <message>
-        <location filename="../qml/views/SiteManagerView.qml" line="418"/>
+        <location filename="../qml/views/SiteManagerView.qml" line="436"/>
         <source>No sites connected</source>
         <translation>Keine Standorte verbunden</translation>
     </message>
     <message>
-        <location filename="../qml/views/SiteManagerView.qml" line="421"/>
+        <location filename="../qml/views/SiteManagerView.qml" line="439"/>
         <source>Connect to a backend to get started.</source>
         <translation>Mit einem Backend verbinden, um zu beginnen.</translation>
     </message>
     <message>
-        <location filename="../qml/views/SiteManagerView.qml" line="281"/>
-        <location filename="../qml/views/SiteManagerView.qml" line="291"/>
+        <location filename="../qml/views/SiteManagerView.qml" line="299"/>
+        <location filename="../qml/views/SiteManagerView.qml" line="309"/>
         <source>Retry</source>
         <translation>Wiederholen</translation>
     </message>
@@ -6707,88 +6740,98 @@
         <translation>Stattdessen einen Coordinator verwenden…</translation>
     </message>
     <message>
-        <location filename="../qml/views/SiteManagerView.qml" line="177"/>
+        <location filename="../qml/views/SiteManagerView.qml" line="178"/>
         <source>%1, Pro required</source>
         <translation>%1, Pro erforderlich</translation>
     </message>
     <message>
-        <location filename="../qml/views/SiteManagerView.qml" line="216"/>
+        <location filename="../qml/views/SiteManagerView.qml" line="217"/>
         <source>Edit badge of %1, now %2</source>
         <translation>Kennzeichen von %1 bearbeiten, derzeit %2</translation>
     </message>
     <message>
-        <location filename="../qml/views/SiteManagerView.qml" line="251"/>
-        <location filename="../qml/views/SiteManagerView.qml" line="259"/>
+        <location filename="../qml/views/SiteManagerView.qml" line="252"/>
+        <location filename="../qml/views/SiteManagerView.qml" line="260"/>
         <source>Pro required</source>
         <translation>Pro erforderlich</translation>
     </message>
     <message>
-        <location filename="../qml/views/SiteManagerView.qml" line="271"/>
+        <location filename="../qml/views/SiteManagerView.qml" line="272"/>
         <source>Learn more</source>
         <translation>Mehr erfahren</translation>
     </message>
     <message>
-        <location filename="../qml/views/SiteManagerView.qml" line="272"/>
+        <location filename="../qml/views/SiteManagerView.qml" line="273"/>
         <source>Learn more about %1</source>
         <translation>Mehr über %1 erfahren</translation>
     </message>
     <message>
-        <location filename="../qml/views/SiteManagerView.qml" line="347"/>
+        <location filename="../qml/views/SiteManagerView.qml" line="288"/>
+        <source>Live video for %1</source>
+        <translation>Live-Video für %1</translation>
+    </message>
+    <message>
+        <location filename="../qml/views/SiteManagerView.qml" line="292"/>
+        <source>Live video</source>
+        <translation>Live-Video</translation>
+    </message>
+    <message>
+        <location filename="../qml/views/SiteManagerView.qml" line="365"/>
         <source>Online</source>
         <translation>Online</translation>
     </message>
     <message>
-        <location filename="../qml/views/SiteManagerView.qml" line="348"/>
+        <location filename="../qml/views/SiteManagerView.qml" line="366"/>
         <source>Connecting…</source>
         <translation>Verbindung wird hergestellt…</translation>
     </message>
     <message>
-        <location filename="../qml/views/SiteManagerView.qml" line="349"/>
+        <location filename="../qml/views/SiteManagerView.qml" line="367"/>
         <source>Error</source>
         <translation>Fehler</translation>
     </message>
     <message>
-        <location filename="../qml/views/SiteManagerView.qml" line="350"/>
+        <location filename="../qml/views/SiteManagerView.qml" line="368"/>
         <source>Disconnected</source>
         <translation>Getrennt</translation>
     </message>
     <message>
-        <location filename="../qml/views/SiteManagerView.qml" line="394"/>
+        <location filename="../qml/views/SiteManagerView.qml" line="412"/>
         <source>Not opened on Community</source>
         <translation>In Community nicht geöffnet</translation>
     </message>
     <message>
-        <location filename="../qml/views/SiteManagerView.qml" line="395"/>
+        <location filename="../qml/views/SiteManagerView.qml" line="413"/>
         <source>Signed in as %1</source>
         <translation>Angemeldet als %1</translation>
     </message>
     <message>
-        <location filename="../qml/views/SiteManagerView.qml" line="396"/>
+        <location filename="../qml/views/SiteManagerView.qml" line="414"/>
         <source>Not signed in</source>
         <translation>Nicht angemeldet</translation>
     </message>
     <message>
-        <location filename="../qml/views/SiteManagerView.qml" line="417"/>
+        <location filename="../qml/views/SiteManagerView.qml" line="435"/>
         <source>No sites available</source>
         <translation>Keine Standorte verfügbar</translation>
     </message>
     <message>
-        <location filename="../qml/views/SiteManagerView.qml" line="420"/>
+        <location filename="../qml/views/SiteManagerView.qml" line="438"/>
         <source>Add a site, or ask a Coordinator admin to give you access to one.</source>
         <translation>Fügen Sie einen Standort hinzu oder bitten Sie einen Coordinator-Administrator um Zugriff.</translation>
     </message>
     <message>
-        <location filename="../qml/views/SiteManagerView.qml" line="437"/>
+        <location filename="../qml/views/SiteManagerView.qml" line="455"/>
         <source>Remove site</source>
         <translation>Standort entfernen</translation>
     </message>
     <message>
-        <location filename="../qml/views/SiteManagerView.qml" line="438"/>
+        <location filename="../qml/views/SiteManagerView.qml" line="456"/>
         <source>Remove this site and disconnect from all its nodes?</source>
         <translation>Diesen Standort entfernen und von allen seinen Knoten trennen?</translation>
     </message>
     <message>
-        <location filename="../qml/views/SiteManagerView.qml" line="439"/>
+        <location filename="../qml/views/SiteManagerView.qml" line="457"/>
         <source>Remove</source>
         <translation>Entfernen</translation>
     </message>
