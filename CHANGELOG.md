@@ -17,6 +17,12 @@
 
 ### Fixed
 
+- The German translation covers the whole app again. About 1,170 strings
+  added since the redesign showed in English; the translation files list
+  them now, with German texts, and drop the entries of strings that are
+  gone. A test fails on a German string that is missing or unfinished.
+- The messages after starting an export said it shows under Jobs in the
+  status bar. That entry is named Exports, and the messages say so now.
 - Tables in the Users, Roles and Cameras areas showed the first column's
   title on every column in the release packages, and every header click
   sorted by the first column. Builds with Qt 6.8 took the delegate's
