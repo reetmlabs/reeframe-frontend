@@ -4,9 +4,12 @@
 
 ### Added
 
-- Live video over WebRTC. Tiles ask the site for the camera's video over
-  WebRTC (WHEP, through the site's own connection and sign-in) and decode it
-  as before, on the GPU when VA-API is available. Each site has a Live video
+- Live video over WebRTC. Each tile opens a live session on the camera's
+  site (`POST /live/sessions`, through the site's own connection and
+  sign-in), starts the camera on the session's `ctl` channel and decodes
+  the video as before, on the GPU when VA-API is available. A tile that
+  changes between the main and sub stream keeps its session and asks for
+  the other quality. Needs backend 0.4.2 or later. Each site has a Live video
   setting in Sites: WebRTC (the default) plays over RTSP/RTSPS when WebRTC
   doesn't connect within 3 seconds, with a small RTSP note on the tile, and
   tries WebRTC again the next time; WebRTC only never falls back; RTSP/RTSPS
