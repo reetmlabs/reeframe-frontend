@@ -462,8 +462,8 @@ void SearchViewModel::exportClip() {
         const QVariantMap cam = c.toMap();
         m_jobs->add(cam.value("cameraId").toString(), cam.value("name").toString(), m_in, m_out);
     }
-    emit toast(cams.size() == 1 ? tr("Export started. It shows under Jobs in the status bar.")
-                                : tr("%1 exports started. They show under Jobs in the status bar.")
+    emit toast(cams.size() == 1 ? tr("Export started. It shows under Exports in the status bar.")
+                                : tr("%1 exports started. They show under Exports in the status bar.")
                                       .arg(cams.size()));
 }
 

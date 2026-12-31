@@ -662,5 +662,5 @@ void EventsViewModel::exportClip() {
                                    : cameraId;
     m_jobs->add(cameraId, name, at.addSecs(-kClipBeforeSecs).toMSecsSinceEpoch(),
                 at.addSecs(kClipAfterSecs).toMSecsSinceEpoch());
-    emit toast(tr("Export started. It shows under Jobs in the status bar."));
+    emit toast(tr("Export started. It shows under Exports in the status bar."));
 }
