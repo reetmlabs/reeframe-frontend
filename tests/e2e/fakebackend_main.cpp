@@ -27,6 +27,8 @@ int main(int argc, char* argv[]) {
     parser.addOption({"tls", "Serve HTTPS with test certificate 1, or 2 for a changed one.", "n"});
     parser.addOption({"stopped-restreams", "Give added cameras no running restream."});
     parser.addOption({"setup-token", "Start as a fresh install that needs this setup token.", "token"});
+    parser.addOption({"webrtc", "Live sessions: none (404, the default) or silent (an answer that never "
+                                "connects).", "mode"});
     parser.process(app);
     if (!parser.isSet("scenario"))
         parser.showHelp(1);
@@ -50,6 +52,8 @@ int main(int argc, char* argv[]) {
         server.setStoppedRestreams(true);
     if (parser.isSet("setup-token"))
         server.setFreshInstall(parser.value("setup-token"));
+    if (parser.isSet("webrtc"))
+        server.setWebRtc(parser.value("webrtc"));
     QTextStream(stdout) << server.url() << Qt::endl;
     return app.exec();
 }

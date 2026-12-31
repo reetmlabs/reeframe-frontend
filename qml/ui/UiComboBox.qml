@@ -28,6 +28,8 @@ ComboBox {
 
     Accessible.role: Accessible.ComboBox
     Accessible.name: root.label.length > 0 ? root.label : displayText
+    // With a label as its name, the choice is said as its description.
+    Accessible.description: root.label.length > 0 ? displayText : ""
 
     background: Rectangle {
         radius: Theme.radiusS
@@ -62,8 +64,10 @@ ComboBox {
         width: ListView.view ? ListView.view.width : root.width
         height: Theme.rowHeight
         highlighted: root.highlightedIndex === entry.index
+        // Also the entry's accessible name.
+        text: entry.model[root.textRole]
         contentItem: Text {
-            text: entry.model[root.textRole]
+            text: entry.text
             font.pixelSize: Theme.fontS
             color: Theme.textPrimary
             verticalAlignment: Text.AlignVCenter

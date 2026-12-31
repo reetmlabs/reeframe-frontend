@@ -45,6 +45,21 @@ The image (`tests/e2e/container/Dockerfile`) is Ubuntu 24.04 with the
 packages above and the libraries the Qt xcb platform needs. The script finds
 Qt from the build's `CMakeCache.txt` when `QT_DIR` is not set.
 
+`test_live_real_backend.py` plays a camera of a real backend over WebRTC and
+is skipped unless it is told where one runs. With the backend in a container
+network, join it and name the backend, a user and a camera:
+
+```sh
+REEFRAME_E2E_NETWORK=reeframe-net \
+REEFRAME_E2E_LIVE_BACKEND=https://reeframe:8080 \
+REEFRAME_E2E_LIVE_LOGIN=admin:password \
+REEFRAME_E2E_LIVE_CAMERA="Front door" \
+tests/e2e/run-in-container.sh build -k real_backend
+```
+
+The camera's restreams must run, and the backend's WebRTC UDP socket must be
+bound to the address it announces (`VMS_WEBRTC__UDP_BIND`).
+
 ImageMagick is optional. With it installed and `REEFRAME_E2E_ARTIFACTS` set to
 a directory, a failing test leaves a screenshot and the app's log there. CI
 uploads them as the `e2e-failures` artifact.

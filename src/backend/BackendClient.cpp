@@ -167,6 +167,30 @@ void BackendClient::del(const QString& path, QObject* ctx, ReplyCallback cb) {
     sendRequest("DELETE", path, {}, ctx, std::move(cb));
 }
 
+QUrl BackendClient::resolve(const QString& url) const {
+    if (url.startsWith(QLatin1Char('/')) && !m_baseUrl.path().isEmpty() &&
+        m_baseUrl.path() != QLatin1String("/") && !url.startsWith(m_baseUrl.path()))
+        return QUrl(m_baseUrl.toString() + url);
+    return m_baseUrl.resolved(QUrl(url));
+}
+
+void BackendClient::sendRaw(const QByteArray& verb, const QString& url, const QByteArray& body,
+                            const QByteArray& contentType, QObject* ctx, ReplyCallback cb) {
+    QNetworkRequest req(resolve(url));
+    if (!contentType.isEmpty()) {
+        req.setHeader(QNetworkRequest::ContentTypeHeader, contentType);
+        req.setRawHeader("Accept", contentType);
+    }
+    if (!m_accessToken.isEmpty())
+        req.setRawHeader("Authorization", "Bearer " + m_accessToken.toUtf8());
+    if (verb == "DELETE")
+        m_rest.deleteResource(req, ctx, std::move(cb));
+    else if (verb == "PATCH")
+        m_rest.patch(req, body, ctx, std::move(cb));
+    else
+        m_rest.post(req, body, ctx, std::move(cb));
+}
+
 void BackendClient::sendRequest(const QByteArray& verb, const QString& path,
                                 const QJsonDocument& body, QObject* ctx, ReplyCallback cb,
                                 int transferTimeoutMs) {
