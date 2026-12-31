@@ -76,6 +76,10 @@ class FakeBackendServer : public QObject {
         if (m_store)
             m_store->setFreshInstall(token);
     }
+    Q_INVOKABLE void setStoppedRestreams(bool stopped) {
+        if (m_store)
+            m_store->setStoppedRestreams(stopped);
+    }
     Q_INVOKABLE void setWebRtc(const QString& mode) {
         if (m_store)
             m_store->setWebRtc(mode);

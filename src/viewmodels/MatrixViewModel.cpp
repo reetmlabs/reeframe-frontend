@@ -12,6 +12,7 @@
 #include "SiteCameraDirectory.h"
 #include "TileLayoutModel.h"
 
+#include <QScopedValueRollback>
 #include <QTimer>
 #include <algorithm>
 #include <cmath>
@@ -262,7 +263,7 @@ void MatrixViewModel::dropOnGrid(const QString& cameraId, qreal x, qreal y, qrea
                         : 0;
     const int row = rowHeight > 0 ? std::max(0, int(std::lround(y / rowHeight))) : 0;
     m_tileLayout->moveTileWithPush(tileId, col, row);
-    m_tileLayout->assignCamera(tileId, cameraId, site);
+    assignDropped(tileId, cameraId, site);
     LiveTiming::begin(keyFor(site, cameraId), QStringLiteral("drop"));
     startStreamOfRow(rowOf(tileId));
 }
@@ -275,9 +276,15 @@ void MatrixViewModel::dropOnTile(const QString& tileId, const QString& cameraId,
     if (m_tileLayout->hasCameraAssigned(cameraId, site) || !allowsDrop(site, tileId))
         return;
     stopStreamOfRow(rowOf(tileId));
-    m_tileLayout->assignCamera(tileId, cameraId, site);
+    assignDropped(tileId, cameraId, site);
     LiveTiming::begin(keyFor(site, cameraId), QStringLiteral("drop"));
     startStreamOfRow(rowOf(tileId));
+}
+
+void MatrixViewModel::assignDropped(const QString& tileId, const QString& cameraId,
+                                    const QString& siteId) {
+    const QScopedValueRollback dropping(m_dropping, true);
+    m_tileLayout->assignCamera(tileId, cameraId, siteId);
 }
 
 void MatrixViewModel::restartStream(const QString& tileId) { startStreamOfRow(rowOf(tileId)); }
@@ -532,6 +539,11 @@ void MatrixViewModel::onTilesChanged(const QModelIndex& topLeft, const QModelInd
         const QModelIndex idx = index(row, 0);
         resetRetry(keyOfRow(row));
         emit dataChanged(idx, idx, kCameraRoles);
+        // A camera assigned outside a drop (the first run's layout, another
+        // matrix window) asks for its stream here, unless it already has one.
+        if (!m_dropping && idx.data(HasCameraRole).toBool() &&
+            idx.data(RestreamUrlRole).toString().isEmpty())
+            startStreamOfRow(row);
     }
 }
 

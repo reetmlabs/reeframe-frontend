@@ -25,6 +25,7 @@ int main(int argc, char* argv[]) {
     parser.addOption({"system-timezone", "The site's time zone at /system/health.", "zone"});
     parser.addOption({"available-bytes", "Free bytes of the recording storage.", "bytes"});
     parser.addOption({"tls", "Serve HTTPS with test certificate 1, or 2 for a changed one.", "n"});
+    parser.addOption({"stopped-restreams", "Give added cameras no running restream."});
     parser.addOption({"setup-token", "Start as a fresh install that needs this setup token.", "token"});
     parser.addOption({"webrtc", "Live sessions: none (404, the default) or silent (an answer that never "
                                 "connects).", "mode"});
@@ -47,6 +48,8 @@ int main(int argc, char* argv[]) {
         server.setAvailableBytes(parser.value("available-bytes").toLongLong());
     if (parser.isSet("tls"))
         server.setTls(parser.value("tls").toInt());
+    if (parser.isSet("stopped-restreams"))
+        server.setStoppedRestreams(true);
     if (parser.isSet("setup-token"))
         server.setFreshInstall(parser.value("setup-token"));
     if (parser.isSet("webrtc"))

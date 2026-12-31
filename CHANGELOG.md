@@ -17,6 +17,10 @@
 
 ### Fixed
 
+- The tiles of the layout the first run builds showed "No live view" when
+  the camera's restream wasn't already running, and never asked for it.
+  A camera added to an empty tile of another matrix window had the same
+  problem. Such a tile now asks for its stream (#68).
 - The German translation covers the whole app again. About 1,170 strings
   added since the redesign showed in English; the translation files list
   them now, with German texts, and drop the entries of strings that are

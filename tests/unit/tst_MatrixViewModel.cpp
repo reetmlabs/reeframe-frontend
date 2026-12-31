@@ -119,6 +119,25 @@ class TestMatrixViewModel : public QObject {
         QVERIFY(fresh.requests.contains(QStringLiteral("start cam-front")));
     }
 
+    void aCameraAssignedToAnEmptyTileAsksForItsStream() {
+        // The first run builds its layout this way: a template, then cameras.
+        m_layout->applyTemplate(QStringLiteral("2x2"));
+        m_vm->requests.clear();
+        m_layout->assignCamera(m_layout->tileIdAt(0), QStringLiteral("cam-front"));
+        m_layout->assignCamera(m_layout->tileIdAt(1), QStringLiteral("cam-yard"));
+        QCOMPARE(m_vm->requests, (QStringList{QStringLiteral("start cam-front"),
+                                              QStringLiteral("start cam-yard")}));
+    }
+
+    void aCameraWithAStreamIsNotAskedAgain() {
+        m_cameras->setRestreamUrlForTest(QStringLiteral("cam-front"),
+                                         QStringLiteral("rtsp://h/front/sub"), true);
+        const QString tileId = m_layout->addTile();
+        m_vm->requests.clear();
+        m_layout->assignCamera(tileId, QStringLiteral("cam-front"));
+        QVERIFY(m_vm->requests.isEmpty());
+    }
+
     void droppingOnTheGridPlacesTheCameraInThatCell() {
         m_vm->dropOnGrid(QStringLiteral("cam-yard"), 800 * 3 / 8.0, 170 * 1.2, 100, 170);
         QCOMPARE(m_vm->rowCount(), 1);
