@@ -43,6 +43,13 @@ TestCase {
         verify(findChild(app, "firstRunPage").visible)
         verify(!findChild(app, "loginView").visible)
         verify(!FirstRun.canContinue)
+        // The cards keep their text off the border.
+        for (const name of ["firstRunServer", "firstRunCoordinator"]) {
+            const card = findChild(app, name)
+            compare(card.contentItem.x, Theme.spaceL)
+            compare(card.contentItem.y, Theme.spaceL)
+            compare(card.contentItem.width, card.width - Theme.spaceL * 2)
+        }
     }
 
     function test_2_aWrongAddressSaysSo() {
