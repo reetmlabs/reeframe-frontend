@@ -2381,4 +2381,137 @@
         <translation>Abbrechen</translation>
     </message>
 </context>
+<context>
+    <name>UsersViewModel</name>
+    <message>
+        <location filename="../src/viewmodels/UsersViewModel.cpp" line="305"/>
+        <source>Watch live</source>
+        <translation>Live ansehen</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/UsersViewModel.cpp" line="306"/>
+        <source>See cameras</source>
+        <translation>Kameras sehen</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/UsersViewModel.cpp" line="307"/>
+        <source>Play back recordings</source>
+        <translation>Aufnahmen abspielen</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/UsersViewModel.cpp" line="308"/>
+        <source>Export footage</source>
+        <translation>Aufnahmen exportieren</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/UsersViewModel.cpp" line="309"/>
+        <source>See events</source>
+        <translation>Ereignisse sehen</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/UsersViewModel.cpp" line="310"/>
+        <source>Acknowledge events</source>
+        <translation>Ereignisse bestätigen</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/UsersViewModel.cpp" line="313"/>
+        <source>PTZ control (not in this app yet)</source>
+        <translation>PTZ-Steuerung (noch nicht in dieser App)</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/UsersViewModel.cpp" line="314"/>
+        <source>Talk through cameras (not in this app yet)</source>
+        <translation>Über Kameras sprechen (noch nicht in dieser App)</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/UsersViewModel.cpp" line="315"/>
+        <source>Use shared layouts</source>
+        <translation>Geteilte Ansichten nutzen</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/UsersViewModel.cpp" line="316"/>
+        <source>Edit shared layouts</source>
+        <translation>Geteilte Ansichten bearbeiten</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/UsersViewModel.cpp" line="317"/>
+        <source>Edit cameras</source>
+        <translation>Kameras bearbeiten</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/UsersViewModel.cpp" line="318"/>
+        <source>See pipelines</source>
+        <translation>Pipelines sehen</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/UsersViewModel.cpp" line="319"/>
+        <source>Edit pipelines</source>
+        <translation>Pipelines bearbeiten</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/UsersViewModel.cpp" line="320"/>
+        <source>Run pipelines</source>
+        <translation>Pipelines ausführen</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/UsersViewModel.cpp" line="321"/>
+        <source>See sources</source>
+        <translation>Quellen sehen</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/UsersViewModel.cpp" line="322"/>
+        <source>Edit sources</source>
+        <translation>Quellen bearbeiten</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/UsersViewModel.cpp" line="323"/>
+        <source>See destinations</source>
+        <translation>Ziele sehen</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/UsersViewModel.cpp" line="324"/>
+        <source>Edit destinations</source>
+        <translation>Ziele bearbeiten</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/UsersViewModel.cpp" line="325"/>
+        <source>See contacts</source>
+        <translation>Kontakte sehen</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/UsersViewModel.cpp" line="326"/>
+        <source>Edit contacts</source>
+        <translation>Kontakte bearbeiten</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/UsersViewModel.cpp" line="327"/>
+        <source>See system health</source>
+        <translation>Systemzustand sehen</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/UsersViewModel.cpp" line="328"/>
+        <source>See settings</source>
+        <translation>Einstellungen sehen</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/UsersViewModel.cpp" line="329"/>
+        <source>Change settings</source>
+        <translation>Einstellungen ändern</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/UsersViewModel.cpp" line="330"/>
+        <source>See users</source>
+        <translation>Benutzer sehen</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/UsersViewModel.cpp" line="331"/>
+        <source>Manage users</source>
+        <translation>Benutzer verwalten</translation>
+    </message>
+    <message>
+        <location filename="../src/viewmodels/UsersViewModel.cpp" line="332"/>
+        <source>View activity log</source>
+        <translation>Aktivitätsprotokoll ansehen</translation>
+    </message>
+</context>
 </TS>
