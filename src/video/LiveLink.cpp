@@ -175,7 +175,7 @@ void RtcLiveLink::open(BackendClient* client, const QStringList& mids) {
 void RtcLiveLink::sendOffer(const QString& sdp) {
     if (!m_client || !m_peer)
         return;
-    qCDebug(lcLiveView) << "live session offer with" << m_tracks.size() << "video lines";
+    qCDebug(lcLiveView) << "live session offer with" << m_tracks.size() << "video lines," << sdp.toUtf8().size() << "bytes";
     // A reply to the offer of a link closed or deleted since is dropped, and
     // the session the server made for it is ended.
     std::weak_ptr<Guard> guard = m_guard;

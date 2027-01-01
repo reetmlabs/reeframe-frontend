@@ -128,8 +128,11 @@ class tst_LiveSessionReal : public QObject {
         }
     }
 
-    // Sixteen mids of one session keep the camera's frame rate.
+    // Sixteen mids of one session keep the camera's frame rate. It waits for
+    // the earlier tests' session to close, since a reused mid still gets the
+    // stream it played before for up to two seconds after the new one starts.
     void sixteenMidsKeepTheirFrameRate() {
+        QTRY_VERIFY_WITH_TIMEOUT(LiveSessions::of(m_client)->sessions().isEmpty(), 15000);
         auto udp = [] {
             QFile f("/proc/net/snmp");
             f.open(QIODevice::ReadOnly);

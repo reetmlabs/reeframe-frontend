@@ -2,15 +2,16 @@ name: Real backend E2E
 
 # Started by hand only (Actions, Real backend E2E, Run workflow). Starts the
 # released backend image with a test camera and runs the end-to-end tests
-# that need a real backend: test_live_real_backend.py and
-# test_installed_app.py. See tests/e2e/README.md.
+# that need a real backend (test_live_real_backend.py, test_installed_app.py
+# and the real grid test of test_live_sessions.py), then tst_LiveSessionReal
+# with its 16-mid frame-rate gate. See tests/e2e/README.md.
 on:
   workflow_dispatch:
     inputs:
       tag:
         description: "Tag of ghcr.io/reetmlabs/reeframe-backend"
         required: true
-        default: "0.4.3"
+        default: "0.4.4"
 
 permissions:
   contents: read
@@ -39,7 +40,7 @@ jobs:
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
 
       - name: Build
-        run: cmake --build build --target reeframe-fe reeframe-fe-fakebackend -j$(nproc)
+        run: cmake --build build --target reeframe-fe reeframe-fe-fakebackend tst_LiveSessionReal -j$(nproc)
 
       - name: Start the backend and a test camera
         env:
@@ -52,6 +53,7 @@ jobs:
           REEFRAME_E2E_ARTIFACTS: ${{ runner.temp }}/e2e-artifacts
         run: |
           tests/e2e/run-in-container.sh build test_live_real_backend.py test_installed_app.py \
+            test_live_sessions.py::test_real_tiles_share_sessions_and_change_cameras_without_reconnecting \
             -v -rs --junitxml=/artifacts/junit.xml
 
       # A test without its backend is skipped, which must not pass here.
@@ -67,6 +69,10 @@ jobs:
           print(f"{tests} tests, {skipped} skipped")
           raise SystemExit(1 if tests == 0 or skipped else 0)
           EOF
+
+      # 16 mids of one session must keep at least 20 fps each.
+      - name: Run the live session tests and the frame-rate gate
+        run: tests/e2e/live-session-test.sh build
 
       - name: Show the backend's and the camera's logs
         if: failure()

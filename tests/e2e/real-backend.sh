@@ -3,11 +3,13 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # Starts a real backend with a test camera in containers, for the tests that
-# need one (test_live_real_backend.py, test_installed_app.py).
+# need one (test_live_real_backend.py, test_installed_app.py, the real tests
+# of test_live_sessions.py, and live-session-test.sh).
 #   tests/e2e/real-backend.sh up [backend tag]   start, print the test variables
 #   tests/e2e/real-backend.sh logs               print the containers' logs
 #   tests/e2e/real-backend.sh down               remove everything it started
-# "up" prints REEFRAME_E2E_* lines (name=value) for run-in-container.sh.
+# "up" prints REEFRAME_E2E_* lines (name=value) for run-in-container.sh and
+# live-session-test.sh.
 # REEFRAME_E2E_STACK names the containers, network and volume (default
 # reeframe-e2e), REEFRAME_E2E_BACKEND_PORT the backend's port on 127.0.0.1.
 set -euo pipefail
@@ -43,7 +45,7 @@ api() {
 json() { python3 -c "import json, sys; print(json.load(sys.stdin)$1)"; }
 
 up() {
-    local tag="${1:-0.4.3}"
+    local tag="${1:-0.4.4}"
     if [[ ! "$tag" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
         log "not an image tag: $tag"
         exit 2
@@ -76,15 +78,17 @@ up() {
     api POST /auth/setup "" \
         "{\"username\":\"admin\",\"password\":\"$password\",\"setup_token\":\"$setup_token\"}" >/dev/null
     token="$(api POST /auth/login "" "{\"username\":\"admin\",\"password\":\"$password\"}" | json '["access_token"]')"
-    api POST /cameras "$token" \
-        "{\"name\":\"$camera_name\",\"rtsp_url\":\"rtsp://$camera:8554/main\",\"sub_rtsp_url\":\"rtsp://$camera:8554/sub\"}" \
-        >/dev/null
+    local camera_id
+    camera_id="$(api POST /cameras "$token" \
+        "{\"name\":\"$camera_name\",\"rtsp_url\":\"rtsp://$camera:8554/main\",\"sub_rtsp_url\":\"rtsp://$camera:8554/sub\"}" |
+        json '["id"]')"
     log "backend $tag runs with camera $camera_name"
 
     echo "REEFRAME_E2E_NETWORK=$network"
     echo "REEFRAME_E2E_LIVE_BACKEND=https://$backend:8080"
     echo "REEFRAME_E2E_LIVE_LOGIN=admin:$password"
     echo "REEFRAME_E2E_LIVE_CAMERA=$camera_name"
+    echo "REEFRAME_E2E_LIVE_CAMERA_ID=$camera_id"
 }
 
 logs() {
