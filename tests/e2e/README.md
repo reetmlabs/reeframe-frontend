@@ -76,6 +76,21 @@ REEFRAME_E2E_LIVE_CAMERA="Front door" \
 tests/e2e/run-in-container.sh build -k "installed or real_backend"
 ```
 
+`tests/e2e/real-backend.sh` starts such a backend with a test camera
+(mediamtx publishing an ffmpeg test pattern) in containers, and prints the
+variables for the tests:
+
+```sh
+tests/e2e/real-backend.sh up 0.4.3 > backend.env
+set -a; . ./backend.env; set +a
+tests/e2e/run-in-container.sh build test_live_real_backend.py test_installed_app.py
+tests/e2e/real-backend.sh down
+```
+
+The Real backend E2E workflow does the same on GitHub. It only runs when
+started by hand (Actions, Real backend E2E, Run workflow), with the backend
+tag as input.
+
 ImageMagick is optional. With it installed and `REEFRAME_E2E_ARTIFACTS` set to
 a directory, a failing test leaves a screenshot and the app's log there. CI
 uploads them as the `e2e-failures` artifact.
