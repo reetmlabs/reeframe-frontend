@@ -19,6 +19,8 @@ TestCase {
 
     App { id: app; anchors.fill: parent }
 
+    // BackendClient::Status::Connecting.
+    readonly property int connecting: 1
     readonly property var client: SiteManager.activeSiteId.length > 0
         ? SiteManager.clientForSite(SiteManager.activeSiteId) : null
 
@@ -27,6 +29,27 @@ TestCase {
     function click(item) {
         verify(waitForPolish(testCase.Window.window))
         mouseClick(item)
+    }
+
+    // Switches the test server's certificate. Handshakes already under way
+    // still report the old one for a moment afterwards, so this waits them out.
+    function switchCertificate(tls) {
+        EmptyBackend.tls = tls
+        wait(500)
+    }
+
+    // Runs check until the client's trust is trust. One check can land on a
+    // connection from before the switch, which the server has closed, and
+    // then the state only follows with the next health poll.
+    function checkUntil(check, trust) {
+        for (let i = 0; i < 20 && testCase.client.trust !== trust; ++i) {
+            // check() sets the status to Connecting until /health answers.
+            check()
+            tryVerify(() => testCase.client.status !== connecting, 5000)
+            if (testCase.client.trust !== trust)
+                wait(200)
+        }
+        compare(testCase.client.trust, trust)
     }
 
     function initTestCase() {
@@ -68,9 +91,8 @@ TestCase {
     }
 
     function test_2_aChangedCertificateIsRefused() {
-        EmptyBackend.tls = 2
-        testCase.client.checkHealth()
-        tryCompare(testCase.client, "trust", "changed", 5000)
+        switchCertificate(2)
+        checkUntil(() => testCase.client.checkHealth(), "changed")
         const view = findChild(app, "serverTrustView")
         verify(view.visible)
         compare(findChild(view, "serverFingerprint").text, EmptyBackend.otherFingerprint)
@@ -86,9 +108,8 @@ TestCase {
         verify(view.visible)
 
         // The usual certificate is back: Try again connects.
-        EmptyBackend.tls = 1
-        click(findChild(view, "serverTrustRetry"))
-        tryCompare(testCase.client, "trust", "trusted", 5000)
+        switchCertificate(1)
+        checkUntil(() => click(findChild(view, "serverTrustRetry")), "trusted")
         verify(!view.visible)
     }
 
