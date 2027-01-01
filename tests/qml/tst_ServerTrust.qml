@@ -19,8 +19,38 @@ TestCase {
 
     App { id: app; anchors.fill: parent }
 
+    // BackendClient::Status::Connecting.
+    readonly property int connecting: 1
     readonly property var client: SiteManager.activeSiteId.length > 0
         ? SiteManager.clientForSite(SiteManager.activeSiteId) : null
+
+    // Clicks item once the window's layouts have placed it: a view that just
+    // became visible may still be at its old position until its polish runs.
+    function click(item) {
+        verify(waitForPolish(testCase.Window.window))
+        mouseClick(item)
+    }
+
+    // Switches the test server's certificate. Handshakes already under way
+    // still report the old one for a moment afterwards, so this waits them out.
+    function switchCertificate(tls) {
+        EmptyBackend.tls = tls
+        wait(500)
+    }
+
+    // Runs check until the client's trust is trust. One check can land on a
+    // connection from before the switch, which the server has closed, and
+    // then the state only follows with the next health poll.
+    function checkUntil(check, trust) {
+        for (let i = 0; i < 20 && testCase.client.trust !== trust; ++i) {
+            // check() sets the status to Connecting until /health answers.
+            check()
+            tryVerify(() => testCase.client.status !== connecting, 5000)
+            if (testCase.client.trust !== trust)
+                wait(200)
+        }
+        compare(testCase.client.trust, trust)
+    }
 
     function initTestCase() {
         compare(SiteManager.count, 0, "first run needs a computer without sites")
@@ -42,7 +72,7 @@ TestCase {
         verify(FirstRun.active)
         // No scheme: https is meant.
         FirstRun.serverUrl = EmptyBackend.url.replace("https://", "")
-        mouseClick(findChild(app, "firstRunContinue"))
+        click(findChild(app, "firstRunContinue"))
         tryCompare(FirstRun, "testTone", "warning", 5000)
         compare(FirstRun.step, 0)
         compare(FirstRun.fingerprint, EmptyBackend.fingerprint)
@@ -50,7 +80,7 @@ TestCase {
         verify(block.visible)
         compare(findChild(block, "serverFingerprint").text, EmptyBackend.fingerprint)
 
-        mouseClick(findChild(block, "trustServer"))
+        click(findChild(block, "trustServer"))
         // Continue goes on by itself once the server is trusted.
         tryCompare(FirstRun, "step", 1, 5000)
         tryCompare(testCase.client, "trust", "trusted", 5000)
@@ -61,9 +91,8 @@ TestCase {
     }
 
     function test_2_aChangedCertificateIsRefused() {
-        EmptyBackend.tls = 2
-        testCase.client.checkHealth()
-        tryCompare(testCase.client, "trust", "changed", 5000)
+        switchCertificate(2)
+        checkUntil(() => testCase.client.checkHealth(), "changed")
         const view = findChild(app, "serverTrustView")
         verify(view.visible)
         compare(findChild(view, "serverFingerprint").text, EmptyBackend.otherFingerprint)
@@ -72,16 +101,15 @@ TestCase {
         compare(testCase.client.pinnedFingerprint, EmptyBackend.fingerprint)
 
         // Sites stays reachable, to remove the server.
-        mouseClick(findChild(view, "serverTrustSites"))
+        click(findChild(view, "serverTrustSites"))
         compare(Shell.currentArea, "sites")
         verify(!view.visible)
         Shell.currentArea = "live"
         verify(view.visible)
 
         // The usual certificate is back: Try again connects.
-        EmptyBackend.tls = 1
-        mouseClick(findChild(view, "serverTrustRetry"))
-        tryCompare(testCase.client, "trust", "trusted", 5000)
+        switchCertificate(1)
+        checkUntil(() => click(findChild(view, "serverTrustRetry")), "trusted")
         verify(!view.visible)
     }
 
@@ -94,7 +122,7 @@ TestCase {
         const view = findChild(app, "serverTrustView")
         verify(view.visible)
         verify(!findChild(app, "loginView").visible)
-        mouseClick(findChild(view, "trustServer"))
+        click(findChild(view, "trustServer"))
         tryCompare(testCase.client, "trust", "trusted", 5000)
         verify(!view.visible)
         // Then the usual sign-in.
