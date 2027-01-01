@@ -79,6 +79,8 @@ ComboBox {
     popup: Popup {
         y: root.height + 2
         width: Math.max(root.width, 200 * Theme.scale)
+        // Keeps the list inside the window, also for a box at its right edge.
+        margins: Theme.spaceXs
         implicitHeight: Math.min(contentItem.implicitHeight + 2, 360 * Theme.scale)
         padding: 1
         contentItem: ListView {

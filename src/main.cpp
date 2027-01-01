@@ -124,7 +124,9 @@ int main(int argc, char* argv[]) {
                          tileLayoutModel->setActiveSiteId(siteManager->activeSiteId());
                      });
     // The Linux installer writes this file to give a fresh install its first site.
-    siteManager->importDefaultSites(QStringLiteral("/etc/reeframe/frontend-defaults.json"));
+    // REEFRAME_FRONTEND_DEFAULTS names another file, for the end-to-end tests.
+    siteManager->importDefaultSites(qEnvironmentVariable(
+        "REEFRAME_FRONTEND_DEFAULTS", QStringLiteral("/etc/reeframe/frontend-defaults.json")));
     tileLayoutModel->setActiveSiteId(siteManager->activeSiteId());
 
     QObject::connect(pipelineModel, &PipelineModel::triggered, runModel,

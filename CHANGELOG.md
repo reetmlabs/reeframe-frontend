@@ -11,11 +11,17 @@
   message on the session, without reconnecting. A session ends 5 seconds
   after its last tile; when one drops, its tiles start over together on a
   new one. RTSP fallback and the Live video setting work per tile as before.
+  Needs backend 0.4.4 or later, which sends 16 cameras on one session at
+  full frame rate.
 
 ### Fixed
 
 - The backend session of a WebRTC offer whose tiles went before the answer
   came is now ended.
+- A choice list next to the window's right edge, such as a site's Live
+  video choice in Sites, stays inside the window (#73).
+- In a low window the area icons on the left scroll above Settings instead
+  of running over it and the status bar (#74).
 
 ## v0.4.1
 
