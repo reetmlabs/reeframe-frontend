@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Fixed
+
+- A choice list next to the window's right edge, such as a site's Live
+  video choice in Sites, stays inside the window (#73).
+- In a low window the area icons on the left scroll above Settings instead
+  of running over it and the status bar (#74).
+
 ## v0.4.1
 
 Released 2027-01-01. Live video over WebRTC, the full German translation
