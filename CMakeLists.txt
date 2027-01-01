@@ -328,7 +328,11 @@ qt_add_qml_module(reeframe-fe-core
         src/video/LiveCtl.h
         src/video/LiveCtl.cpp
         src/video/LiveSession.h
+        src/video/LiveLink.h
+        src/video/LiveLink.cpp
         src/video/LiveSession.cpp
+        src/video/LiveSessions.h
+        src/video/LiveSessions.cpp
         src/video/VideoSinkRegistry.h
         src/video/VideoSinkRegistry.cpp
         src/video/AuthenticatedRecordingDevice.h
@@ -777,6 +781,7 @@ reeframe_add_unit_test(tst_PinnedTlsTunnel
     tests/cpp/FakeBackendServer.cpp tests/cpp/FakeBackendStore.cpp)
 reeframe_add_unit_test(tst_LiveTransport)
 reeframe_add_unit_test(tst_LiveSessionReal)
+reeframe_add_unit_test(tst_LiveSessions)
 reeframe_add_unit_test(tst_WebRtcFallback
     tests/cpp/FakeBackendServer.cpp tests/cpp/FakeBackendStore.cpp)
 reeframe_add_unit_test(tst_MatrixWindows)

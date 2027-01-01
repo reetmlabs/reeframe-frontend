@@ -4,49 +4,61 @@
 #include "LiveSession.h"
 #include "BackendClient.h"
 #include "LiveCtl.h"
+#include "LiveLink.h"
 #include "LiveViewLogging.h"
-#include <QMap>
 #include <QRegularExpression>
-#include <QJsonDocument>
-#include <QJsonObject>
-#include <QRestReply>
 #include <QUrl>
-#include <map>
-#include <mutex>
-#include <rtc/rtc.hpp>
 
-// Lets libdatachannel's threads reach the session only while it listens:
-// stop() and the destructor clear it under the lock, and a call posted
-// while it was set is dropped with the session if that goes first.
-struct LiveSession::Guard {
-    std::mutex mutex;
-    LiveSession* session = nullptr;
-
-    // Runs f(session) on the session's thread.
-    template <typename F> void post(F f) {
-        std::lock_guard lock(mutex);
-        if (session)
-            QMetaObject::invokeMethod(
-                session, [f = std::move(f), s = session] { f(s); }, Qt::QueuedConnection);
-    }
-    void clear() {
-        std::lock_guard lock(mutex);
-        session = nullptr;
-    }
-};
-
-LiveSession::LiveSession(QObject* parent) : QObject(parent) {
+LiveSession::LiveSession(BackendClient* client, std::unique_ptr<LiveLink> link, int mids, QObject* parent)
+    : QObject(parent), m_client(client), m_link(std::move(link)) {
+    m_slots.resize(qBound(1, mids, kMaxMids));
+    m_clock.start();
     // The backend ends a session whose client goes quiet.
     m_ping.setInterval(1000);
     connect(&m_ping, &QTimer::timeout, this, [this] { send(LiveCtl::ping(++m_lastId)); });
+    m_idle.setSingleShot(true);
+    connect(&m_idle, &QTimer::timeout, this, [this] {
+        if (m_used == 0)
+            close();
+    });
+    m_pace.setSingleShot(true);
+    connect(&m_pace, &QTimer::timeout, this, &LiveSession::flushQueue);
+
+    connect(m_link.get(), &LiveLink::connected, this, [this] {
+        m_connected = true;
+        for (const Slot& slot : std::as_const(m_slots))
+            if (slot.lease)
+                emit slot.lease->connected();
+    });
+    connect(m_link.get(), &LiveLink::ctlOpened, this, &LiveSession::ctlOpened);
+    connect(m_link.get(), &LiveLink::ctlMessage, this, &LiveSession::ctlMessage);
+    connect(m_link.get(), &LiveLink::failed, this, &LiveSession::linkFailed);
+
+    // The offer goes on the next turn, so a failure to make it reaches the
+    // tiles that lease mids meanwhile.
+    QStringList names;
+    for (int i = 0; i < m_slots.size(); ++i)
+        names.append(midOf(i));
+    QMetaObject::invokeMethod(
+        this,
+        [this, names] {
+            if (m_ended)
+                return;
+            m_link->open(m_client, names);
+            // Tiles that started meanwhile get their video lines now.
+            for (int i = 0; i < m_slots.size(); ++i)
+                if (m_slots[i].packets && !m_slots[i].gated && !m_ended)
+                    m_link->setOutlet(midOf(i), m_slots[i].packets);
+        },
+        Qt::QueuedConnection);
+}
+
+LiveSession::~LiveSession() {
+    close();
 }
 
 BackendClient* LiveSession::client() const {
     return m_client;
-}
-
-LiveSession::~LiveSession() {
-    stop();
 }
 
 LiveSession::Stream LiveSession::streamFor(const QString& restreamUrl) {
@@ -62,51 +74,6 @@ LiveSession::Stream LiveSession::streamFor(const QString& restreamUrl) {
     }
     return stream;
 }
-
-namespace {
-
-// Hands each RTP packet to the depacketizer of its payload type, and drops
-// packets of other types. An answer may list H.264 and H.265 both and send
-// either, so the codec is only known from the packets. RTCP passes on.
-class CodecSwitch final : public rtc::MediaHandler {
-  public:
-    explicit CodecSwitch(const QMap<int, LivePackets::Codec>& codecs) {
-        for (auto it = codecs.begin(); it != codecs.end(); ++it) {
-            if (it.value() == LivePackets::Codec::H265)
-                m_depacketizers[it.key()] = std::make_shared<rtc::H265RtpDepacketizer>(
-                    rtc::NalUnit::Separator::LongStartSequence);
-            else
-                m_depacketizers[it.key()] = std::make_shared<rtc::H264RtpDepacketizer>(
-                    rtc::NalUnit::Separator::LongStartSequence);
-        }
-    }
-    void incoming(rtc::message_vector& messages, const rtc::message_callback& send) override {
-        rtc::message_vector out;
-        for (rtc::message_ptr& m : messages) {
-            if (!m)
-                continue;
-            if (m->type == rtc::Message::Control) {
-                out.push_back(std::move(m));
-                continue;
-            }
-            if (m->size() < 2)
-                continue;
-            const auto it = m_depacketizers.find(std::to_integer<int>(m->at(1)) & 0x7f);
-            if (it == m_depacketizers.end())
-                continue;
-            rtc::message_vector one{std::move(m)};
-            it->second->incomingChain(one, send);
-            for (rtc::message_ptr& frame : one)
-                out.push_back(std::move(frame));
-        }
-        messages.swap(out);
-    }
-
-  private:
-    std::map<int, std::shared_ptr<rtc::MediaHandler>> m_depacketizers;
-};
-
-} // namespace
 
 QMap<int, LivePackets::Codec> LiveSession::answerCodecs(const QString& sdp) {
     QMap<int, LivePackets::Codec> codecs;
@@ -132,213 +99,215 @@ QMap<int, LivePackets::Codec> LiveSession::answerCodecs(const QString& sdp) {
     return codecs;
 }
 
-void LiveSession::start(BackendClient* client, const Stream& stream,
-                        std::shared_ptr<LivePackets> packets) {
-    stop();
-    m_client = client;
-    m_stream = stream;
-    m_packets = std::move(packets);
-    m_guard = std::make_shared<Guard>();
-    m_guard->session = this;
-    if (!client) {
-        fail(QStringLiteral("webrtc: the stream's site isn't known"));
-        return;
+std::unique_ptr<LiveLease> LiveSession::lease() {
+    if (m_ended)
+        return nullptr;
+    for (int i = 0; i < m_slots.size(); ++i) {
+        if (m_slots[i].lease)
+            continue;
+        std::unique_ptr<LiveLease> lease(new LiveLease(this, i));
+        m_slots[i].lease = lease.get();
+        ++m_used;
+        m_idle.stop();
+        return lease;
     }
+    return nullptr;
+}
 
-    try {
-        rtc::Configuration config;
-        // The offer is made below, once everything is in it: a DataChannel
-        // would otherwise start one on its own, before the callbacks are set.
-        config.disableAutoNegotiation = true;
-        m_peer = std::make_shared<rtc::PeerConnection>(config);
+void LiveSession::start(LiveLease* lease, const Stream& stream, std::shared_ptr<LivePackets> packets) {
+    Slot& slot = m_slots[lease->m_index];
+    if (slot.packets && slot.packets != packets)
+        slot.packets->close(QStringLiteral("webrtc: replaced"));
+    slot.stream = stream;
+    slot.packets = std::move(packets);
+    slot.startId = 0;
+    // The camera that played here before may still send a frame or two.
+    slot.gated = slot.used;
+    m_link->setOutlet(midOf(lease->m_index), slot.gated ? nullptr : slot.packets);
+    if (m_open)
+        sendStart(lease->m_index);
+}
 
-        rtc::Description::Video video(kMid, rtc::Description::Direction::RecvOnly);
-        video.addH264Codec(96);
-        video.addH265Codec(97);
-        // One video track: libdatachannel hands it every RTP packet, so the
-        // answer needn't name its SSRC.
-        m_video = m_peer->addTrack(video);
+void LiveSession::sendStart(int index) {
+    Slot& slot = m_slots[index];
+    slot.startId = ++m_lastId;
+    slot.used = true;
+    // live.start replaces what the mid showed, so a stop still to go is dropped.
+    m_pendingStops.remove(index);
+    qCDebug(lcLiveView) << "live session start" << slot.stream.camera << slot.stream.quality << "on mid"
+                        << midOf(index);
+    send(LiveCtl::liveStart(slot.startId, slot.stream.camera, midOf(index), slot.stream.quality));
+}
 
-        std::weak_ptr<Guard> guard = m_guard;
-        // Opened by the client, in band, ordered and reliable, as the
-        // backend wants; it must exist before the offer is made.
-        m_ctl = m_peer->createDataChannel(LiveCtl::kLabel);
-        m_ctl->onOpen([guard] {
-            if (auto g = guard.lock())
-                g->post([](LiveSession* s) { s->ctlOpened(); });
-        });
-        m_ctl->onMessage([guard](rtc::message_variant data) {
-            auto g = guard.lock();
-            if (!g || !std::holds_alternative<std::string>(data))
-                return;
-            const QByteArray text = QByteArray::fromStdString(std::get<std::string>(data));
-            g->post([text](LiveSession* s) { s->ctlMessage(text); });
-        });
+void LiveSession::setQuality(LiveLease* lease, const QString& quality) {
+    Slot& slot = m_slots[lease->m_index];
+    slot.stream.quality = quality;
+    if (slot.startId)
+        send(LiveCtl::qualitySet(++m_lastId, midOf(lease->m_index), quality));
+}
 
-        std::weak_ptr<rtc::PeerConnection> weakPeer = m_peer;
-        m_peer->onStateChange([guard](rtc::PeerConnection::State state) {
-            auto g = guard.lock();
-            if (!g)
-                return;
-            if (state == rtc::PeerConnection::State::Connected)
-                g->post([](LiveSession* s) { emit s->connected(); });
-            else if (state == rtc::PeerConnection::State::Failed ||
-                     state == rtc::PeerConnection::State::Disconnected ||
-                     state == rtc::PeerConnection::State::Closed)
-                g->post([](LiveSession* s) { s->fail(QStringLiteral("webrtc: the connection ended")); });
-        });
-        // The whole offer goes at once, with every local candidate in it:
-        // the backend takes no candidates later.
-        m_peer->onGatheringStateChange([guard, weakPeer](rtc::PeerConnection::GatheringState state) {
-            auto g = guard.lock();
-            auto peer = weakPeer.lock();
-            if (!g || !peer || state != rtc::PeerConnection::GatheringState::Complete)
-                return;
-            const auto description = peer->localDescription();
-            if (!description)
-                return;
-            const QString sdp = QString::fromStdString(std::string(*description));
-            g->post([sdp](LiveSession* s) { s->sendOffer(sdp); });
-        });
-        m_peer->setLocalDescription(rtc::Description::Type::Offer);
-    } catch (const std::exception& e) {
-        fail(QStringLiteral("webrtc: %1").arg(QString::fromUtf8(e.what())));
+void LiveSession::release(LiveLease* lease) {
+    Slot& slot = m_slots[lease->m_index];
+    if (slot.lease != lease)
+        return;
+    // Sent on the next turn, unless a tile starts a camera on the mid first.
+    if (slot.startId && !m_ended)
+        m_pendingStops.insert(lease->m_index);
+    m_link->setOutlet(midOf(lease->m_index), nullptr);
+    if (slot.packets)
+        slot.packets->close(QStringLiteral("webrtc: stopped"));
+    const bool used = slot.used;
+    slot = Slot{};
+    slot.used = used;
+    --m_used;
+    if (!m_flushPosted && !m_ended) {
+        m_flushPosted = true;
+        QMetaObject::invokeMethod(this, &LiveSession::flushStops, Qt::QueuedConnection);
     }
 }
 
-void LiveSession::sendOffer(const QString& sdp) {
-    if (!m_client || !m_peer)
+void LiveSession::flushStops() {
+    m_flushPosted = false;
+    if (m_ended)
         return;
-    qCDebug(lcLiveView) << "live session offer for" << m_stream.camera << m_stream.quality;
-    // A reply to the offer of a session stopped since is dropped, and the
-    // session the server made for it is ended.
-    std::weak_ptr<Guard> guard = m_guard;
-    QPointer<BackendClient> client = m_client;
-    m_client->sendRaw("POST", QString::fromLatin1(kPath), sdp.toUtf8(), "application/sdp", this,
-                      [this, guard, client](QRestReply& reply) {
-                          const auto g = guard.lock();
-                          if (!g || g != m_guard || !m_peer) {
-                              const QByteArray stale = reply.networkReply()->rawHeader("Location");
-                              if (reply.httpStatus() == 201 && !stale.isEmpty() && client)
-                                  client->sendRaw("DELETE", QString::fromUtf8(stale), {}, {}, client,
-                                                  [](QRestReply&) {});
-                              return;
-                          }
-                          const int status = reply.httpStatus();
-                          if (status != 201 && status != 200) {
-                              QString message = status ? QStringLiteral("webrtc: the server answered %1").arg(status)
-                                                       : QStringLiteral("webrtc: %1").arg(reply.errorString());
-                              // Such as too_many_sessions, when the site plays all it may.
-                              const auto body = reply.readJson();
-                              const QString code = body ? body->object().value("code").toString() : QString();
-                              if (!code.isEmpty())
-                                  message += QStringLiteral(" (%1)").arg(code);
-                              fail(message, status == 404 || status == 405 || status == 501);
-                              return;
-                          }
-                          const QByteArray location =
-                              reply.networkReply()->rawHeader("Location");
-                          takeAnswer(QString::fromUtf8(reply.readBody()),
-                                     QString::fromUtf8(location));
-                      });
-}
-
-void LiveSession::takeAnswer(const QString& sdp, const QString& location) {
-    qCDebug(lcLiveView).noquote() << "live session" << location << "answer:\n" << sdp;
-    m_location = location;
-    const QMap<int, LivePackets::Codec> codecs = answerCodecs(sdp);
-    if (codecs.isEmpty()) {
-        fail(QStringLiteral("webrtc: the answer has no H.264 or H.265 video"));
-        return;
+    for (int index : std::as_const(m_pendingStops)) {
+        qCDebug(lcLiveView) << "live session stop on mid" << midOf(index);
+        send(LiveCtl::liveStop(++m_lastId, midOf(index)));
     }
-    try {
-        // Receiver reports. The last handler of a chain sees incoming
-        // packets first.
-        auto chain = std::make_shared<CodecSwitch>(codecs);
-        chain->addToChain(std::make_shared<rtc::RtcpReceivingSession>());
-        m_video->setMediaHandler(chain);
-        std::weak_ptr<LivePackets> packets = m_packets;
-        m_video->onFrame([packets, codecs](rtc::binary data, rtc::FrameInfo info) {
-            if (auto p = packets.lock())
-                p->push(QByteArray(reinterpret_cast<const char*>(data.data()), qsizetype(data.size())),
-                        codecs.value(info.payloadType, LivePackets::Codec::None));
-        });
-        m_peer->setRemoteDescription(rtc::Description(sdp.toStdString(), rtc::Description::Type::Answer));
-    } catch (const std::exception& e) {
-        fail(QStringLiteral("webrtc: %1").arg(QString::fromUtf8(e.what())));
-    }
+    m_pendingStops.clear();
+    if (m_used == 0)
+        m_idle.start(m_connected || m_open ? m_idleTimeoutMs : 0);
 }
 
 void LiveSession::ctlOpened() {
-    m_startId = ++m_lastId;
-    send(LiveCtl::liveStart(m_startId, m_stream.camera, QString::fromLatin1(kMid), m_stream.quality));
+    m_open = true;
     m_ping.start();
+    for (int i = 0; i < m_slots.size(); ++i)
+        if (m_slots[i].lease && m_slots[i].packets && !m_slots[i].startId)
+            sendStart(i);
 }
 
 void LiveSession::ctlMessage(const QByteArray& data) {
     const LiveCtl::Reply reply = LiveCtl::read(data);
     if (reply.type == QLatin1String("quality.state")) {
-        qCDebug(lcLiveView).noquote() << "live session plays" << reply.actual << "for" << m_stream.quality
-                                      << reply.reason;
-        emit playing(reply.actual);
+        bool ok = false;
+        const int index = reply.mid.toInt(&ok);
+        if (!ok || index < 0 || index >= m_slots.size())
+            return;
+        Slot& slot = m_slots[index];
+        // A camera stopped while the backend was still starting it plays anyway.
+        if (!slot.lease || !slot.startId) {
+            send(LiveCtl::liveStop(++m_lastId, reply.mid));
+            return;
+        }
+        if (slot.gated && reply.id.toInt() == slot.startId) {
+            slot.gated = false;
+            m_link->setOutlet(reply.mid, slot.packets);
+        }
+        qCDebug(lcLiveView).noquote() << "live session plays" << reply.actual << "for" << slot.stream.quality
+                                      << reply.reason << "on mid" << reply.mid << "for request"
+                                      << reply.id.toString() << "of" << slot.startId;
+        emit slot.lease->playing(reply.actual);
         return;
     }
     if (reply.type != QLatin1String("error") && reply.type != QLatin1String("unsupported"))
         return;
     qCDebug(lcLiveView) << "live session ctl" << reply.type << reply.code << reply.message;
-    // Only the camera's start matters: a refused quality change keeps what plays.
-    if (reply.id.toInt() == m_startId)
-        fail(QStringLiteral("webrtc: %1").arg(reply.message.isEmpty() ? reply.code : reply.message));
-}
-
-void LiveSession::send(const QByteArray& message) {
-    try {
-        if (m_ctl && m_ctl->isOpen())
-            m_ctl->send(message.toStdString());
-    } catch (const std::exception& e) {
-        qCDebug(lcLiveView) << "live session ctl send failed:" << e.what();
+    // Only a camera's start matters: a refused quality change keeps what plays.
+    const int id = reply.id.toInt();
+    for (const Slot& slot : std::as_const(m_slots)) {
+        if (id && slot.lease && slot.startId == id) {
+            emit slot.lease->failed(
+                QStringLiteral("webrtc: %1").arg(reply.message.isEmpty() ? reply.code : reply.message), false,
+                false);
+            return;
+        }
     }
 }
 
-void LiveSession::setQuality(const QString& quality) {
-    if (!running() || quality == m_stream.quality)
+void LiveSession::linkFailed(const QString& message, bool notOffered) {
+    if (m_ended)
+        return;
+    const bool dropped = m_open;
+    qCDebug(lcLiveView) << "live session failed:" << message << "with" << m_used << "tiles";
+    QList<QPointer<LiveLease>> leases;
+    for (const Slot& slot : std::as_const(m_slots))
+        if (slot.lease)
+            leases.append(slot.lease);
+    // Ended first, so a tile that starts over gets a new session.
+    end();
+    for (const QPointer<LiveLease>& lease : std::as_const(leases))
+        if (lease)
+            emit lease->failed(message, notOffered, dropped);
+}
+
+void LiveSession::close() {
+    end();
+}
+
+void LiveSession::end() {
+    if (m_ended)
+        return;
+    m_ended = true;
+    m_ping.stop();
+    m_idle.stop();
+    m_pace.stop();
+    m_queue.clear();
+    m_pendingStops.clear();
+    m_link->close();
+    for (Slot& slot : m_slots) {
+        if (slot.lease)
+            slot.lease->m_session = nullptr;
+        if (slot.packets)
+            slot.packets->close(QStringLiteral("webrtc: the session ended"));
+        slot = Slot{};
+    }
+    m_used = 0;
+    emit ended();
+}
+
+// The backend takes at most 32 ctl messages a second, pings included.
+void LiveSession::send(const QByteArray& message) {
+    m_queue.enqueue(message);
+    flushQueue();
+}
+
+void LiveSession::flushQueue() {
+    const qint64 now = m_clock.elapsed();
+    while (!m_sent.isEmpty() && now - m_sent.head() >= 1000)
+        m_sent.dequeue();
+    while (!m_queue.isEmpty() && m_sent.size() < kMaxMessagesPerSecond) {
+        m_link->send(m_queue.dequeue());
+        m_sent.enqueue(now);
+    }
+    if (!m_queue.isEmpty() && !m_pace.isActive())
+        m_pace.start(int(1000 - (now - m_sent.head())) + 1);
+}
+
+LiveLease::LiveLease(LiveSession* session, int index)
+    : m_session(session), m_client(session->client()), m_index(index), m_mid(QString::number(index)) {}
+
+LiveLease::~LiveLease() {
+    if (m_session)
+        m_session->release(this);
+}
+
+BackendClient* LiveLease::client() const {
+    return m_client;
+}
+
+void LiveLease::start(const LiveSession::Stream& stream, std::shared_ptr<LivePackets> packets) {
+    m_stream = stream;
+    if (m_session)
+        m_session->start(this, stream, std::move(packets));
+    else if (packets)
+        packets->close(QStringLiteral("webrtc: the session ended"));
+}
+
+void LiveLease::setQuality(const QString& quality) {
+    if (quality == m_stream.quality)
         return;
     m_stream.quality = quality;
-    send(LiveCtl::qualitySet(++m_lastId, QString::fromLatin1(kMid), quality));
-}
-
-void LiveSession::fail(const QString& message, bool notOffered) {
-    const bool wasRunning = m_guard != nullptr;
-    stop();
-    if (wasRunning) {
-        qCDebug(lcLiveView) << "live session failed:" << m_stream.camera << "-" << message;
-        emit failed(message, notOffered);
-    }
-}
-
-void LiveSession::stop() {
-    if (m_guard) {
-        m_guard->clear();
-        m_guard.reset();
-    }
-    // The server keeps the session until told, or until it times out.
-    if (!m_location.isEmpty() && m_client)
-        m_client->sendRaw("DELETE", m_location, {}, {}, m_client, [](QRestReply&) {});
-    m_location.clear();
-    m_ping.stop();
-    m_startId = 0;
-    if (m_ctl) {
-        m_ctl->resetCallbacks();
-        m_ctl.reset();
-    }
-    if (m_peer) {
-        auto peer = std::move(m_peer);
-        peer->resetCallbacks();
-        peer->close();
-    }
-    m_video.reset();
-    if (m_packets) {
-        m_packets->close(QStringLiteral("webrtc: stopped"));
-        m_packets.reset();
-    }
+    if (m_session)
+        m_session->setQuality(this, quality);
 }

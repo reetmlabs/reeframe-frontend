@@ -81,11 +81,16 @@ tests/e2e/run-in-container.sh build -k "installed or real_backend"
 variables for the tests:
 
 ```sh
-tests/e2e/real-backend.sh up 0.4.3 > backend.env
+tests/e2e/real-backend.sh up 0.4.4 > backend.env
 set -a; . ./backend.env; set +a
-tests/e2e/run-in-container.sh build test_live_real_backend.py test_installed_app.py
+tests/e2e/run-in-container.sh build test_live_real_backend.py test_installed_app.py test_live_sessions.py
+tests/e2e/live-session-test.sh build
 tests/e2e/real-backend.sh down
 ```
+
+`live-session-test.sh` runs `tst_LiveSessionReal` against that backend and
+fails unless its frame-rate gate passed: 16 cameras on one WebRTC session at
+20 fps or more each.
 
 The Real backend E2E workflow does the same on GitHub. It only runs when
 started by hand (Actions, Real backend E2E, Run workflow), with the backend

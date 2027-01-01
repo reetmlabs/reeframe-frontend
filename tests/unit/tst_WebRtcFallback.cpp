@@ -9,10 +9,17 @@
 #include "RestreamAuth.h"
 #include "SiteManager.h"
 #include "LiveSession.h"
+#include "LiveSessions.h"
 
 #include <QSignalSpy>
 #include <QStandardPaths>
 #include <QtTest>
+
+// A lease's failures, as a tile sees them.
+struct LiveSignals {
+    explicit LiveSignals(LiveLease* lease) : failed(lease, &LiveLease::failed) {}
+    QSignalSpy failed;
+};
 
 // A tile's live video: WebRTC through the site's live sessions API first,
 // the restream when that doesn't work, as the site's "Live video" setting
@@ -90,32 +97,81 @@ class tst_WebRtcFallback : public QObject {
         sink.close();
     }
 
-    // A session stopped before its answer came ends the one the server made,
-    // and the answer doesn't reach the session started after it.
-    void anAnswerForAStoppedSessionIsDroppedAndItsSessionEnded() {
+    // Tiles of one site share its session: nine take nine of its mids, and
+    // twenty need a second session for the last four.
+    void tilesShareTheSitesSessions_data() {
+        QTest::addColumn<int>("tiles");
+        QTest::addColumn<int>("sessions");
+        QTest::newRow("9") << 9 << 1;
+        QTest::newRow("20") << 20 << 2;
+    }
+    void tilesShareTheSitesSessions() {
+        QFETCH(int, tiles);
+        QFETCH(int, sessions);
         m_server->setWebRtc("silent");
-        LiveSession session;
-        QSignalSpy failed(&session, &LiveSession::failed);
-        const auto start = [&] {
-            session.start(m_client, LiveSession::streamFor(m_url), std::make_shared<LivePackets>());
-        };
-        // The first offer reaches the server, which answers only after this.
+        std::vector<std::unique_ptr<LiveVideoSink>> sinks;
+        for (int i = 0; i < tiles; ++i) {
+            const QString url = QString("rtsp://127.0.0.1:1/cam-%1/sub").arg(i);
+            RestreamAuth::bind(url, m_client);
+            sinks.push_back(std::make_unique<LiveVideoSink>());
+            sinks.back()->open(url);
+        }
+        QTRY_COMPARE(m_server->requestCountFor(m_sessions), sessions);
+        QCOMPARE(LiveSessions::of(m_client)->sessions().size(), sessions);
+        QTest::qWait(300);
+        QCOMPARE(m_server->requestCountFor(m_sessions), sessions);
+        // The silent sessions never bring video: each tile falls back on its
+        // own, and the sessions, left without tiles, end.
+        QTRY_COMPARE_WITH_TIMEOUT(sinks.back()->transport(), QStringLiteral("rtsp"),
+                                  LiveTransport::kConnectTimeoutMs + 2000);
+        for (const auto& sink : sinks)
+            QCOMPARE(sink->transport(), QStringLiteral("rtsp"));
+        QTRY_VERIFY(LiveSessions::of(m_client)->sessions().isEmpty());
+        for (int i = 1; i <= sessions; ++i)
+            QTRY_COMPARE(m_server->requestCountFor(QString("/live/sessions/%1").arg(i)), 1);
+    }
+
+    // Another camera on a tile goes to the mid it holds, with no new offer.
+    void anotherCameraOnATileKeepsTheSession() {
+        m_server->setWebRtc("silent");
+        const QString other = QStringLiteral("rtsp://127.0.0.1:1/cam-back/sub");
+        RestreamAuth::bind(other, m_client);
+        LiveVideoSink sink;
+        sink.open(m_url);
+        QTRY_COMPARE(m_server->requestCountFor(m_sessions), 1);
+        sink.open(other);
+        QTest::qWait(300);
+        QCOMPARE(m_server->requestCountFor(m_sessions), 1);
+        QCOMPARE(sink.transport(), QStringLiteral("webrtc"));
+        sink.close();
+    }
+
+    // A session whose tiles went before its answer came ends the one the
+    // server made, and the answer doesn't reach the session opened after it.
+    void anAnswerForAClosedSessionIsDroppedAndItsSessionEnded() {
+        m_server->setWebRtc("silent");
+        std::unique_ptr<LiveLease> lease = LiveSessions::lease(m_client);
+        std::unique_ptr<LiveSignals> spy;
+        // The first offer reaches the server, which answers only after the
+        // tile let go and another tile took a new session.
         bool restarted = false;
-        connect(m_server, &FakeBackendServer::requestReceived, &session,
+        connect(m_server, &FakeBackendServer::requestReceived, this,
                 [&](const QString& method, const QString& path) {
                     if (method == "POST" && path == m_sessions && !restarted) {
                         restarted = true;
-                        session.stop();
-                        start();
+                        lease.reset();
+                        QTimer::singleShot(50, this, [&] {
+                            lease = LiveSessions::lease(m_client);
+                            spy = std::make_unique<LiveSignals>(lease.get());
+                        });
                     }
                 });
-        start();
         QTRY_COMPARE(m_server->requestCountFor(m_sessions), 2);
         QTRY_COMPARE(m_server->requestCountFor("/live/sessions/1"), 1);
         QTest::qWait(300);
-        QVERIFY2(failed.isEmpty(), failed.isEmpty() ? "" : qPrintable(failed.first().first().toString()));
+        QVERIFY2(spy->failed.isEmpty(), spy->failed.isEmpty() ? "" : qPrintable(spy->failed.first().first().toString()));
         QCOMPARE(m_server->requestCountFor("/live/sessions/2"), 0);
-        session.stop();
+        lease.reset();
         QTRY_COMPARE(m_server->requestCountFor("/live/sessions/2"), 1);
     }
 
@@ -154,25 +210,25 @@ class tst_WebRtcFallback : public QObject {
     void theOfferGoesToTheSiteWithItsToken() {
         m_server->setWebRtc("silent");
         auto packets = std::make_shared<LivePackets>();
-        LiveSession session;
-        QSignalSpy failed(&session, &LiveSession::failed);
-        session.start(m_client, LiveSession::streamFor(m_url), packets);
+        auto lease = LiveSessions::lease(m_client);
+        LiveSignals spy(lease.get());
+        lease->start(LiveSession::streamFor(m_url), packets);
         QTRY_COMPARE(m_server->requestCountFor(m_sessions), 1);
-        QVERIFY(session.running());
-        session.stop();
+        QVERIFY(lease->isAlive());
+        lease.reset();
         QVERIFY(packets->isClosed());
         QTRY_COMPARE(m_server->requestCountFor("/live/sessions/1"), 1);
-        QCOMPARE(failed.count(), 0);
+        QCOMPARE(spy.failed.count(), 0);
     }
 
     void aSignedOutClientIsRefused() {
         BackendClient stranger("x", QUrl(m_server->url()));
-        LiveSession session;
-        QSignalSpy failed(&session, &LiveSession::failed);
-        session.start(&stranger, LiveSession::streamFor(m_url), std::make_shared<LivePackets>());
-        QTRY_COMPARE(failed.count(), 1);
-        QVERIFY(failed.first().at(0).toString().contains("401"));
-        QCOMPARE(failed.first().at(1).toBool(), false);
+        auto lease = LiveSessions::lease(&stranger);
+        LiveSignals spy(lease.get());
+        lease->start(LiveSession::streamFor(m_url), std::make_shared<LivePackets>());
+        QTRY_COMPARE(spy.failed.count(), 1);
+        QVERIFY(spy.failed.first().at(0).toString().contains("401"));
+        QCOMPARE(spy.failed.first().at(1).toBool(), false);
     }
 
     void theSettingIsKeptPerSiteAndReachesItsClients() {

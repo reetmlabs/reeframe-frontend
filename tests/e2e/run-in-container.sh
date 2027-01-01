@@ -46,11 +46,12 @@ if [ -n "${REEFRAME_E2E_ARTIFACTS:-}" ]; then
 fi
 
 # REEFRAME_E2E_NETWORK joins a container network, e.g. one with a real
-# backend; REEFRAME_E2E_LIVE_* name it for test_live_real_backend.py.
+# backend; REEFRAME_E2E_LIVE_* name it for test_live_real_backend.py, and
+# REEFRAME_E2E_LOG_RULES sets the logging rules of those tests.
 network=()
 [ -n "${REEFRAME_E2E_NETWORK:-}" ] && network=(--network "$REEFRAME_E2E_NETWORK")
 live=()
-for var in REEFRAME_E2E_LIVE_BACKEND REEFRAME_E2E_LIVE_LOGIN REEFRAME_E2E_LIVE_CAMERA; do
+for var in REEFRAME_E2E_LIVE_BACKEND REEFRAME_E2E_LIVE_LOGIN REEFRAME_E2E_LIVE_CAMERA REEFRAME_E2E_LOG_RULES; do
     [ -n "${!var:-}" ] && live+=(-e "$var")
 done
 

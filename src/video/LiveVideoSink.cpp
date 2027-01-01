@@ -6,6 +6,7 @@
 #include "LiveViewLogging.h"
 #include "BackendClient.h"
 #include "LivePackets.h"
+#include "LiveSessions.h"
 #include "RestreamAuth.h"
 #include <QCoreApplication>
 #include <QElapsedTimer>
@@ -43,10 +44,6 @@ LiveVideoSink::LiveVideoSink(QObject* parent) : IVideoSink(parent) {
         webRtcFailed(QStringLiteral("webrtc: no picture within %1 ms")
                          .arg(LiveTransport::kConnectTimeoutMs));
     });
-    connect(&m_session, &LiveSession::failed, this, &LiveVideoSink::webRtcFailed);
-    connect(&m_session, &LiveSession::connected, this,
-            [this] { LiveTiming::markUrl(m_lastUrl, QStringLiteral("webrtc connected")); });
-
     connect(&m_decoder, &LiveDecoder::opened, this, [this](bool hardware) {
         const QString via = m_policy.current() == LiveTransport::Policy::Use::WebRtc
                                 ? QStringLiteral("webrtc") : QStringLiteral("rtsp");
@@ -99,16 +96,15 @@ void LiveVideoSink::showFrame() {
 }
 
 void LiveVideoSink::open(const QString& rtspUrl) {
-    // The same camera on a WebRTC session that runs keeps the session: for
-    // its other stream the backend switches at that stream's next keyframe.
+    // The same camera on a WebRTC session that runs keeps its mid: for its
+    // other stream the backend switches at that stream's next keyframe.
     const LiveSession::Stream stream = LiveSession::streamFor(rtspUrl);
-    if (m_policy.current() == LiveTransport::Policy::Use::WebRtc && m_session.running() &&
-        m_session.client() == RestreamAuth::clientFor(rtspUrl) &&
-        m_session.stream().camera == stream.camera) {
+    if (m_policy.current() == LiveTransport::Policy::Use::WebRtc && m_lease && m_lease->isAlive() &&
+        m_lease->client() == RestreamAuth::clientFor(rtspUrl) && m_lease->stream().camera == stream.camera) {
         m_lastUrl = rtspUrl;
-        if (m_session.stream().quality != stream.quality) {
+        if (m_lease->stream().quality != stream.quality) {
             LiveTiming::markUrl(rtspUrl, QStringLiteral("webrtc quality %1").arg(stream.quality));
-            m_session.setQuality(stream.quality);
+            m_lease->setQuality(stream.quality);
         }
         return;
     }
@@ -143,12 +139,43 @@ void LiveVideoSink::play() {
     m_decoder.start(QUrl(m_lastUrl), login.username, login.password, login.fingerprint);
 }
 
+// Another camera on a tile that holds a mid replaces it there, with no new
+// connection; otherwise the tile leases a mid on its site's sessions.
 void LiveVideoSink::playWebRtc() {
-    LiveTiming::markUrl(m_lastUrl, QStringLiteral("webrtc offer"));
+    BackendClient* client = RestreamAuth::clientFor(m_lastUrl);
+    if (m_lease && (!m_lease->isAlive() || m_lease->client() != client))
+        m_lease.reset();
+    if (!m_lease) {
+        m_lease = LiveSessions::lease(client);
+        if (!m_lease) {
+            webRtcFailed(QStringLiteral("webrtc: the stream's site isn't known"));
+            return;
+        }
+        connect(m_lease.get(), &LiveLease::failed, this, &LiveVideoSink::leaseFailed);
+        connect(m_lease.get(), &LiveLease::connected, this,
+                [this] { LiveTiming::markUrl(m_lastUrl, QStringLiteral("webrtc connected")); });
+    }
+    LiveTiming::markUrl(m_lastUrl, QStringLiteral("webrtc start on mid %1").arg(m_lease->mid()));
     auto packets = std::make_shared<LivePackets>();
     m_decoder.start(packets);
     m_webRtcTimer.start();
-    m_session.start(RestreamAuth::clientFor(m_lastUrl), LiveSession::streamFor(m_lastUrl), packets);
+    m_lease->start(LiveSession::streamFor(m_lastUrl), packets);
+}
+
+// A session that played and dropped takes all its tiles along: the ones
+// that showed video start over together on a new session, each with its own
+// timer for falling back. Anything else falls back, or retries, as usual.
+void LiveVideoSink::leaseFailed(const QString& message, bool notOffered, bool dropped) {
+    if (dropped && m_showing && m_policy.current() == LiveTransport::Policy::Use::WebRtc &&
+        !m_lastUrl.isEmpty()) {
+        LiveTiming::markUrl(m_lastUrl, QStringLiteral("webrtc dropped: %1").arg(message));
+        m_lease.reset();
+        setOpened(false);
+        setShowing(false);
+        playWebRtc();
+        return;
+    }
+    webRtcFailed(message, notOffered);
 }
 
 // WebRTC failed or brought no picture in time: the restream takes over for
@@ -157,6 +184,7 @@ void LiveVideoSink::webRtcFailed(const QString& message, bool notOffered) {
     if (m_policy.current() != LiveTransport::Policy::Use::WebRtc || m_lastUrl.isEmpty())
         return;
     m_webRtcNotOffered = notOffered;
+    qCDebug(lcLiveView) << "webrtc failed for" << m_lastUrl << "-" << message;
     LiveTiming::markUrl(m_lastUrl, QStringLiteral("webrtc error: %1").arg(message));
     stopStream();
     setOpened(false);
@@ -174,7 +202,7 @@ void LiveVideoSink::webRtcFailed(const QString& message, bool notOffered) {
 void LiveVideoSink::stopStream() {
     m_webRtcTimer.stop();
     m_decoder.stop();
-    m_session.stop();
+    m_lease.reset();
 }
 
 QString LiveVideoSink::transport() const {

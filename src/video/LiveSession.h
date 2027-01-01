@@ -3,30 +3,33 @@
 
 #pragma once
 #include "LivePackets.h"
+#include <QElapsedTimer>
 #include <QMap>
 #include <QObject>
 #include <QPointer>
+#include <QQueue>
+#include <QSet>
 #include <QString>
 #include <QTimer>
+#include <QVector>
 #include <memory>
 
 class BackendClient;
-namespace rtc {
-class DataChannel;
-class PeerConnection;
-class Track;
-} // namespace rtc
+class LiveLease;
+class LiveLink;
 
-// Receives one camera's live video over WebRTC from a site's live sessions
-// API: POST /live/sessions with an SDP offer, through the site's
-// BackendClient (so over its pinned HTTPS connection with its sign-in), and
-// DELETE of the answer's Location at the end. The DTLS fingerprint in the
-// answer is the one the media connection is held to.
+// One WebRTC live session on a site, shared by many tiles: the offer has up
+// to kMaxMids receive-only video lines (mids) and the "ctl" DataChannel, and
+// each tile holds one mid through a LiveLease. live.start on a mid shows a
+// camera there, live.start again replaces it, live.stop frees it, and
+// quality.set changes its stream, all without a new offer. The backend's
+// side is described in reeframe-backend-reeflow
+// crates/vms-api/src/routes/live_sessions.md.
 //
-// The offer has one receive-only video line (H.264 and H.265) and the "ctl"
-// DataChannel. Once ctl opens, live.start asks for the camera on that line
-// and a ping goes every second. The video's access units go into a
-// LivePackets for the decoder.
+// Once ctl opens a ping goes every second. A session whose tiles are all gone
+// closes after the idle timeout when it connected, and on the next turn of
+// the event loop when it didn't. When it fails, every tile on it is told
+// together. LiveSessions keeps the sessions of a site.
 //
 // Signals arrive on the thread that owns the session.
 class LiveSession : public QObject {
@@ -39,21 +42,23 @@ class LiveSession : public QObject {
         bool operator==(const Stream& o) const { return camera == o.camera && quality == o.quality; }
     };
 
-    explicit LiveSession(QObject* parent = nullptr);
+    // Opens a session with mids video lines over link, on client's site.
+    LiveSession(BackendClient* client, std::unique_ptr<LiveLink> link, int mids = kMaxMids,
+                QObject* parent = nullptr);
     ~LiveSession() override;
 
-    // Opens a session on client's site for stream; packets gets the video.
-    // Stops a session already running first.
-    void start(BackendClient* client, const Stream& stream, std::shared_ptr<LivePackets> packets);
-    // Asks for the other stream of the same camera on the running session
-    // (quality.set). The backend switches at that stream's next keyframe.
-    void setQuality(const QString& quality);
-    // Ends the session: the server is told with a DELETE of the session's
-    // address, and packets are closed.
-    void stop();
-    bool running() const { return m_peer != nullptr; }
+    // A free mid for one tile, or null when all are taken or the session ended.
+    std::unique_ptr<LiveLease> lease();
+    int used() const { return m_used; }
+    int capacity() const { return int(m_slots.size()); }
+    // ctl is open, so requests go out as they're made.
+    bool isOpen() const { return m_open; }
+    bool hasEnded() const { return m_ended; }
     BackendClient* client() const;
-    Stream stream() const { return m_stream; }
+    // How long a connected session with no tiles waits for new ones.
+    void setIdleTimeout(int ms) { m_idleTimeoutMs = ms; }
+    // Ends the session and tells the server; its tiles aren't told.
+    void close();
 
     // The camera and quality of a restream URL. The backend names restreams
     // "/<camera id without hyphens>" for main and ".../sub" for sub; the id
@@ -65,37 +70,102 @@ class LiveSession : public QObject {
 
     // The path sessions are opened at.
     static constexpr char kPath[] = "/live/sessions";
-    // The offer's one video line.
-    static constexpr char kMid[] = "0";
+    // The most video lines the backend takes in one offer.
+    static constexpr int kMaxMids = 16;
+    static constexpr int kIdleTimeoutMs = 5000;
+    // Below the backend's limit of 32 ctl messages a second.
+    static constexpr int kMaxMessagesPerSecond = 30;
 
   signals:
-    // The media connection is up.
+    // It closed or failed; it takes no more tiles.
+    void ended();
+
+  private:
+    friend class LiveLease;
+    struct Slot {
+        LiveLease* lease = nullptr;
+        Stream stream;
+        std::shared_ptr<LivePackets> packets;
+        // The id of the live.start in flight or answered; 0 before one went out.
+        int startId = 0;
+        // A camera played on the mid before, so its video may still arrive.
+        bool used = false;
+        // Video is dropped until the backend confirms the new camera.
+        bool gated = false;
+    };
+
+    void start(LiveLease* lease, const Stream& stream, std::shared_ptr<LivePackets> packets);
+    void setQuality(LiveLease* lease, const QString& quality);
+    void release(LiveLease* lease);
+    void sendStart(int index);
+    void ctlOpened();
+    void ctlMessage(const QByteArray& data);
+    void linkFailed(const QString& message, bool notOffered);
+    void flushStops();
+    void send(const QByteArray& message);
+    void flushQueue();
+    void end();
+    static QString midOf(int index) { return QString::number(index); }
+
+    QPointer<BackendClient> m_client;
+    std::unique_ptr<LiveLink> m_link;
+    QVector<Slot> m_slots;
+    QTimer m_ping;
+    QTimer m_idle;
+    // Messages wait here while a second's worth went out.
+    QQueue<QByteArray> m_queue;
+    QQueue<qint64> m_sent;
+    QTimer m_pace;
+    QElapsedTimer m_clock;
+    // Mids whose live.stop goes on the next turn.
+    QSet<int> m_pendingStops;
+    bool m_flushPosted = false;
+    int m_idleTimeoutMs = kIdleTimeoutMs;
+    int m_used = 0;
+    int m_lastId = 0;
+    bool m_connected = false;
+    bool m_open = false;
+    bool m_ended = false;
+};
+
+// One tile's video line on a shared LiveSession, from LiveSessions::lease().
+// Destroying it frees the line: live.stop, and its packets are closed.
+class LiveLease : public QObject {
+    Q_OBJECT
+  public:
+    ~LiveLease() override;
+
+    // Shows stream on the line, its video going to packets. A camera already
+    // there is replaced without a new connection, and its packets are closed.
+    void start(const LiveSession::Stream& stream, std::shared_ptr<LivePackets> packets);
+    // The other stream of the same camera (quality.set). The backend
+    // switches at that stream's next keyframe.
+    void setQuality(const QString& quality);
+
+    QString mid() const { return m_mid; }
+    LiveSession::Stream stream() const { return m_stream; }
+    BackendClient* client() const;
+    LiveSession* session() const { return m_session; }
+    // Its session still runs.
+    bool isAlive() const { return m_session != nullptr; }
+
+  signals:
+    // The session's media connection is up.
     void connected();
     // The backend plays the camera: actual is "main", "sub" or "keyframes".
     void playing(const QString& actual);
-    // The offer was refused, or the connection failed or closed, or the
-    // backend couldn't play the camera. notOffered is set when the site has
-    // no live sessions API (404, 405 or 501), as backends before 0.4.2 answer.
-    void failed(const QString& message, bool notOffered);
+    // The camera couldn't be shown, or the session failed. notOffered is set
+    // when the site has no live sessions API. dropped is set when the session
+    // had been open and its connection ended, for every tile on it at once.
+    void failed(const QString& message, bool notOffered, bool dropped);
 
   private:
-    void sendOffer(const QString& sdp);
-    void takeAnswer(const QString& sdp, const QString& location);
-    void ctlOpened();
-    void ctlMessage(const QByteArray& data);
-    void send(const QByteArray& message);
-    void fail(const QString& message, bool notOffered = false);
+    friend class LiveSession;
+    LiveLease(LiveSession* session, int index);
 
-    struct Guard;
-    std::shared_ptr<Guard> m_guard;
-    std::shared_ptr<rtc::PeerConnection> m_peer;
-    std::shared_ptr<rtc::Track> m_video;
-    std::shared_ptr<rtc::DataChannel> m_ctl;
-    std::shared_ptr<LivePackets> m_packets;
+    QPointer<LiveSession> m_session;
     QPointer<BackendClient> m_client;
-    Stream m_stream;
-    QString m_location;
-    QTimer m_ping;
-    int m_lastId = 0;
-    int m_startId = 0;
+    int m_index;
+    QString m_mid;
+    LiveSession::Stream m_stream;
 };
