@@ -22,6 +22,13 @@ TestCase {
     readonly property var client: SiteManager.activeSiteId.length > 0
         ? SiteManager.clientForSite(SiteManager.activeSiteId) : null
 
+    // Clicks item once the window's layouts have placed it: a view that just
+    // became visible may still be at its old position until its polish runs.
+    function click(item) {
+        verify(waitForPolish(testCase.Window.window))
+        mouseClick(item)
+    }
+
     function initTestCase() {
         compare(SiteManager.count, 0, "first run needs a computer without sites")
         EmptyBackend.tls = 1
@@ -42,7 +49,7 @@ TestCase {
         verify(FirstRun.active)
         // No scheme: https is meant.
         FirstRun.serverUrl = EmptyBackend.url.replace("https://", "")
-        mouseClick(findChild(app, "firstRunContinue"))
+        click(findChild(app, "firstRunContinue"))
         tryCompare(FirstRun, "testTone", "warning", 5000)
         compare(FirstRun.step, 0)
         compare(FirstRun.fingerprint, EmptyBackend.fingerprint)
@@ -50,7 +57,7 @@ TestCase {
         verify(block.visible)
         compare(findChild(block, "serverFingerprint").text, EmptyBackend.fingerprint)
 
-        mouseClick(findChild(block, "trustServer"))
+        click(findChild(block, "trustServer"))
         // Continue goes on by itself once the server is trusted.
         tryCompare(FirstRun, "step", 1, 5000)
         tryCompare(testCase.client, "trust", "trusted", 5000)
@@ -72,7 +79,7 @@ TestCase {
         compare(testCase.client.pinnedFingerprint, EmptyBackend.fingerprint)
 
         // Sites stays reachable, to remove the server.
-        mouseClick(findChild(view, "serverTrustSites"))
+        click(findChild(view, "serverTrustSites"))
         compare(Shell.currentArea, "sites")
         verify(!view.visible)
         Shell.currentArea = "live"
@@ -80,7 +87,7 @@ TestCase {
 
         // The usual certificate is back: Try again connects.
         EmptyBackend.tls = 1
-        mouseClick(findChild(view, "serverTrustRetry"))
+        click(findChild(view, "serverTrustRetry"))
         tryCompare(testCase.client, "trust", "trusted", 5000)
         verify(!view.visible)
     }
@@ -94,7 +101,7 @@ TestCase {
         const view = findChild(app, "serverTrustView")
         verify(view.visible)
         verify(!findChild(app, "loginView").visible)
-        mouseClick(findChild(view, "trustServer"))
+        click(findChild(view, "trustServer"))
         tryCompare(testCase.client, "trust", "trusted", 5000)
         verify(!view.visible)
         // Then the usual sign-in.

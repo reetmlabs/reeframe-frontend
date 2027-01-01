@@ -70,6 +70,10 @@ void FakeBackendServer::setTls(int tls) {
     if (m_server.tls == tls)
         return;
     m_server.tls = tls;
+    // Connections accepted under the old setting would still finish their
+    // handshake with the old certificate, so they are dropped.
+    for (QTcpSocket* socket : m_server.findChildren<QTcpSocket*>(Qt::FindDirectChildrenOnly))
+        socket->abort();
     if (m_store) {
         m_store->setBaseUrl(url());
         m_store->setRestreamFingerprint(tls == 1 ? fingerprint() : tls == 2 ? otherFingerprint() : QString());
