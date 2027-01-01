@@ -14,9 +14,9 @@
 // Shows a live stream in a VideoOutput: decodes it with LiveDecoder, retries
 // a failed open, and reports a stream that stops delivering frames. Given a
 // restream URL, it plays the camera over WebRTC (a live session on the
-// stream's site, see LiveSession) or the restream itself, as that site's
-// "Live video" setting says; see LiveTransport for when WebRTC gives way to
-// the restream.
+// stream's site, shared with the site's other tiles; see LiveSessions) or
+// the restream itself, as that site's "Live video" setting says; see
+// LiveTransport for when WebRTC gives way to the restream.
 class LiveVideoSink : public IVideoSink {
     Q_OBJECT
     QML_ELEMENT
@@ -67,6 +67,7 @@ class LiveVideoSink : public IVideoSink {
     void play();
     void playWebRtc();
     void webRtcFailed(const QString& message, bool notOffered = false);
+    void leaseFailed(const QString& message, bool notOffered, bool dropped);
     void stopStream();
     void showFrame();
     void checkForStall(qint64 nowMs);
@@ -78,7 +79,8 @@ class LiveVideoSink : public IVideoSink {
     static QTimer* stallWatchdog();
 
     LiveDecoder m_decoder;
-    LiveSession m_session;
+    // This tile's mid on its site's shared live session.
+    std::unique_ptr<LiveLease> m_lease;
     LiveTransport::Policy m_policy;
     QTimer m_webRtcTimer;
     bool m_isOpen = false;

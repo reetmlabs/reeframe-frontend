@@ -67,10 +67,10 @@ def test_a_camera_plays_over_webrtc_on_a_tile_and_on_main_in_the_full_view(live_
     plays(app, tile)
     app.wait_until(lambda: "live session /live/sessions/" in log(app),
                    message="the backend answered a live session")
-    assert "sub" in log(app).split("live session offer for", 1)[1].splitlines()[0]
+    assert '"sub" on mid' in log(app).split("live session start", 1)[1].splitlines()[0]
 
-    # The full view opens its own session on main, which the backend
-    # switches to at main's next keyframe.
+    # The full view plays main on a line of the same session, which the
+    # backend switches to at main's next keyframe.
     tile.double_click()
     app.find("heading", CAMERA)
     app.wait_until(lambda: "live session plays main for main" in log(app),

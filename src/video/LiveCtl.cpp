@@ -29,6 +29,10 @@ QByteArray liveStart(int id, const QString& camera, const QString& mid, const QS
                    {QStringLiteral("quality"), quality}});
 }
 
+QByteArray liveStop(int id, const QString& mid) {
+    return encode(id, QStringLiteral("live.stop"), {{QStringLiteral("mid"), mid}});
+}
+
 QByteArray qualitySet(int id, const QString& mid, const QString& quality) {
     return encode(id, QStringLiteral("quality.set"),
                   {{QStringLiteral("mid"), mid}, {QStringLiteral("quality"), quality}});

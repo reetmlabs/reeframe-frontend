@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### Changed
+
+- Tiles share WebRTC live sessions. All tiles of a site, in every window,
+  take a video line of one session (up to 16 each) instead of opening a
+  session per tile, so a grid of 9 uses one backend session and a grid of
+  20 uses two. Changing, moving or closing a camera, or its quality, is a
+  message on the session, without reconnecting. A session ends 5 seconds
+  after its last tile; when one drops, its tiles start over together on a
+  new one. RTSP fallback and the Live video setting work per tile as before.
+
+### Fixed
+
+- The backend session of a WebRTC offer whose tiles went before the answer
+  came is now ended.
+
 ## v0.4.1
 
 Released 2027-01-01. Live video over WebRTC, the full German translation

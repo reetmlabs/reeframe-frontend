@@ -15,6 +15,7 @@ inline constexpr char kLabel[] = "ctl";
 
 // Requests the app sends.
 QByteArray liveStart(int id, const QString& camera, const QString& mid, const QString& quality);
+QByteArray liveStop(int id, const QString& mid);
 QByteArray qualitySet(int id, const QString& mid, const QString& quality);
 QByteArray ping(int id);
 
