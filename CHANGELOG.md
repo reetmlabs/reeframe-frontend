@@ -47,8 +47,6 @@ RTSP/RTSPS as before.
   The other role permissions are translated to German as well.
 - Screen readers now hear the choice of a labelled drop-down, and the names
   of its options.
-- The server trust test no longer fails now and then on a busy machine
-  (#70).
 
 ## v0.4.0
 
