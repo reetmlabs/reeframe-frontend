@@ -58,7 +58,23 @@ tests/e2e/run-in-container.sh build -k real_backend
 ```
 
 The camera's restreams must run, and the backend's WebRTC UDP socket must be
-bound to the address it announces (`VMS_WEBRTC__UDP_BIND`).
+reachable from the app's container.
+
+`test_installed_app.py` uses the same variables. It starts the app the way
+`install.sh` leaves it, with the backend as the "This computer" site, and
+goes from the certificate check to a camera playing over WebRTC in the full
+view. The app reads that site from `/etc/reeframe/frontend-defaults.json`;
+the test points `REEFRAME_FRONTEND_DEFAULTS` at its own copy instead. Both
+tests run against `ghcr.io/reetmlabs/reeframe-backend:0.4.3` or later in its
+default configuration:
+
+```sh
+REEFRAME_E2E_NETWORK=reeframe-net \
+REEFRAME_E2E_LIVE_BACKEND=https://reeframe:8080 \
+REEFRAME_E2E_LIVE_LOGIN=admin:password \
+REEFRAME_E2E_LIVE_CAMERA="Front door" \
+tests/e2e/run-in-container.sh build -k "installed or real_backend"
+```
 
 ImageMagick is optional. With it installed and `REEFRAME_E2E_ARTIFACTS` set to
 a directory, a failing test leaves a screenshot and the app's log there. CI
