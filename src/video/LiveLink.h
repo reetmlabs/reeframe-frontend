@@ -8,6 +8,7 @@
 #include <QPointer>
 #include <QString>
 #include <QStringList>
+#include <atomic>
 #include <map>
 #include <memory>
 
@@ -36,6 +37,8 @@ class LiveLink : public QObject {
     virtual void setOutlet(const QString& mid, std::shared_ptr<LivePackets> packets) = 0;
     // Ends the connection and tells the server.
     virtual void close() = 0;
+    // Milliseconds since the last video packet came on any line, or -1 before the first.
+    virtual qint64 msSinceMedia() const { return -1; }
 
   signals:
     // The media connection is up.
@@ -65,6 +68,7 @@ class RtcLiveLink final : public LiveLink {
     void send(const QByteArray& message) override;
     void setOutlet(const QString& mid, std::shared_ptr<LivePackets> packets) override;
     void close() override;
+    qint64 msSinceMedia() const override;
 
   private:
     void sendOffer(const QString& sdp);
@@ -78,6 +82,8 @@ class RtcLiveLink final : public LiveLink {
     std::map<QString, std::shared_ptr<rtc::Track>> m_tracks;
     std::map<QString, std::shared_ptr<Outlet>> m_outlets;
     std::shared_ptr<rtc::DataChannel> m_ctl;
+    // Steady clock milliseconds of the last video packet, written on libdatachannel's threads.
+    std::shared_ptr<std::atomic<qint64>> m_mediaAt = std::make_shared<std::atomic<qint64>>(-1);
     QPointer<BackendClient> m_client;
     QString m_location;
 };

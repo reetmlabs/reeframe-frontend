@@ -253,6 +253,8 @@ class BackendClient : public QObject {
     bool m_tokenRejected = false;
     QTimer m_expiryTimer;
     QTimer m_healthPollTimer;
+    // Health checks in a row that got no reply in time.
+    int m_healthTimeouts = 0;
     CoordinatorTokenProvider m_coordinatorTokenProvider;
     QString m_trust;
     QString m_serverFingerprint;

@@ -17,6 +17,8 @@ constexpr int kHealthPollIntervalMs = 5000;
 // A backend that accepts the connection but hangs mid-restart must still
 // count as down, rather than leaving the poll pending forever.
 constexpr int kHealthTimeoutMs = 3000;
+// Health checks in a row without a reply after which the connections are dropped.
+constexpr int kHealthTimeoutsBeforeReconnect = 2;
 
 QString BackendClient::failureMessage(QRestReply& reply) {
     if (reply.httpStatus() == 0)
@@ -138,8 +140,26 @@ void BackendClient::handleHealthReply(QRestReply& reply) {
             m_version = version;
             emit versionChanged();
         }
+        m_healthTimeouts = 0;
         setStatus(Status::Online);
     } else {
+        if (reply.error() == QNetworkReply::OperationCanceledError || reply.error() == QNetworkReply::TimeoutError)
+            ++m_healthTimeouts;
+        else
+            m_healthTimeouts = 0;
+        // After a network move the open HTTP/2 connection is dead without knowing it, so requests on it wait
+        // forever: it's dropped and they're cancelled, so retries from their callbacks go over a new one.
+        if (m_healthTimeouts >= kHealthTimeoutsBeforeReconnect) {
+            m_healthTimeouts = 0;
+            QList<QPointer<QNetworkReply>> pending;
+            for (QNetworkReply* r : m_nam.findChildren<QNetworkReply*>())
+                if (r->isRunning())
+                    pending.append(r);
+            m_nam.clearConnectionCache();
+            for (const QPointer<QNetworkReply>& r : std::as_const(pending))
+                if (r && r->isRunning())
+                    r->abort();
+        }
         setStatus(Status::Error);
     }
 }
