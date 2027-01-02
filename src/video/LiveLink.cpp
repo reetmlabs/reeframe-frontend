@@ -10,6 +10,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QRestReply>
+#include <chrono>
 #include <mutex>
 #include <rtc/rtc.hpp>
 
@@ -50,6 +51,11 @@ struct RtcLiveLink::Outlet {
 };
 
 namespace {
+
+qint64 steadyMs() {
+    using namespace std::chrono;
+    return duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
+}
 
 // Hands each RTP packet to the depacketizer of its payload type, and drops
 // packets of other types. An answer may list H.264 and H.265 both and send
@@ -224,12 +230,15 @@ void RtcLiveLink::takeAnswer(const QString& sdp, const QString& location) {
             chain->addToChain(std::make_shared<rtc::RtcpReceivingSession>());
             track->setMediaHandler(chain);
             std::weak_ptr<Outlet> outlet = m_outlets[mid];
-            track->onFrame([outlet, codecs](rtc::binary data, rtc::FrameInfo info) {
-                const auto o = outlet.lock();
-                if (const auto packets = o ? o->get() : nullptr)
-                    packets->push(QByteArray(reinterpret_cast<const char*>(data.data()), qsizetype(data.size())),
-                                  codecs.value(info.payloadType, LivePackets::Codec::None));
-            });
+            track->onFrame(
+                [outlet, codecs, mediaAt = m_mediaAt](rtc::binary data, rtc::FrameInfo info) {
+                    mediaAt->store(steadyMs(), std::memory_order_relaxed);
+                    const auto o = outlet.lock();
+                    if (const auto packets = o ? o->get() : nullptr)
+                        packets->push(QByteArray(reinterpret_cast<const char*>(data.data()),
+                                                 qsizetype(data.size())),
+                                      codecs.value(info.payloadType, LivePackets::Codec::None));
+                });
         }
         m_peer->setRemoteDescription(rtc::Description(sdp.toStdString(), rtc::Description::Type::Answer));
     } catch (const std::exception& e) {
@@ -244,6 +253,11 @@ void RtcLiveLink::send(const QByteArray& message) {
     } catch (const std::exception& e) {
         qCDebug(lcLiveView) << "live session ctl send failed:" << e.what();
     }
+}
+
+qint64 RtcLiveLink::msSinceMedia() const {
+    const qint64 at = m_mediaAt->load(std::memory_order_relaxed);
+    return at < 0 ? -1 : steadyMs() - at;
 }
 
 void RtcLiveLink::setOutlet(const QString& mid, std::shared_ptr<LivePackets> packets) {

@@ -8,6 +8,7 @@
 #include "LiveViewLogging.h"
 #include <QRegularExpression>
 #include <QUrl>
+#include <algorithm>
 
 LiveSession::LiveSession(BackendClient* client, std::unique_ptr<LiveLink> link, int mids, QObject* parent)
     : QObject(parent), m_client(client), m_link(std::move(link)) {
@@ -16,8 +17,12 @@ LiveSession::LiveSession(BackendClient* client, std::unique_ptr<LiveLink> link, 
     // The backend ends a session whose client goes quiet.
     m_ping.setInterval(1000);
     connect(&m_ping, &QTimer::timeout, this, [this] {
-        if (m_heard.elapsed() > m_silenceTimeoutMs) {
-            linkFailed(QStringLiteral("webrtc: no reply from the backend for %1 ms").arg(m_heard.elapsed()), false);
+        const qint64 ctl = m_heard.elapsed();
+        const qint64 media = m_link->msSinceMedia();
+        const qint64 quiet = media >= 0 ? std::min(ctl, media) : ctl;
+        if (quiet > m_silenceTimeoutMs || ctl > m_ctlSilenceTimeoutMs) {
+            linkFailed(QStringLiteral("webrtc: no reply from the backend for %1 ms").arg(ctl),
+                       false);
             return;
         }
         send(LiveCtl::ping(++m_lastId));

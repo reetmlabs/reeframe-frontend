@@ -30,12 +30,16 @@ class LiveSessions : public QObject {
 
     // For tests: the links new sessions use, the mids they offer, how long a
     // connected session with no tiles waits for new ones, and how long an
-    // open one waits for a ctl message before it fails.
+    // open one waits for a ctl message or video, and for a ctl message alone,
+    // before it fails.
     using LinkFactory = std::function<std::unique_ptr<LiveLink>()>;
     static void setLinkFactory(LinkFactory factory);
     void setMidsPerSession(int mids) { m_mids = mids; }
     void setIdleTimeout(int ms) { m_idleTimeoutMs = ms; }
-    void setSilenceTimeout(int ms) { m_silenceTimeoutMs = ms; }
+    void setSilenceTimeouts(int anyMs, int ctlMs) {
+        m_silenceTimeoutMs = anyMs;
+        m_ctlSilenceTimeoutMs = ctlMs;
+    }
 
   private:
     explicit LiveSessions(BackendClient* client);
@@ -45,4 +49,5 @@ class LiveSessions : public QObject {
     int m_mids;
     int m_idleTimeoutMs;
     int m_silenceTimeoutMs;
+    int m_ctlSilenceTimeoutMs;
 };
