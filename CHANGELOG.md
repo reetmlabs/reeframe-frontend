@@ -18,6 +18,13 @@
 
 - The backend session of a WebRTC offer whose tiles went before the answer
   came is now ended.
+- Live video comes back after the computer's network address changes, for
+  example when it moves to another network. Before, the tiles froze on their
+  last picture, because the WebRTC session kept sending to the old address
+  and every request to the backend waited on a dead connection. A session
+  that hears nothing from the backend for 6 seconds now starts over, and
+  after two health checks without a reply the app drops its connections to
+  the backend and cancels the requests still waiting on them.
 - A choice list next to the window's right edge, such as a site's Live
   video choice in Sites, stays inside the window (#73).
 - In a low window the area icons on the left scroll above Settings instead

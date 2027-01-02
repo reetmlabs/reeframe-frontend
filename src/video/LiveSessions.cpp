@@ -18,7 +18,7 @@ LiveSessions::LinkFactory& linkFactory() {
 
 LiveSessions::LiveSessions(BackendClient* client)
     : QObject(client), m_client(client), m_mids(LiveSession::kMaxMids),
-      m_idleTimeoutMs(LiveSession::kIdleTimeoutMs) {}
+      m_idleTimeoutMs(LiveSession::kIdleTimeoutMs), m_silenceTimeoutMs(LiveSession::kSilenceTimeoutMs) {}
 
 LiveSessions* LiveSessions::of(BackendClient* client) {
     if (!client)
@@ -44,6 +44,7 @@ std::unique_ptr<LiveLease> LiveSessions::lease() {
     auto link = linkFactory() ? linkFactory()() : std::make_unique<RtcLiveLink>();
     auto* session = new LiveSession(m_client, std::move(link), m_mids, this);
     session->setIdleTimeout(m_idleTimeoutMs);
+    session->setSilenceTimeout(m_silenceTimeoutMs);
     m_sessions.append(session);
     qCDebug(lcLiveView) << "live session opened, now" << m_sessions.size() << "for the site";
     connect(session, &LiveSession::ended, this, [this, session] {

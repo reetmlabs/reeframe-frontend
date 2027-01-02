@@ -284,6 +284,33 @@ class tst_LiveSessions : public QObject {
         QCOMPARE(m_links.size(), 2);
     }
 
+    // A session that hears nothing on ctl, as after a network move whose
+    // media still goes to the old address, fails every tile together; one
+    // that hears pongs stays.
+    void aSessionThatHearsNothingFailsItsTilesTogether() {
+        pool()->setSilenceTimeout(2500);
+        auto a = pool()->lease();
+        auto b = pool()->lease();
+        a->start({"cam-a", "sub"}, packets());
+        b->start({"cam-b", "sub"}, packets());
+        QSignalSpy failedA(a.get(), &LiveLease::failed);
+        QSignalSpy failedB(b.get(), &LiveLease::failed);
+        QCoreApplication::processEvents();
+        link(0)->up();
+        QElapsedTimer clock;
+        clock.start();
+        while (clock.elapsed() < 4000) {
+            link(0)->reply({{"id", 1}, {"type", "pong"}});
+            QTest::qWait(500);
+        }
+        QCOMPARE(failedA.count(), 0);
+        QTRY_COMPARE_WITH_TIMEOUT(failedA.count(), 1, 5000);
+        QCOMPARE(failedB.count(), 1);
+        QVERIFY(failedA.first().at(0).toString().contains("no reply"));
+        QCOMPARE(failedA.first().at(2).toBool(), true);
+        QVERIFY(pool()->sessions().isEmpty());
+    }
+
     void aRefusedOfferIsNoDrop() {
         auto a = pool()->lease();
         QSignalSpy failed(a.get(), &LiveLease::failed);

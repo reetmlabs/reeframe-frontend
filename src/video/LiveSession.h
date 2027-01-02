@@ -26,7 +26,9 @@ class LiveLink;
 // side is described in reeframe-backend-reeflow
 // crates/vms-api/src/routes/live_sessions.md.
 //
-// Once ctl opens a ping goes every second. A session whose tiles are all gone
+// Once ctl opens a ping goes every second, and a session that hears nothing
+// back for kSilenceTimeoutMs fails, as one does after a network move that
+// leaves its media going to the old address. A session whose tiles are all gone
 // closes after the idle timeout when it connected, and on the next turn of
 // the event loop when it didn't. When it fails, every tile on it is told
 // together. LiveSessions keeps the sessions of a site.
@@ -57,6 +59,8 @@ class LiveSession : public QObject {
     BackendClient* client() const;
     // How long a connected session with no tiles waits for new ones.
     void setIdleTimeout(int ms) { m_idleTimeoutMs = ms; }
+    // How long an open session waits for any ctl message before it fails.
+    void setSilenceTimeout(int ms) { m_silenceTimeoutMs = ms; }
     // Ends the session and tells the server; its tiles aren't told.
     void close();
 
@@ -73,6 +77,7 @@ class LiveSession : public QObject {
     // The most video lines the backend takes in one offer.
     static constexpr int kMaxMids = 16;
     static constexpr int kIdleTimeoutMs = 5000;
+    static constexpr int kSilenceTimeoutMs = 6000;
     // Below the backend's limit of 32 ctl messages a second.
     static constexpr int kMaxMessagesPerSecond = 30;
 
@@ -117,10 +122,13 @@ class LiveSession : public QObject {
     QQueue<qint64> m_sent;
     QTimer m_pace;
     QElapsedTimer m_clock;
+    // Since the last ctl message, or since ctl opened.
+    QElapsedTimer m_heard;
     // Mids whose live.stop goes on the next turn.
     QSet<int> m_pendingStops;
     bool m_flushPosted = false;
     int m_idleTimeoutMs = kIdleTimeoutMs;
+    int m_silenceTimeoutMs = kSilenceTimeoutMs;
     int m_used = 0;
     int m_lastId = 0;
     bool m_connected = false;

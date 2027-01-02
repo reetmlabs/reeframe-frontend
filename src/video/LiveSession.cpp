@@ -15,7 +15,13 @@ LiveSession::LiveSession(BackendClient* client, std::unique_ptr<LiveLink> link, 
     m_clock.start();
     // The backend ends a session whose client goes quiet.
     m_ping.setInterval(1000);
-    connect(&m_ping, &QTimer::timeout, this, [this] { send(LiveCtl::ping(++m_lastId)); });
+    connect(&m_ping, &QTimer::timeout, this, [this] {
+        if (m_heard.elapsed() > m_silenceTimeoutMs) {
+            linkFailed(QStringLiteral("webrtc: no reply from the backend for %1 ms").arg(m_heard.elapsed()), false);
+            return;
+        }
+        send(LiveCtl::ping(++m_lastId));
+    });
     m_idle.setSingleShot(true);
     connect(&m_idle, &QTimer::timeout, this, [this] {
         if (m_used == 0)
@@ -181,6 +187,7 @@ void LiveSession::flushStops() {
 
 void LiveSession::ctlOpened() {
     m_open = true;
+    m_heard.start();
     m_ping.start();
     for (int i = 0; i < m_slots.size(); ++i)
         if (m_slots[i].lease && m_slots[i].packets && !m_slots[i].startId)
@@ -188,6 +195,7 @@ void LiveSession::ctlOpened() {
 }
 
 void LiveSession::ctlMessage(const QByteArray& data) {
+    m_heard.start();
     const LiveCtl::Reply reply = LiveCtl::read(data);
     if (reply.type == QLatin1String("quality.state")) {
         bool ok = false;

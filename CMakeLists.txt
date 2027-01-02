@@ -782,6 +782,7 @@ reeframe_add_unit_test(tst_PinnedTlsTunnel
 reeframe_add_unit_test(tst_LiveTransport)
 reeframe_add_unit_test(tst_LiveSessionReal)
 reeframe_add_unit_test(tst_LiveSessions)
+reeframe_add_unit_test(tst_BackendHealth)
 reeframe_add_unit_test(tst_WebRtcFallback
     tests/cpp/FakeBackendServer.cpp tests/cpp/FakeBackendStore.cpp)
 reeframe_add_unit_test(tst_MatrixWindows)
